@@ -10,9 +10,10 @@ import streamlit as st
 
 import nucleo as N
 
-st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="collapsed")
 
 import ui as U  # noqa: E402  (después de set_page_config)
+import shell as S  # noqa: E402  (tema, cabecera y menú únicos)
 import vistas_enfermeria as VE  # noqa: E402
 import vistas_owner as VO  # noqa: E402
 import vistas_servicios as VS  # noqa: E402
@@ -23,7 +24,7 @@ MIN_INACTIVIDAD_OWNER = 10
 HORAS_MAX_SESION = 12
 
 for _k, _v in {"auth": False, "usuario": "", "rol": "", "alias": "", "reg": "", "pagina": "Hub", "tenant": "",
-               "forzar_clave": False, "ultima": 0.0, "inicio": 0.0}.items():
+               "forzar_clave": False, "ultima": 0.0, "inicio": 0.0, "menu_abierto": False}.items():
     st.session_state.setdefault(_k, _v)
 
 N.usar_tenant(None)   # cada recarga empieza sin geriátrico; solo se fija tras validar la sesión
@@ -59,13 +60,9 @@ def _instalar_registro_de_clics():
 _instalar_registro_de_clics()
 
 
-def _ocultar_sidebar():
-    st.markdown("<style>[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl'],"
-                "[data-testid='collapsedControl']{display:none!important}</style>", unsafe_allow_html=True)
-
-
 def _cerrar_sesion(aviso=None):
-    st.session_state.update(auth=False, usuario="", rol="", alias="", reg="", tenant="", forzar_clave=False, pagina="Hub", ultima=0.0)
+    st.session_state.update(auth=False, usuario="", rol="", alias="", reg="", tenant="", forzar_clave=False, pagina="Hub", ultima=0.0,
+                            menu_abierto=False)
     for k in ("nota_inicio", "_cli", "res_sel", "nuevo_cliente"):
         st.session_state.pop(k, None)
     if aviso:
@@ -159,16 +156,17 @@ def _login():
 
 
 def pantalla_login():
-    _ocultar_sidebar()
     U.inyectar_css("Admin")
+    S.inyectar_tema()
     _, c, _ = st.columns([1, 1.15, 1])
     with c:
-        st.markdown("<div class='login-logo'>🏥</div><h1 style='text-align:center'>Geriatría OS</h1>"
-                    "<p class='login-sub'>Ingrese con su código, usuario y contraseña</p>", unsafe_allow_html=True)
-        aviso = st.session_state.pop("_aviso_login", None)
-        if aviso:
-            st.error(aviso)
-        _login()
+        with S.contenedor("login_card"):
+            st.markdown("<div class='login-logo'>🏥</div><h1 style='text-align:center'>Geriatría OS</h1>"
+                        "<p class='login-sub'>Ingrese con su código, usuario y contraseña</p>", unsafe_allow_html=True)
+            aviso = st.session_state.pop("_aviso_login", None)
+            if aviso:
+                st.error(aviso)
+            _login()
 
 
 if not st.session_state.auth:
@@ -209,8 +207,8 @@ if not ES_OWNER:
 
 
 def pantalla_cambio_clave():
-    _ocultar_sidebar()
     U.inyectar_css("Admin")
+    S.inyectar_tema()
     _, c, _ = st.columns([1, 1.15, 1])
     estricta = st.session_state.rol == N.R_ADMIN
     with c:
@@ -277,58 +275,27 @@ if st.session_state.get("_ult_pag") != PAG:
     except Exception:
         pass
 
-with st.sidebar:
-    st.markdown(U.bloque(f"""<div class="sb-brand">🏥 Geriatría OS</div><div class="sb-tenant">{h(MARCA)}</div><div class="sb-user">
-        <div class="sb-alias">{h(st.session_state.alias)}</div><div class="sb-rol">{h(st.session_state.rol)}</div></div>"""), unsafe_allow_html=True)
-    for clave, icono, nombre in PAGINAS:
-        if st.button(f"{icono}  {nombre}", key=f"nav_{clave}", type="primary" if PAG == clave else "secondary", **KW):
-            st.session_state.pagina = clave
+# ══════════════════════════════════════════════════════════════
+# NAVEGACIÓN ÚNICA: cabecera ligera + panel de menú (sin barra lateral)
+# ══════════════════════════════════════════════════════════════
+S.inyectar_tema()
+_e = N.estado_control() if ES_OWNER else N.estado_nube()
+_nombre_pag = next((f"{i} {n}" for k, i, n in PAGINAS if k == PAG), "")
+S.cabecera(_nombre_pag, MARCA, st.session_state.alias, st.session_state.rol, _e["conectado"])
+if S.panel_menu(PAGINAS, PAG, SEC_DE, ES_OWNER):
+    if ES_OWNER:
+        N.log_control(st.session_state.usuario, "LOGOUT_PROPIETARIO")
+    else:
+        N.log(st.session_state.usuario, "LOGOUT", tipo="SEGURIDAD")
+    _cerrar_sesion()
+
+if hasattr(st, "fragment"):
+    @st.fragment(run_every=60)
+    def _vigilante():   # cierra la sesión por inactividad aunque no se toque nada
+        if time.time() - st.session_state.get("ultima", 0) > _limite:
             st.rerun()
-    st.markdown("---")
-    _e = N.estado_control() if ES_OWNER else N.estado_nube()
-    st.markdown(chip("☁️ Bóveda conectada", "ok") if _e["conectado"] else chip("💾 Modo demostración local", "crit"), unsafe_allow_html=True)
-    if st.button("🚪  Cerrar sesión", key="nav_salir", **KW):
-        if ES_OWNER:
-            N.log_control(st.session_state.usuario, "LOGOUT_PROPIETARIO")
-        else:
-            N.log(st.session_state.usuario, "LOGOUT", tipo="SEGURIDAD")
-        _cerrar_sesion()
-    if hasattr(st, "fragment"):
-        @st.fragment(run_every=60)
-        def _vigilante():
-            if time.time() - st.session_state.get("ultima", 0) > _limite:
-                st.rerun()
-        _vigilante()
+    _vigilante()
 
-def barra_superior():
-    """Menú SIEMPRE visible arriba (no depende de la barra lateral, que en el celular se puede perder)."""
-    try:
-        cont = st.container(key="barra_top")
-    except TypeError:
-        cont = st.container()
-    inicio = PAGINAS[0][0]
-    with cont:
-        c1, c2, c3 = st.columns([1.3, 1.3, 2.4])
-        if PAG != inicio and c1.button("🏠 Inicio", key="top_inicio", **KW):
-            st.session_state.pagina = inicio
-            st.rerun()
-        pop = c2.popover("☰ Menú", **KW) if hasattr(st, "popover") else c2.expander("☰ Menú")
-        with pop:
-            for clave, icono, nombre in PAGINAS:
-                if st.button(f"{icono}  {nombre}", key=f"top_{clave}", type="primary" if PAG == clave else "secondary", **KW):
-                    st.session_state.pagina = clave
-                    st.rerun()
-            if st.button("🚪  Cerrar sesión", key="top_salir", **KW):
-                if ES_OWNER:
-                    N.log_control(st.session_state.usuario, "LOGOUT_PROPIETARIO")
-                else:
-                    N.log(st.session_state.usuario, "LOGOUT", tipo="SEGURIDAD")
-                _cerrar_sesion()
-        nombre_pag = next((f"{i} {n}" for k, i, n in PAGINAS if k == PAG), "")
-        c3.markdown(f"<div style='padding-top:.55rem;font-weight:800;color:#0B1F3A;text-align:right'>{h(nombre_pag)}</div>", unsafe_allow_html=True)
-
-
-barra_superior()
 U.mostrar_flash()
 if not ES_OWNER and not N.estado_nube()["conectado"]:
     st.warning("💾 **Modo demostración local.** Los datos se guardan solo en este servidor y pueden perderse al reiniciar la app.")
@@ -409,19 +376,26 @@ def pagina_hub():
         vit = N.leer("signos_vitales")
         hoy_s = N.hoy().isoformat()
         v_hoy = vit[vit["Fecha_Hora"].str.startswith(hoy_s)]
-        c = st.columns(4)
-        c[0].markdown(U.kpi(len(act), "👴 Residentes activos"), unsafe_allow_html=True)
-        c[1].markdown(U.kpi(len(v_hoy), "🩺 Signos vitales hoy"), unsafe_allow_html=True)
-        c[2].markdown(U.kpi(int(N.leer("notas_soapie")["Fecha_Hora"].str.startswith(hoy_s).sum()), "📝 Notas de hoy"), unsafe_allow_html=True)
         pend = act[~act["Cedula"].isin(v_hoy["Cedula"])]
-        c[3].markdown(U.kpi(len(pend), "⏳ Sin signos hoy", "warn" if len(pend) else ""), unsafe_allow_html=True)
+        with S.contenedor("kpis"):
+            c = st.columns(4)
+            c[0].markdown(U.kpi(len(act), "👴 Residentes activos"), unsafe_allow_html=True)
+            c[1].markdown(U.kpi(len(v_hoy), "🩺 Signos vitales hoy"), unsafe_allow_html=True)
+            c[2].markdown(U.kpi(int(N.leer("notas_soapie")["Fecha_Hora"].str.startswith(hoy_s).sum()), "📝 Notas de hoy"), unsafe_allow_html=True)
+            c[3].markdown(U.kpi(len(pend), "⏳ Sin signos hoy", "warn" if len(pend) else ""), unsafe_allow_html=True)
+        if act.empty:
+            S.vacio("Aún no hay residentes registrados", "Empiece admitiendo al primer residente; luego podrá registrar signos vitales, medicinas y notas SOAPIE.")
+            if any(k == "Residentes" for k, _, _ in PAGINAS):
+                st.button("➕  Admitir residente", key="vacio_admitir", on_click=S.ir, args=("Residentes",), type="primary", **KW)
 
-    st.markdown("### ¿Qué quiere hacer?")
-    items = [(k, i, n) for k, i, n in PAGINAS if k != "Hub"]
-    elegido = U.tiles(items, columnas=3)
-    if elegido:
-        st.session_state.pagina = elegido
-        st.rerun()
+    # ── Accesos rápidos (el menú ☰ de arriba sigue siendo la única navegación completa)
+    prioridad = ["SOAPIE", "Vitales", "Medicamentos", "Residentes", "Cocina", "Aseo", "Familias", "Admin"]
+    permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
+    rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
+    if rapidos:
+        st.markdown("### Accesos rápidos")
+        with S.contenedor("acciones_rapidas"):
+            S.rejilla(rapidos, "qa_")
     _cambiar_clave()
 
 
