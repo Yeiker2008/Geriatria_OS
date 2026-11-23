@@ -116,11 +116,18 @@ ESQUEMA = {
     "archivos": ["ID", "Cedula", "Categoria", "Nombre", "Drive_ID", "Ruta_Local", "Fecha_Hora", "Autor", "Tamano"],
     "usuarios": ["Usuario", "Password", "Rol", "Alias", "Reg_Profesional", "Activo", "Cambiar_Clave"],
     "logs": ["Fecha_Hora", "Usuario", "Accion", "Detalle", "Rol", "Pagina", "Tipo"],
+    # --- Novedades operativas y notificaciones por correo ---
+    "destinatarios": ["ID", "Correo", "Area", "Nombre", "Activo", "Creado", "Autor"],
+    "novedades": ["ID", "Fecha_Hora", "Categoria", "Area", "Prioridad", "Titulo", "Detalle",
+                  "Reportado_Por", "Rol", "Notificados", "Estado_Envio"],
+    "envios_correo": ["ID", "Fecha_Hora", "ID_Novedad", "Tipo", "Area", "Destinatarios",
+                      "Estado", "Detalle", "Autor"],
 }
 
 # Tablas que NO se pueden modificar una vez escritas (ley: notas y registros clínicos inalterables)
 PROTEGIDAS = {"notas_soapie", "signos_vitales", "admin_meds", "escalas", "logs", "mov_meds",
-              "aseo_personal", "inv_mov", "pagos_familia", "comunicaciones"}
+              "aseo_personal", "inv_mov", "pagos_familia", "comunicaciones",
+              "novedades", "envios_correo"}
 
 # Tablas del PROPIETARIO (solo él las ve): clientes, pagos y auditoría de su panel
 ESQUEMA_CONTROL = {
@@ -508,6 +515,41 @@ def actualizar(nombre, col_clave, valor, cambios, tid=None):
             enc = s["enc"].get(nombre) or cols
             datos = [list(enc)] + df.reindex(columns=enc).fillna("").astype(str).values.tolist()
             while len(datos) < n_total:  # conserva el largo para no dejar filas viejas sueltas
+                datos.append([""] * len(enc))
+            try:
+                _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW")
+            except Exception as e:
+                s["hojas"].pop(nombre, None)
+                raise ErrorNube(f"No se pudo actualizar '{nombre}' en Google Sheets: {e}") from e
+        s["tablas"].pop(nombre, None)
+
+
+def eliminar(nombre, col_clave, valor, tid=None):
+    """Elimina la fila cuya col_clave == valor (no aplica a tablas protegidas)."""
+    tid, cols = _resolver(nombre, tid)
+    if nombre in PROTEGIDAS:
+        raise PermissionError(f"Los registros de '{nombre}' son inalterables y no se pueden eliminar.")
+    with _LOCK:
+        s = _store(tid)
+        n_total = 0
+        libro = _libro(tid)
+        if libro is None:
+            df = _leer_csv(tid, nombre, cols)
+        else:
+            try:
+                df, n_total = _leer_cloud(tid, nombre, cols)
+            except Exception as e:
+                raise ErrorNube(f"No se pudo leer '{nombre}' en Google Sheets: {e}") from e
+        mask = df[col_clave].astype(str) == str(valor)
+        if not mask.any():
+            raise KeyError(f"No existe {col_clave}={valor} en {nombre}")
+        df = df[~mask].reset_index(drop=True)
+        if libro is None:
+            _guardar_csv(tid, nombre, df)
+        else:
+            enc = s["enc"].get(nombre) or cols
+            datos = [list(enc)] + df.reindex(columns=enc).fillna("").astype(str).values.tolist()
+            while len(datos) < n_total:  # limpia las filas que quedaron sobrando
                 datos.append([""] * len(enc))
             try:
                 _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW")
@@ -963,6 +1005,7 @@ PLANES = {
 PAGINAS_GERIATRICO = [
     # clave, icono, nombre, módulo, roles permitidos (None = todos)
     ("Hub", "🏠", "Inicio", None, None),
+    ("Novedades", "📣", "Novedades operativas", None, None),
     ("Residentes", "👴", "Residentes", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED, R_FAM}),
     ("Medicamentos", "💊", "Dar medicamentos", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
     ("Vitales", "🩺", "Signos vitales", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
@@ -977,6 +1020,7 @@ PAGINAS_GERIATRICO = [
     ("Contratos", "📄", "Contratos", "Contratos", {R_ADMIN, R_FAM}),
     ("Archivos", "🗂", "Archivos", "Archivos", {R_ADMIN}),
     ("Monitor", "🖥", "Monitor de actividad", "Monitor", {R_ADMIN}),
+    ("Destinatarios", "✉️", "Correos de notificación", None, {R_ADMIN}),
     ("Admin", "⚙️", "Administración", None, {R_ADMIN}),
 ]
 
