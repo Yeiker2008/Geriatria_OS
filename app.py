@@ -12,6 +12,7 @@ import nucleo as N
 
 st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="collapsed")
 
+import novedades as NV  # noqa: E402
 import ui as U  # noqa: E402  (después de set_page_config)
 import shell as S  # noqa: E402  (tema, cabecera y menú únicos)
 import vistas_enfermeria as VE  # noqa: E402
@@ -240,9 +241,10 @@ if st.session_state.forzar_clave and not ES_OWNER:
 # ══════════════════════════════════════════════════════════════
 # MENÚ SEGÚN EL ROL
 # ══════════════════════════════════════════════════════════════
-SEC_DE = {"Residentes": "Enfermeria", "Medicamentos": "Enfermeria", "Vitales": "Enfermeria", "SOAPIE": "Enfermeria", "Kardex": "Enfermeria",
-          "Pertenencias": "Enfermeria", "Salidas": "Enfermeria", "Escalas": "Enfermeria", "Cocina": "Cocina", "Aseo": "Aseo",
-          "Familias": "Familias", "Contratos": "Familias", "Archivos": "Admin", "Monitor": "Admin", "Admin": "Admin"}
+SEC_DE = {"Novedades": "Hub", "Residentes": "Enfermeria", "Medicamentos": "Enfermeria", "Vitales": "Enfermeria",
+          "SOAPIE": "Enfermeria", "Kardex": "Enfermeria", "Pertenencias": "Enfermeria", "Salidas": "Enfermeria",
+          "Escalas": "Enfermeria", "Cocina": "Cocina", "Aseo": "Aseo", "Familias": "Familias", "Contratos": "Familias",
+          "Archivos": "Admin", "Monitor": "Admin", "Destinatarios": "Admin", "Admin": "Admin"}
 SEC_ROL = {N.R_ENF: "Enfermeria", N.R_AUX: "Enfermeria", N.R_MED: "Enfermeria", N.R_COC: "Cocina", N.R_AUXC: "Cocina",
            N.R_ASEO: "Aseo", N.R_FAM: "Familias", N.R_ADMIN: "Admin"}
 
@@ -389,7 +391,7 @@ def pagina_hub():
                 st.button("➕  Admitir residente", key="vacio_admitir", on_click=S.ir, args=("Residentes",), type="primary", **KW)
 
     # ── Accesos rápidos (el menú ☰ de arriba sigue siendo la única navegación completa)
-    prioridad = ["SOAPIE", "Vitales", "Medicamentos", "Residentes", "Cocina", "Aseo", "Familias", "Admin"]
+    prioridad = ["Novedades", "SOAPIE", "Vitales", "Medicamentos", "Residentes", "Cocina", "Aseo", "Familias", "Admin"]
     permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
     rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
     if rapidos:
@@ -399,7 +401,24 @@ def pagina_hub():
     _cambiar_clave()
 
 
-RUTAS = {"Hub": pagina_hub, "Residentes": VE.pagina_residentes, "Medicamentos": VE.pagina_medicamentos, "Vitales": VE.pagina_vitales,
+def _render_novedades():
+    NV.render_novedades(
+        st.session_state.get("usuario", ""),
+        st.session_state.get("alias", ""),
+        st.session_state.get("rol", ""),
+        (CLI or {}).get("Nombre", ""),
+    )
+
+
+def _render_destinatarios():
+    NV.panel_destinatarios(
+        st.session_state.get("usuario", ""),
+        st.session_state.get("rol", ""),
+    )
+
+
+RUTAS = {"Hub": pagina_hub, "Novedades": _render_novedades, "Destinatarios": _render_destinatarios,
+         "Residentes": VE.pagina_residentes, "Medicamentos": VE.pagina_medicamentos, "Vitales": VE.pagina_vitales,
          "SOAPIE": VE.pagina_soapie, "Kardex": VE.pagina_kardex, "Pertenencias": VE.pagina_pertenencias, "Salidas": VE.pagina_salidas,
          "Escalas": VE.pagina_escalas, "Cocina": VS.pagina_cocina, "Aseo": VS.pagina_aseo, "Familias": VS.pagina_familias,
          "Contratos": VS.pagina_contratos, "Archivos": VS.pagina_archivos, "Monitor": VS.pagina_monitor, "Admin": VS.pagina_admin,
