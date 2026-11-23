@@ -1,0 +1,561 @@
+# -*- coding: utf-8 -*-
+"""
+GERIATRÍA OS · Novedades operativas y notificaciones por correo (por rol/área)
+- Destinatarios administrables desde la interfaz (tabla 'destinatarios').
+- Enrutamiento: correos activos del área de la novedad + SIEMPRE el rol Administrador.
+- SMTP con st.secrets["smtp"]; si falla o no está configurado, la novedad igual se guarda.
+- Bitácora (novedades + envios_correo) con hora de Colombia (UTC-5) vía nucleo.fmt_fh().
+"""
+import re
+import smtplib
+import ssl
+from email.message import EmailMessage
+from email.utils import formataddr
+from html import escape
+
+import pandas as pd
+import streamlit as st
+
+import nucleo as n
+from shell import vacio
+from ui import KW
+
+AREA_ADMIN = "Administrador"
+AREAS_CORREO = ["Administrador", "Cocina", "Enfermería", "Mantenimiento", "Dirección", "Acudientes"]
+
+# Categoría que ve quien reporta  ->  rol que recibe el aviso
+CATEGORIAS = {
+    "Cocina / Alimentos e Insumos": "Cocina",
+    "Enfermería / Salud": "Enfermería",
+    "Infraestructura / Mantenimiento": "Mantenimiento",
+    "Administrativo": "Dirección",
+}
+
+ENVIADO = "Enviado"
+PENDIENTE = "Pendiente configuración SMTP"
+ERROR = "Error"
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+# ══════════════════════════════════════════════════════════════
+# Utilidades
+# ══════════════════════════════════════════════════════════════
+def _flash(msg, nivel="success"):
+    st.session_state["nov_flash"] = (nivel, msg)
+
+
+def _mostrar_flash():
+    f = st.session_state.pop("nov_flash", None)
+    if f:
+        getattr(st, f[0], st.info)(f[1])
+
+
+def _leer(nombre):
+    """Lee una tabla sin romper la app si Google Sheets no responde."""
+    try:
+        return n.leer(nombre)
+    except Exception:
+        st.warning("No se pudo leer la información en este momento. Intente de nuevo en unos segundos.")
+        return pd.DataFrame(columns=n.ESQUEMA[nombre])
+
+
+def _activo(v):
+    return str(v).strip().upper() != "NO"
+
+
+# ══════════════════════════════════════════════════════════════
+# SMTP (credenciales solo en st.secrets, nunca en el código)
+# ══════════════════════════════════════════════════════════════
+def _cfg_smtp():
+    try:
+        s = st.secrets.get("smtp", None)
+        s = dict(s) if s else None
+    except Exception:
+        s = None
+    if not s:
+        return None
+    user = str(s.get("user", "")).strip()
+    pw = str(s.get("password", "")).replace(" ", "")
+    if not user or not pw:
+        return None
+    try:
+        port = int(s.get("port", 587))
+    except Exception:
+        port = 587
+    return {
+        "host": str(s.get("host", "smtp.gmail.com")).strip(),
+        "port": port,
+        "user": user,
+        "password": pw,
+        "from_email": str(s.get("from_email") or user).strip(),
+        "from_name": str(s.get("from_name", "Geriatría OS")).strip(),
+    }
+
+
+def smtp_configurado():
+    return _cfg_smtp() is not None
+
+
+def _motivo(e):
+    if isinstance(e, smtplib.SMTPAuthenticationError):
+        return "El servidor rechazó el usuario o la contraseña de aplicación"
+    if isinstance(e, smtplib.SMTPRecipientsRefused):
+        return "Correo de destino rechazado"
+    if isinstance(e, (OSError, smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError)):
+        return "No se pudo conectar con el servidor de correo"
+    return f"Fallo de envío ({type(e).__name__})"
+
+
+def _cuerpo(titulo, filas, copia=False):
+    nota = "Recibes este aviso en copia como Administrador." if copia else ""
+    texto = (
+        titulo
+        + "\n\n"
+        + "\n".join(f"{k}: {v}" for k, v in filas)
+        + (f"\n\n{nota}" if nota else "")
+        + "\n\n— Mensaje automático de Geriatría OS."
+    )
+    tr = "".join(
+        f"<tr><td style='padding:4px 12px 4px 0;color:#475569;vertical-align:top'><b>{escape(k)}</b></td>"
+        f"<td style='padding:4px 0;color:#0B1F3A'>{escape(str(v)).replace(chr(10), '<br>')}</td></tr>"
+        for k, v in filas
+    )
+    html = (
+        f"<div style='font-family:Arial,sans-serif;max-width:560px'>"
+        f"<h3 style='color:#0B1F3A'>{escape(titulo)}</h3><table>{tr}</table>"
+        + (f"<p style='color:#475569'><i>{escape(nota)}</i></p>" if nota else "")
+        + "<p style='color:#94A3B8;font-size:12px'>Mensaje automático de Geriatría OS.</p></div>"
+    )
+    return texto, html
+
+
+def _enviar(destinos, asunto, titulo, filas):
+    """Envía un correo individual por destinatario (nadie ve los correos de los demás).
+    Devuelve (estado, enviados, fallidos[(correo, motivo)], detalle). Nunca lanza excepciones."""
+    cfg = _cfg_smtp()
+    if cfg is None:
+        return PENDIENTE, [], [], "Falta configurar el correo remitente (SMTP) en Secrets."
+    if not destinos:
+        return ERROR, [], [], "No hay destinatarios activos para este aviso."
+    asunto = str(asunto).replace("\n", " ").replace("\r", " ")[:200]
+    ok, fallos = [], []
+    try:
+        ctx = ssl.create_default_context()
+        if cfg["port"] == 465:
+            srv = smtplib.SMTP_SSL(cfg["host"], cfg["port"], timeout=20, context=ctx)
+        else:
+            srv = smtplib.SMTP(cfg["host"], cfg["port"], timeout=20)
+            srv.ehlo()
+            srv.starttls(context=ctx)
+            srv.ehlo()
+        try:
+            srv.login(cfg["user"], cfg["password"])
+            for d in destinos:
+                try:
+                    texto, html = _cuerpo(titulo, filas, copia=d.get("copia", False))
+                    m = EmailMessage()
+                    m["Subject"] = asunto
+                    m["From"] = formataddr((cfg["from_name"], cfg["from_email"]))
+                    m["To"] = d["correo"]
+                    m.set_content(texto)
+                    m.add_alternative(html, subtype="html")
+                    srv.send_message(m)
+                    ok.append(d["correo"])
+                except Exception as e:
+                    fallos.append((d["correo"], _motivo(e)))
+        finally:
+            try:
+                srv.quit()
+            except Exception:
+                pass
+    except Exception as e:
+        motivo = _motivo(e)
+        return ERROR, [], [(d["correo"], motivo) for d in destinos], motivo
+    if fallos:
+        return ERROR, ok, fallos, "; ".join(f"{c}: {m}" for c, m in fallos)
+    return ENVIADO, ok, [], f"{len(ok)} correo(s) enviado(s)."
+
+
+def _registrar_envio(id_nov, tipo, area, correos, estado, detalle, autor):
+    """Bitácora de envíos. Nunca debe romper la app."""
+    try:
+        n.agregar("envios_correo", {
+            "ID": n.nueva_id("ENV"),
+            "Fecha_Hora": n.fmt_fh(),
+            "ID_Novedad": id_nov,
+            "Tipo": tipo,
+            "Area": area,
+            "Destinatarios": "; ".join(correos),
+            "Estado": estado,
+            "Detalle": str(detalle)[:300],
+            "Autor": autor,
+        })
+    except Exception:
+        pass
+
+
+def _resultado(estado, detalle, fallos=()):
+    if estado == ENVIADO:
+        st.success(f"✅ {detalle}")
+    elif estado == PENDIENTE:
+        st.warning(
+            "El correo aún no está configurado (SMTP), así que no se envió ninguna notificación. "
+            "Pida al administrador del sistema completar la configuración."
+        )
+    else:
+        st.warning(f"No se pudieron enviar todos los correos. {detalle}")
+
+
+# ══════════════════════════════════════════════════════════════
+# Enrutamiento por rol
+# ══════════════════════════════════════════════════════════════
+def calcular_destinatarios(area, extras=()):
+    """Correos activos del área (+ roles extra opcionales) y SIEMPRE el rol Administrador en copia."""
+    df = _leer("destinatarios")
+    act = df[df["Activo"].map(_activo)]
+    vistos, out = set(), []
+
+    def tomar(rol_, copia):
+        for _, r in act[act["Area"] == rol_].iterrows():
+            c = str(r["Correo"]).strip().lower()
+            if c and c not in vistos:
+                vistos.add(c)
+                out.append({"correo": c, "nombre": r["Nombre"], "area": rol_, "copia": copia})
+
+    tomar(area, False)
+    for e in extras:
+        tomar(e, False)
+    tomar(AREA_ADMIN, True)
+    return out
+
+
+def _pills(items):
+    chips = "".join(
+        f"<span class='gh-pill ok' style='margin:0 .35rem .35rem 0' title='{escape(d['area'])}'>"
+        f"{escape(d['correo'])} · {escape(d['area'])}</span>"
+        for d in items
+    )
+    st.markdown(f"<div style='display:flex;flex-wrap:wrap'>{chips}</div>", unsafe_allow_html=True)
+
+
+def _preview(dest, area):
+    st.markdown("**Recibirán esta alerta**")
+    if not dest:
+        st.warning(
+            "No hay correos activos para este rol ni para Administrador. La novedad se guardará "
+            "igual, pero no se enviará ningún correo."
+        )
+        return
+    para = [d for d in dest if not d["copia"]]
+    cop = [d for d in dest if d["copia"]]
+    if para:
+        st.caption("Para")
+        _pills(para)
+    else:
+        st.warning(f"No hay correos activos para {area}. Solo se notificará al Administrador.")
+    if cop:
+        st.caption("Con copia al Administrador")
+        _pills(cop)
+    else:
+        st.warning("No hay ningún correo activo con rol Administrador.")
+    if not smtp_configurado():
+        st.info(
+            "El envío de correos aún no está configurado: la novedad se guardará y quedará "
+            "como «Pendiente configuración SMTP»."
+        )
+
+
+# ══════════════════════════════════════════════════════════════
+# Pantalla: Novedades operativas (todos los roles)
+# ══════════════════════════════════════════════════════════════
+def render_novedades(usuario="", alias="", rol="", sede=""):
+    usuario = usuario or st.session_state.get("usuario", "")
+    alias = alias or st.session_state.get("alias", usuario)
+    rol = rol or st.session_state.get("rol", "")
+    if not sede:
+        cli = st.session_state.get("_cli") or {}
+        sede = cli.get("Nombre", "")
+
+    st.markdown("### 📣 Novedades operativas")
+    st.caption(
+        "Registre incidencias del turno. Se notifica solo al área correspondiente y al Administrador. "
+        "Hora oficial de Colombia (UTC-5)."
+    )
+    _mostrar_flash()
+
+    es_admin = rol == n.R_ADMIN
+    nombres = ["Nueva novedad", "Historial"] + (["Bitácora de correos"] if es_admin else [])
+    tabs = st.tabs(nombres)
+
+    # ── Nueva novedad ──
+    with tabs[0]:
+        cat = st.selectbox("Categoría / área afectada", list(CATEGORIAS), key="nov_cat")
+        area = CATEGORIAS[cat]
+        extras = st.multiselect(
+            "Notificar también a (opcional)",
+            [a for a in AREAS_CORREO if a not in (area, AREA_ADMIN)],
+            key="nov_extras",
+        )
+        dest = calcular_destinatarios(area, extras)
+        _preview(dest, area)
+
+        with st.form("nov_form", clear_on_submit=True):
+            prioridad = st.radio("Prioridad", ["Normal", "Urgente"], horizontal=True)
+            titulo = st.text_input("Título breve", max_chars=120, placeholder="Ej.: Se dañó la carne del almuerzo")
+            detalle = st.text_area(
+                "¿Qué ocurrió?",
+                height=140,
+                placeholder="Describa lo sucedido, cantidades, hora y qué se hizo.",
+            )
+            enviar = st.form_submit_button("📣 Registrar y notificar", type="primary", **KW)
+
+        if enviar:
+            titulo, detalle = titulo.strip(), detalle.strip()
+            if len(titulo) < 3 or len(detalle) < 5:
+                st.error("Escriba un título y una descripción de lo ocurrido.")
+            else:
+                id_nov, fecha = n.nueva_id("NOV"), n.fmt_fh()
+                autor = f"{alias} ({usuario})"
+                urgente = prioridad == "Urgente"
+                asunto = f"[Geriatría OS] {'URGENTE · ' if urgente else ''}{cat}: {titulo}"
+                filas = [
+                    ("Área", cat),
+                    ("Prioridad", prioridad),
+                    ("Reportó", f"{alias} · {rol}"),
+                    ("Fecha (Colombia, UTC-5)", fecha),
+                    ("Detalle", detalle),
+                ]
+                if sede:
+                    filas.insert(0, ("Sede", sede))
+                with st.spinner("Registrando y notificando…"):
+                    try:
+                        estado, ok, fallos, det = _enviar(dest, asunto, f"Nueva novedad: {titulo}", filas)
+                    except Exception:
+                        estado, ok, fallos, det = ERROR, [], [], "Fallo inesperado al enviar."
+                    notificados = "; ".join(d["correo"] for d in dest)
+                    try:
+                        n.agregar("novedades", {
+                            "ID": id_nov,
+                            "Fecha_Hora": fecha,
+                            "Categoria": cat,
+                            "Area": area,
+                            "Prioridad": prioridad,
+                            "Titulo": titulo,
+                            "Detalle": detalle,
+                            "Reportado_Por": autor,
+                            "Rol": rol,
+                            "Notificados": notificados,
+                            "Estado_Envio": estado,
+                        })
+                        guardada = True
+                    except Exception:
+                        guardada = False
+                if not guardada:
+                    st.error("No se pudo guardar la novedad en este momento. Copie el texto e intente de nuevo.")
+                else:
+                    _registrar_envio(id_nov, "Novedad", area, [d["correo"] for d in dest], estado, det, autor)
+                    n.log(usuario, "NOVEDAD", f"{id_nov} · {area} · {estado}")
+                    st.success(f"Novedad {id_nov} registrada.")
+                    _resultado(estado, det, fallos)
+
+    # ── Historial ──
+    with tabs[1]:
+        df = _leer("novedades")
+        if not es_admin:
+            df = df[df["Reportado_Por"].str.contains(f"({usuario})", regex=False)]
+        if df.empty:
+            vacio("Sin novedades", "Cuando se registre una novedad aparecerá aquí.")
+        else:
+            c1, c2 = st.columns(2)
+            f_area = c1.selectbox("Área", ["Todas"] + sorted(df["Area"].unique()), key="nov_f_area")
+            f_est = c2.selectbox("Estado del envío", ["Todos", ENVIADO, PENDIENTE, ERROR], key="nov_f_est")
+            if f_area != "Todas":
+                df = df[df["Area"] == f_area]
+            if f_est != "Todos":
+                df = df[df["Estado_Envio"] == f_est]
+            df = df.sort_values("Fecha_Hora", ascending=False)
+            st.dataframe(
+                df[["Fecha_Hora", "Area", "Prioridad", "Titulo", "Detalle", "Reportado_Por",
+                    "Notificados", "Estado_Envio"]],
+                hide_index=True,
+                **KW,
+            )
+
+    # ── Bitácora de correos (solo Administrador) ──
+    if es_admin:
+        with tabs[2]:
+            env = _leer("envios_correo")
+            if env.empty:
+                vacio("Sin envíos", "Aquí quedará el registro de cada correo enviado.")
+            else:
+                st.dataframe(
+                    env.sort_values("Fecha_Hora", ascending=False)[
+                        ["Fecha_Hora", "Tipo", "ID_Novedad", "Area", "Destinatarios", "Estado", "Detalle", "Autor"]
+                    ],
+                    hide_index=True,
+                    **KW,
+                )
+
+
+# ══════════════════════════════════════════════════════════════
+# Pantalla: Correos de notificación (Administración)
+# ══════════════════════════════════════════════════════════════
+def _existe(df, correo, area, excepto_id=None):
+    f = df[(df["Correo"].str.lower() == correo) & (df["Area"] == area)]
+    if excepto_id:
+        f = f[f["ID"] != excepto_id]
+    return not f.empty
+
+
+def _fila_destinatario(r, df, usuario):
+    rid, act = r["ID"], _activo(r["Activo"])
+    with st.expander(f"{'🟢' if act else '⚪'} {r['Correo']} · {r['Area']}"):
+        if r["Nombre"]:
+            st.caption(r["Nombre"])
+        with st.form(f"nov_edit_{rid}"):
+            c = st.text_input("Correo electrónico", value=r["Correo"])
+            a = st.selectbox(
+                "Rol o área",
+                AREAS_CORREO,
+                index=AREAS_CORREO.index(r["Area"]) if r["Area"] in AREAS_CORREO else 0,
+            )
+            nm = st.text_input("Nombre o referencia (opcional)", value=r["Nombre"])
+            guardar = st.form_submit_button("💾 Guardar cambios", **KW)
+        if guardar:
+            c = c.strip().lower()
+            if not EMAIL_RE.match(c):
+                st.error("Escriba un correo válido.")
+            elif _existe(df, c, a, excepto_id=rid):
+                st.warning("Ese correo ya está registrado en ese rol.")
+            else:
+                try:
+                    n.actualizar("destinatarios", "ID", rid, {"Correo": c, "Area": a, "Nombre": nm.strip()})
+                    n.log(usuario, "DESTINATARIO_EDITA", f"{c} · {a}")
+                    _flash("Cambios guardados.")
+                    st.rerun()
+                except Exception:
+                    st.error("No se pudo guardar el cambio. Intente de nuevo.")
+        c1, c2 = st.columns(2)
+        if c1.button("⏸ Desactivar" if act else "▶ Activar", key=f"nov_tog_{rid}", **KW):
+            try:
+                n.actualizar("destinatarios", "ID", rid, {"Activo": "NO" if act else "SI"})
+                n.log(usuario, "DESTINATARIO_ESTADO", f"{r['Correo']} → {'NO' if act else 'SI'}")
+                st.rerun()
+            except Exception:
+                st.error("No se pudo cambiar el estado. Intente de nuevo.")
+        conf = st.checkbox("Confirmo que quiero eliminar este correo", key=f"nov_conf_{rid}")
+        if c2.button("🗑 Eliminar", key=f"nov_del_{rid}", disabled=not conf, **KW):
+            try:
+                n.eliminar("destinatarios", "ID", rid)
+                n.log(usuario, "DESTINATARIO_ELIMINA", f"{r['Correo']} · {r['Area']}")
+                _flash("Correo eliminado.")
+                st.rerun()
+            except Exception:
+                st.error("No se pudo eliminar. Intente de nuevo.")
+
+
+def panel_destinatarios(usuario="", rol=""):
+    usuario = usuario or st.session_state.get("usuario", "")
+    rol = rol or st.session_state.get("rol", "")
+
+    st.markdown("### ✉️ Correos de notificación")
+    if rol != n.R_ADMIN:
+        st.warning("Solo el Administrador puede gestionar los correos de notificación.")
+        return
+    st.caption(
+        "Asocie cada correo a un rol o área. Las novedades solo se envían al área afectada y "
+        "siempre con copia al Administrador."
+    )
+    _mostrar_flash()
+
+    cfg = _cfg_smtp()
+    if cfg:
+        st.markdown(
+            f"<span class='gh-pill ok'>Correo configurado · remitente {escape(cfg['from_email'])}</span>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown("<span class='gh-pill crit'>Correo sin configurar (SMTP)</span>", unsafe_allow_html=True)
+        st.caption(
+            "Las novedades se guardan igual; los avisos quedarán «Pendiente configuración SMTP» "
+            "hasta que se configure el remitente en Secrets."
+        )
+
+    df = _leer("destinatarios")
+    t1, t2 = st.tabs(["Destinatarios", "Correo de prueba"])
+
+    with t1:
+        with st.expander("➕ Agregar correo", expanded=df.empty):
+            with st.form("nov_form_nuevo", clear_on_submit=True):
+                correo = st.text_input("Correo electrónico", placeholder="nombre@dominio.com")
+                area = st.selectbox("Rol o área", AREAS_CORREO)
+                nombre = st.text_input("Nombre o referencia (opcional)")
+                activo = st.checkbox("Activo", value=True)
+                ok = st.form_submit_button("➕ Agregar", type="primary", **KW)
+            if ok:
+                c = correo.strip().lower()
+                if not EMAIL_RE.match(c):
+                    st.error("Escriba un correo válido.")
+                elif _existe(df, c, area):
+                    st.warning("Ese correo ya está registrado en ese rol.")
+                else:
+                    try:
+                        n.agregar("destinatarios", {
+                            "ID": n.nueva_id("DST"),
+                            "Correo": c,
+                            "Area": area,
+                            "Nombre": nombre.strip(),
+                            "Activo": "SI" if activo else "NO",
+                            "Creado": n.fmt_fh(),
+                            "Autor": usuario,
+                        })
+                        n.log(usuario, "DESTINATARIO_AGREGA", f"{c} · {area}")
+                        _flash("Correo agregado.")
+                        st.rerun()
+                    except Exception:
+                        st.error("No se pudo guardar el correo. Intente de nuevo.")
+
+        if df.empty:
+            vacio("Aún no hay correos", "Agregue al menos uno con rol Administrador para recibir las copias.")
+        else:
+            filtro = st.selectbox("Ver", ["Todos los roles"] + AREAS_CORREO, key="nov_filtro")
+            vista = df if filtro == "Todos los roles" else df[df["Area"] == filtro]
+            if vista.empty:
+                vacio("Sin correos en este rol", "Agregue uno desde «Agregar correo».")
+            for _, r in vista.sort_values(["Area", "Correo"]).iterrows():
+                _fila_destinatario(r, df, usuario)
+
+    with t2:
+        act = df[df["Activo"].map(_activo)]
+        if act.empty:
+            st.info("Agregue al menos un correo activo para poder probar el envío.")
+        else:
+            sel = st.selectbox(
+                "Enviar prueba a",
+                ["Todos los correos activos"] + list(act["Correo"]),
+                key="nov_prueba_sel",
+            )
+            if st.button("📨 Enviar correo de prueba", type="primary", key="nov_btn_prueba", **KW):
+                filas_dest = act if sel == "Todos los correos activos" else act[act["Correo"] == sel]
+                destinos = [
+                    {"correo": str(r["Correo"]).strip().lower(), "area": r["Area"], "copia": False}
+                    for _, r in filas_dest.iterrows()
+                ]
+                filas = [
+                    ("Fecha (Colombia, UTC-5)", n.fmt_fh()),
+                    ("Enviada por", usuario),
+                    ("Mensaje", "Si recibe este correo, las notificaciones de Geriatría OS funcionan."),
+                ]
+                with st.spinner("Enviando prueba…"):
+                    try:
+                        estado, ok_, fallos, det = _enviar(
+                            destinos,
+                            "[Geriatría OS] Correo de prueba",
+                            "Correo de prueba",
+                            filas,
+                        )
+                    except Exception:
+                        estado, ok_, fallos, det = ERROR, [], [], "Fallo inesperado al enviar."
+                _registrar_envio("", "Prueba", "—", [d["correo"] for d in destinos], estado, det, usuario)
+                _resultado(estado, det, fallos)
