@@ -234,6 +234,24 @@ def pagina_clientes():
                 U.flash("ok", "✅ Bóveda actualizada.")
                 U.nueva_version("cli_vault")
                 st.rerun()
+        st.divider()
+        st.markdown("##### 🗑️ Eliminar geriátrico del panel")
+        st.warning("Esta acción retira el geriátrico de la lista de clientes activos y bloquea cualquier acceso futuro. "
+                   "Su hoja de cálculo en Google Drive se conserva intacta como respaldo legal histórico.")
+        vd = U.ver("cli_del")
+        with st.form(f"form_del_{cod}_{vd}"):
+            conf_cod = st.text_input(f"Para confirmar, escriba exactamente el código del geriátrico ({cod})", key=f"del_c_{cod}_{vd}")
+            conf_chk = st.checkbox("Confirmo que deseo eliminar este cliente de forma definitiva.", key=f"del_k_{cod}_{vd}")
+            if st.form_submit_button("🗑️ ELIMINAR CLIENTE DEFINITIVAMENTE", **KW):
+                if conf_cod.strip().upper() != cod.upper() or not conf_chk:
+                    st.error(f"Debe escribir '{cod}' exactamente y marcar la casilla de confirmación.")
+                else:
+                    N.eliminar("clientes", "Codigo", cod)
+                    N._STORES.pop(cod, None)
+                    N.log_control(actor, "ELIMINA_CLIENTE", f"{cod} · {cli['Nombre']}")
+                    U.flash("ok", f"🗑️ Cliente {cli['Nombre']} ({cod}) eliminado del sistema.")
+                    U.nueva_version("cli_del")
+                    st.rerun()
 
 
 def pagina_nuevo_cliente():
