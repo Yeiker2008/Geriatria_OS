@@ -10,6 +10,11 @@ from ui import KW, chip, h
 PLANES = list(N.PLANES)
 MOD_ETQ = N.MODULOS
 
+def _exigir_owner():
+    if st.session_state.get("rol") != "Propietario":
+        st.error("⛔ Acceso restringido exclusivamente a propietarios.")
+        st.stop()
+
 
 def _planes_ficha():
     cols = st.columns(len(PLANES) - 1)
@@ -36,6 +41,7 @@ def _campos_plan(plan, cod, v, cli=None):
 
 
 def pagina_owner_hub():
+    _exigir_owner()
     U.banner("Owner", "Panel de propietarios", "Suscripciones, clientes e ingresos. Aquí nunca se muestran datos clínicos.")
     regs = N.leer("clientes").to_dict("records")
     con = [r for r in regs if N.estado_servicio(r)[0]]
@@ -65,6 +71,7 @@ def pagina_owner_hub():
 
 
 def pagina_ranking():
+    _exigir_owner()
     U.banner("Owner", "Los mejores geriátricos", "Ranking de cumplimiento de pagos: los 5 primeros son los que ofrecemos como recomendados.")
     st.caption("Puntaje = % de pagos hechos a tiempo (el día del vencimiento o antes), menos una penalización por días de atraso, más un pequeño bono por antigüedad. "
                "Solo entran geriátricos con 2+ pagos, servicio vigente y sin deuda.")
@@ -89,6 +96,7 @@ def pagina_ranking():
 
 
 def pagina_clientes():
+    _exigir_owner()
     U.banner("Owner", "Clientes", "Estado, pagos, plan y accesos de cada geriátrico.")
     cl = N.leer("clientes")
     if cl.empty:
@@ -229,6 +237,7 @@ def pagina_clientes():
 
 
 def pagina_nuevo_cliente():
+    _exigir_owner()
     U.banner("Owner", "Nuevo cliente", "Cree un geriátrico: se genera su código, su bóveda propia y su primer administrador.")
     ent = st.session_state.get("nuevo_cliente")
     if ent:
@@ -284,6 +293,7 @@ def pagina_nuevo_cliente():
 
 
 def pagina_pagos():
+    _exigir_owner()
     U.banner("Owner", "Pagos", "Historial de cobros de todos los geriátricos.")
     pg = N.leer("pagos").sort_values("Fecha", ascending=False)
     if pg.empty:
@@ -299,6 +309,7 @@ def pagina_pagos():
 
 
 def pagina_owner_sistema():
+    _exigir_owner()
     U.banner("Owner", "Sistema", "Conexión con Google, configuración y auditoría del panel.")
     t1, t2 = st.tabs(["🔌 Conexión", "🧾 Auditoría"])
     with t1:
