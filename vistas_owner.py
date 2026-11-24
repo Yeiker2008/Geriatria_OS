@@ -300,11 +300,12 @@ def pagina_nuevo_cliente():
         datos = {"Nombre": nom.strip(), "NIT": nit.strip(), "Contacto": con_.strip(), "Telefono": tel.strip(), "Email": mail.strip(), "Plan": plan,
                  "Max_Usuarios": mxu, "Max_Residentes": mxr, "Modulos": ",".join(ms), "Roles_Permitidos": ",".join(rs), "Precio_Mensual": precio,
                  "Vence": vence.isoformat(), "Dias_Gracia": gr, "Modo_Boveda": modo, "Sheet_ID": sid.strip()}
-        try:
-            codigo = N.crear_cliente(U.cfg(), datos, au_l, ap, st.session_state.usuario)
-        except Exception as e:
-            st.error(f"No se pudo completar la creación: {e}")
-            return
+        with st.spinner("⏳ Creando bóveda en Google Drive y configurando credenciales..."):
+            try:
+                codigo = N.crear_cliente(U.cfg(), datos, au_l, ap, st.session_state.usuario)
+            except Exception as e:
+                st.error(f"No se pudo completar la creación: {e}")
+                return
         st.session_state["nuevo_cliente"] = {"nombre": nom.strip(), "codigo": codigo, "usuario": au_l, "clave": ap}
         U.nueva_version("cli_new")
         st.rerun()
