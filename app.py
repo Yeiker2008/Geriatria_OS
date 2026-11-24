@@ -291,7 +291,7 @@ El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exc
                 cod_cli = cli_act.get("Codigo", st.session_state.get("tenant", ""))
                 nom_cli = cli_act.get("Nombre", cod_cli)
                 hdrs = dict(getattr(st, "context", None).headers) if getattr(st, "context", None) else {}
-                ip_cli = hdrs.get("X-Forwarded-For", hdrs.get("Remote-Addr", "No expuesta por proxy")).split(",").strip()
+                ip_cli = hdrs.get("X-Forwarded-For", hdrs.get("Remote-Addr", "No expuesta por proxy")).split(",")[0].strip()
                 ua_cli = hdrs.get("User-Agent", "Navegador Web")
                 hash_doc = hashlib.sha256(texto_legal.encode("utf-8")).hexdigest()[:16].upper()
                 base_sello = f"{cod_cli}|{u_act}|{cedula_f.strip()}|{nom_real.strip()}|V4.1|{fh}|{hash_doc}"
