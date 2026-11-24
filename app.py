@@ -240,55 +240,92 @@ def pantalla_consentimiento_datos():
     import documentos as D
     U.inyectar_css("Admin")
     S.inyectar_tema()
-    _, c, _ = st.columns([0.65, 1.7, 0.65])
+    es_admin = st.session_state.rol == N.R_ADMIN
+    _, c, _ = st.columns([0.55, 1.9, 0.55])
     with c:
         st.markdown("<div class='login-logo'>🏥</div><h2 style='text-align:center'>Términos, Condiciones y Privacidad</h2>"
-                    "<p class='login-sub'>Revise nuestras políticas de uso y tratamiento de datos para continuar.</p>", unsafe_allow_html=True)
+                    f"<p class='login-sub'>{'Aceptación institucional y condiciones SaaS (Administrador)' if es_admin else 'Compromiso de confidencialidad, privacidad y uso de cuenta'}</p>", unsafe_allow_html=True)
 
-        with st.container(height=280, border=True):
-            st.markdown("""
-#### 1. Naturaleza del Servicio y Alcance Asistencial
-**Geriatría OS** es una plataforma tecnológica de gestión administrativa y registro operativo (SaaS). **No constituye un dispositivo médico, no realiza diagnósticos, no prescribe tratamientos ni sustituye el criterio clínico de médicos, enfermeros o cuidadores.** Los titulares y desarrolladores del software no asumen responsabilidad civil, penal, ética ni patrimonial por decisiones asistenciales, errores de formulación, dosificación o administración de medicamentos, omisiones en el cuidado o eventos adversos ocurridos en la institución. Cada profesional responde por la veracidad y oportunidad de sus registros.
+        texto_legal = """#### 1. Naturaleza del Servicio y Alcance Asistencial
+**Geriatría OS** es una plataforma tecnológica de gestión administrativa y registro operativo (SaaS). **No constituye un dispositivo médico, no realiza diagnósticos, no prescribe tratamientos ni sustituye el criterio clínico de médicos, enfermeros o cuidadores.** Los titulares y desarrolladores del software no asumen responsabilidad civil, penal, ética ni patrimonial por decisiones asistenciales, errores de formulación, dosificación o administración de medicamentos, omisiones en el cuidado o eventos adversos ocurridos en la institución. Cada usuario responde por la veracidad y oportunidad de sus registros.
 
 #### 2. Protección de Datos Personales (Ley 1581 de 2012 · Decreto 1377 de 2013 · GDPR)
-De conformidad con la normativa vigente de protección de datos personales, la **Institución Geriátrica actúa como Responsable del Tratamiento** y **Geriatría OS actúa estrictamente como Encargado del Tratamiento**. La institución garantiza contar con las autorizaciones previas, expresas e informadas de los residentes, familiares o representantes legales antes de ingresar información sensible en la plataforma, eximiendo al proveedor frente a cualquier reclamación derivada de la ausencia de dichas autorizaciones. Como usuario, autorizo el tratamiento de mis datos profesionales para control de acceso y auditoría, conservando mis derechos de conocer, actualizar y rectificar.
+La **Institución Geriátrica actúa como Responsable del Tratamiento** y **Geriatría OS actúa estrictamente como Encargado del Tratamiento**. La institución garantiza contar con las autorizaciones previas, expresas e informadas de los residentes, familiares o representantes legales antes de ingresar información sensible en la plataforma, eximiendo al proveedor frente a cualquier reclamación derivada de la ausencia de dichas autorizaciones. Como usuario, autorizo el tratamiento de mis datos identificativos y trazabilidad operativa para control de acceso y auditoría, conservando mis derechos legales de conocer, actualizar y rectificar.
 
 #### 3. Reserva Legal e Inalterabilidad de Historia Clínica (Res. 1995 de 1999 · HIPAA)
-Toda información clínica, signos vitales, medicación y notas de enfermería (SOAPIE) goza de estricta reserva legal. **Las notas clínicas y bitácoras son inalterables: una vez guardadas no pueden ser editadas, ocultadas ni eliminadas**, conservando marca de tiempo de inicio y cierre con sello criptográfico **HMAC-SHA256**. Ante cualquier requerimiento judicial, sanitario o legal, la institución y el proveedor están obligados a entregar la totalidad íntegra de las notas y trazas registradas. Queda prohibido divulgar, fotografiar o compartir información clínica con terceros no autorizados.
+Toda información clínica, signos vitales, medicación y notas de enfermería (SOAPIE) goza de estricta reserva legal. **Las notas clínicas y bitácoras son inalterables: una vez guardadas no pueden ser editadas, ocultadas ni eliminadas**, conservando marca de tiempo de inicio y cierre con sello criptográfico **HMAC-SHA256**. Ante cualquier requerimiento judicial, sanitario o legal, la institución y el proveedor están obligados a entregar la totalidad íntegra de las notas y trazas registradas. Queda prohibido divulgar, fotografiar, capturar pantalla o compartir información de residentes con terceros no autorizados.
 
-#### 4. Custodia de Credenciales, Indemnidad y Limitación de Responsabilidad (Ley 527 de 1999)
-Las credenciales asignadas son personales e intransferibles y tienen validez de firma electrónica simple. El proveedor no responde por accesos indebidos originados en claves compartidas o sesiones dejadas abiertas. La institución y el usuario mantendrán indemne a los titulares de **Geriatría OS** frente a reclamaciones, demandas o sanciones administrativas derivadas del uso del sistema o incumplimientos asistenciales. El servicio se provee *"tal cual"* (*AS IS*); la responsabilidad máxima acumulada por fallas técnicas comprobadas atribuibles al software no excederá el valor pagado por suscripción en los **últimos tres (3) meses**, excluyendo lucro cesante, daño indirecto o fallas de proveedores externos (Google Cloud, Streamlit, internet o fuerza mayor).
+#### 4. Custodia de Credenciales, Indemnidad y Limitación de Responsabilidad (Ley 527 de 1999 · Decreto 2364 de 2012)
+Las credenciales asignadas son personales e intransferibles y constituyen firma electrónica vinculante. El proveedor no responde por accesos indebidos originados en claves compartidas o sesiones dejadas abiertas. La institución contratante y sus usuarios mantendrán indemne a los titulares de **Geriatría OS** frente a reclamaciones, demandas o sanciones administrativas derivadas del uso del sistema o incumplimientos asistenciales. El servicio se provee *"tal cual"* (*AS IS*); la responsabilidad máxima acumulada por fallas técnicas comprobadas atribuibles al software no excederá el valor pagado por suscripción en los **últimos tres (3) meses**, excluyendo lucro cesante, daño indirecto o fallas de proveedores externos (Google Cloud, Streamlit, internet o fuerza mayor).
 
 #### 5. Propiedad Intelectual, Portabilidad en Mora y Ley Aplicable
-El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exclusiva de sus creadores; se prohíbe su copia o ingeniería inversa. La institución es propietaria exclusiva de sus datos: **incluso en caso de suspensión por mora o terminación del contrato, se garantiza la entrega y exportación íntegra de toda la información de su bóveda sin retenciones** para cumplir con los plazos legales de custodia clínica. Al aceptar se emite automáticamente una constancia electrónica en PDF. Este acuerdo se rige por las leyes de la República de Colombia.
-            """)
+El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exclusiva de sus creadores; se prohíbe su copia o ingeniería inversa. La institución es propietaria exclusiva de sus datos: **incluso en caso de suspensión por mora o terminación del contrato, se garantiza la entrega y exportación íntegra de toda la información de su bóveda sin retenciones** para cumplir con los plazos legales de custodia clínica. Este acuerdo se rige por las leyes de la República de Colombia."""
+
+        with st.container(height=240, border=True):
+            st.markdown(texto_legal)
 
         with st.form("form_consentimiento_datos"):
-            acepto = st.checkbox("He leído y acepto los Términos y Condiciones de Uso y la Política de Tratamiento de Datos Personales.")
-            enviar = st.form_submit_button("ACEPTAR Y CONTINUAR", type="primary", **KW)
+            st.markdown("##### ✍️ Identificación del firmante (Firma Electrónica · Decreto 2364 de 2012)")
+            a, b = st.columns(2)
+            nom_real = a.text_input("Nombre completo y apellidos *", placeholder="Ej: María Fernanda Gómez")
+            cedula_f = b.text_input("Número de Cédula (CC) *", placeholder="Ej: 1020304050")
+            c1, c2 = st.columns(2)
+            reg_prof = c1.text_input("Registro / Tarjeta Profesional (opcional)", value=str(st.session_state.get("reg") or ""),
+                                     placeholder="Solo médicos/enfermería (dejar vacío si no aplica)")
+            clave_conf = c2.text_input("Confirme su contraseña actual *", type="password", placeholder="Ingrese su contraseña para firmar")
+            etq_chk = ("Declaro actuar con autorización de la institución y acepto los Términos, Condiciones SaaS y Política de Datos."
+                       if es_admin else "He leído y acepto los Términos de Uso, Reserva Clínica y Política de Tratamiento de Datos.")
+            acepto = st.checkbox(etq_chk)
+            enviar = st.form_submit_button("FIRMAR ELECTRÓNICAMENTE Y CONTINUAR", type="primary", **KW)
+
         if enviar:
-            if not acepto:
+            u_act = st.session_state.usuario
+            usr_df = N.leer("usuarios", fresco=True)
+            fila_u = usr_df[usr_df["Usuario"].str.lower() == u_act.lower()]
+            hash_guardado = fila_u.iloc["Password"] if not fila_u.empty else ""
+            if len(nom_real.strip().split()) < 2:
+                st.error("Por favor escriba su nombre completo y apellidos.")
+            elif not cedula_f.strip().isdigit() or len(cedula_f.strip()) < 5:
+                st.error("Ingrese un número de cédula válido (solo dígitos).")
+            elif not clave_conf or not N.verificar_pw(clave_conf, hash_guardado):
+                st.error("La contraseña ingresada no coincide con su clave actual.")
+            elif not acepto:
                 st.error("Debe marcar la casilla de aceptación para continuar.")
             else:
                 fh = N.fmt_fh()
-                u_act = st.session_state.usuario
                 cli_act = st.session_state.get("_cli") or {}
                 cod_cli = cli_act.get("Codigo", st.session_state.get("tenant", ""))
                 nom_cli = cli_act.get("Nombre", cod_cli)
-                base_sello = f"{cod_cli}|{u_act}|{st.session_state.rol}|V4.0|{fh}"
+                hdrs = dict(getattr(st, "context", None).headers) if getattr(st, "context", None) else {}
+                ip_cli = hdrs.get("X-Forwarded-For", hdrs.get("Remote-Addr", "No expuesta por proxy")).split(",").strip()
+                ua_cli = hdrs.get("User-Agent", "Navegador Web")
+                hash_doc = hashlib.sha256(texto_legal.encode("utf-8")).hexdigest()[:16].upper()
+                base_sello = f"{cod_cli}|{u_act}|{cedula_f.strip()}|{nom_real.strip()}|V4.1|{fh}|{hash_doc}"
                 clave_s = N._clave_sello()
                 sello = ("H$" + hmac.new(clave_s, base_sello.encode("utf-8"), hashlib.sha256).hexdigest()[:20].upper()) if clave_s else hashlib.sha256(base_sello.encode("utf-8")).hexdigest()[:20].upper()
+                reg_final = reg_prof.strip() or "No aplica (Rol operativo/administrativo)"
                 datos_cert = {
                     "geriatrico": nom_cli, "codigo": cod_cli, "usuario": u_act,
-                    "alias": st.session_state.get("alias", u_act), "rol": st.session_state.rol,
-                    "reg": st.session_state.get("reg", ""), "fecha_hora": fh,
-                    "version": "V4.0", "sello": sello,
+                    "nombre_completo": nom_real.strip(), "cedula": cedula_f.strip(),
+                    "alias": nom_real.strip(), "rol": st.session_state.rol,
+                    "reg": reg_final, "fecha_hora": fh, "ip": ip_cli,
+                    "dispositivo": ua_cli, "hash_texto": hash_doc,
+                    "version": "V4.1", "sello": sello,
                 }
                 pdf_bytes = D.pdf_certificado_legal(datos_cert)
-                nom_pdf = f"Certificado_Legal_{u_act}_{fh[:10]}.pdf"
+                nom_pdf = f"Certificado_Firma_{u_act}_{cedula_f.strip()}_{fh[:10]}.pdf"
                 N.guardar_archivo(U.cfg(), "", nom_cli, "Certificaciones_Legales", nom_pdf, pdf_bytes, "application/pdf", u_act)
-                N.actualizar("usuarios", "Usuario", u_act, {"Terminos_Aceptados": f"V4.0 · {fh} · {sello}"})
-                N.log(u_act, "ACEPTA_TERMINOS", f"V4.0 · Sello {sello}", tipo="SEGURIDAD")
+                cambios_u = {
+                    "Alias": nom_real.strip(),
+                    "Terminos_Aceptados": f"V4.1 · CC {cedula_f.strip()} · {fh} · {sello}",
+                }
+                if reg_prof.strip():
+                    cambios_u["Reg_Profesional"] = reg_prof.strip()
+                N.actualizar("usuarios", "Usuario", u_act, cambios_u)
+                st.session_state.alias = nom_real.strip()
+                if reg_prof.strip():
+                    st.session_state.reg = reg_prof.strip()
+                N.log(u_act, "FIRMA_TERMINOS", f"V4.1 · {nom_real.strip()} · CC {cedula_f.strip()} · IP {ip_cli} · {sello}", tipo="SEGURIDAD")
                 st.session_state.forzar_terminos = False
                 st.rerun()
         if st.button("Cancelar y salir", key="rechazar_terminos", **KW):

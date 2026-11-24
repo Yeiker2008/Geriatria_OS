@@ -418,8 +418,9 @@ def pdf_acta_salida(geriatrico, res, salida, items_salida, items_regreso, quien)
     doc.build(el)
     return out.getvalue()
 
+
 # ══════════════════════════════════════════════════════════════
-# CERTIFICADO PDF DE ACEPTACIÓN LEGAL (LEY 527 / LEY 1581 / HIPAA)
+# CERTIFICADO PDF DE FIRMA ELECTRÓNICA (LEY 527 / DECRETO 2364)
 # ══════════════════════════════════════════════════════════════
 def pdf_certificado_legal(datos):
     from reportlab.lib import colors
@@ -429,49 +430,54 @@ def pdf_certificado_legal(datos):
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     ss = getSampleStyleSheet()
-    tit = ParagraphStyle("tit_leg", parent=ss["Title"], fontSize=15, textColor=colors.HexColor("#0B1F3A"), spaceAfter=4)
-    sub = ParagraphStyle("sub_leg", parent=ss["Normal"], fontSize=9, textColor=colors.HexColor("#4A5568"), spaceAfter=12)
-    h2 = ParagraphStyle("h2_leg", parent=ss["Heading2"], fontSize=11.5, textColor=colors.HexColor("#0F9D7A"), spaceBefore=10, spaceAfter=4)
-    p = ParagraphStyle("p_leg", parent=ss["Normal"], fontSize=9.5, leading=13.5, spaceAfter=6)
-    pie = ParagraphStyle("pie_leg", parent=ss["Normal"], fontSize=8, textColor=colors.HexColor("#64748B"))
+    tit = ParagraphStyle("tit_leg", parent=ss["Title"], fontSize=14.5, textColor=colors.HexColor("#0B1F3A"), spaceAfter=4)
+    sub = ParagraphStyle("sub_leg", parent=ss["Normal"], fontSize=8.8, textColor=colors.HexColor("#4A5568"), spaceAfter=10)
+    h2 = ParagraphStyle("h2_leg", parent=ss["Heading2"], fontSize=11, textColor=colors.HexColor("#0F9D7A"), spaceBefore=8, spaceAfter=4)
+    p = ParagraphStyle("p_leg", parent=ss["Normal"], fontSize=9.2, leading=13, spaceAfter=5)
+    pie = ParagraphStyle("pie_leg", parent=ss["Normal"], fontSize=7.8, textColor=colors.HexColor("#64748B"))
 
     out = io.BytesIO()
-    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm, bottomMargin=1.6 * cm)
+    doc = SimpleDocTemplate(out, pagesize=A4, leftMargin=1.7 * cm, rightMargin=1.7 * cm, topMargin=1.4 * cm, bottomMargin=1.4 * cm)
 
     filas = [
-        ["Campo de Auditoría", "Detalle Registrado"],
+        ["Evidencia de Auditoría", "Dato Verificado"],
         ["Institución Geriátrica", f"{_t(datos.get('geriatrico', '—'))} (Código: {_t(datos.get('codigo', '—'))})"],
-        ["Usuario Titular", _t(datos.get("usuario", "—"))],
-        ["Nombre / Alias", _t(datos.get("alias", "—"))],
-        ["Rol Asistencial / Admin", _t(datos.get("rol", "—"))],
-        ["Registro Profesional", _t(datos.get("reg", "No registra") or "No registra")],
+        ["Nombre Completo Firmante", _t(datos.get("nombre_completo", "—"))],
+        ["Documento de Identidad", f"C.C. {_t(datos.get('cedula', '—'))}"],
+        ["Usuario del Sistema", _t(datos.get("usuario", "—"))],
+        ["Cargo / Rol Autorizado", _t(datos.get("rol", "—"))],
+        ["Registro Profesional", _t(datos.get("reg", "No aplica (Rol operativo/administrativo)"))],
         ["Fecha y Hora Exacta", _t(datos.get("fecha_hora", "—"))],
-        ["Versión del Contrato", _t(datos.get("version", "V4.0"))],
-        ["Sello Criptográfico", _t(datos.get("sello", "—"))],
+        ["Dirección IP / Origen", _t(datos.get("ip", "No disponible"))],
+        ["Dispositivo / Navegador", _t(datos.get("dispositivo", "No disponible"))[:85]],
+        ["Versión y Hash Contrato", f"{_t(datos.get('version', 'V4.1'))} · SHA256:{_t(datos.get('hash_texto', '—'))}"],
+        ["Sello Criptográfico Firma", _t(datos.get("sello", "—"))],
     ]
-    tbl = Table(filas, colWidths=[5.2 * cm, 12.2 * cm])
+    tbl = Table(filas, colWidths=[5.3 * cm, 12.3 * cm])
     tbl.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0B1F3A")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("FONTSIZE", (0, 0), (-1, -1), 8.6),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-        ("PADDING", (0, 0), (-1, -1), 6),
+        ("PADDING", (0, 0), (-1, -1), 5),
     ]))
 
     el = [
-        Paragraph("GERIATRÍA OS · CONSTANCIA ELECTRÓNICA DE ACEPTACIÓN LEGAL", tit),
-        Paragraph("Validez probatoria conforme a la Ley 527 de 1999, Ley 1581 de 2012, Res. 1995 de 1999 y estándares HIPAA / ISO 27001.", sub),
-        tbl, Spacer(1, 10),
-        Paragraph("Declaración de Aceptación y Alcance Jurídico", h2),
-        Paragraph("1. <b>Tratamiento de Datos (Ley 1581 de 2012 y GDPR):</b> El usuario autoriza el tratamiento de sus datos profesionales y de auditoría. La Institución Geriátrica actúa como Responsable del Tratamiento y Geriatría OS como Encargado.", p),
-        Paragraph("2. <b>Inalterabilidad de Historia Clínica (Res. 1995 de 1999 e HIPAA):</b> Las notas SOAPIE y bitácoras son inalterables (no se editan ni borran), conservan hora de creación y cierre con sello HMAC-SHA256 y se entregan íntegramente ante requerimiento legal.", p),
-        Paragraph("3. <b>Portabilidad Garantizada de la Bóveda:</b> La institución es propietaria de sus datos; incluso ante mora o terminación, se garantiza la exportación íntegra de su bóveda previa solicitud.", p),
-        Paragraph("4. <b>Exención Médica, Indemnidad y Custodia de Claves (Ley 527 de 1999):</b> Geriatría OS es una herramienta SaaS y no reemplaza el criterio médico. El usuario asume la custodia personal de sus credenciales y mantiene indemne al proveedor.", p),
-        Spacer(1, 16),
-        Paragraph("Documento electrónico generado por Geriatría OS · Verificable mediante sello criptográfico y bitácora de auditoría.", pie),
+        Paragraph("GERIATRÍA OS · CONSTANCIA DE FIRMA ELECTRÓNICA Y ACEPTACIÓN LEGAL", tit),
+        Paragraph("Documento probatorio emitido conforme a la Ley 527 de 1999, Decreto 2364 de 2012 (Firma Electrónica), Ley 1581 de 2012 y Res. 1995 de 1999.", sub),
+        tbl, Spacer(1, 8),
+        Paragraph("Cláusulas Aceptadas Expresamente por el Firmante", h2),
+        Paragraph("1. <b>Protección de Datos (Ley 1581 de 2012 y GDPR):</b> El firmante autoriza el tratamiento de sus datos personales y trazabilidad operativa. La Institución Geriátrica actúa como Responsable del Tratamiento y Geriatría OS como Encargado del Tratamiento.", p),
+        Paragraph("2. <b>Inalterabilidad de Historia Clínica (Res. 1995 de 1999 e HIPAA):</b> Las notas de enfermería (SOAPIE) y bitácoras son inalterables (no pueden editarse ni borrarse), conservan hora de creación y cierre con sello HMAC-SHA256 y se entregan íntegramente ante requerimiento legal.", p),
+        Paragraph("3. <b>Portabilidad Garantizada de la Bóveda:</b> La institución es propietaria exclusiva de sus datos; incluso ante suspensión por mora o terminación, se garantiza la exportación íntegra de su bóveda previa solicitud.", p),
+        Paragraph("4. <b>Exención Médica, Indemnidad y Custodia de Claves:</b> Geriatría OS es una herramienta tecnológica SaaS y no reemplaza el criterio clínico profesional. El firmante valida su identidad mediante su cédula y contraseña personal, asumiendo custodia exclusiva de sus credenciales.", p),
+        Spacer(1, 10),
+        Paragraph("<b>DECLARACIÓN DE AUTENTICIDAD:</b> El titular identificado con la cédula arriba señalada autenticó su identidad ingresando su contraseña personal y aceptó electrónicamente este instrumento.", p),
+        Spacer(1, 8),
+        Paragraph("Constancia generada automáticamente por Geriatría OS · Verificable mediante sello criptográfico y bitácora inalterable.", pie),
     ]
     doc.build(el)
     return out.getvalue()
