@@ -804,10 +804,23 @@ _CAMPOS_SELLO = ["ID_Nota", "Cedula", "Fecha_Hora", "Turno", "Autor", "Subjetivo
                  "Analisis", "Plan", "Intervencion", "Evaluacion"]
 
 
+def _clave_sello():
+    try:
+        cfg = dict(st.secrets)
+        sec = str(cfg.get("sello_secret") or cfg.get("owner_code") or cfg.get("google_client_secret") or "").strip()
+        return sec.encode("utf-8") if sec else b""
+    except Exception:
+        return b""
+
+
 def sello_nota(r):
     base = "|".join(str(r.get(c, "")).replace("\r\n", "\n").strip() for c in _CAMPOS_SELLO)
     if str(r.get("Hora_Inicio", "")).strip():  # las notas antiguas no la tienen: su sello no cambia
         base += "|" + str(r["Hora_Inicio"]).strip()
+    sello_actual = str(r.get("Sello", "")).strip().upper()
+    clave = _clave_sello()
+    if clave and (not sello_actual or sello_actual.startswith("H$")):
+        return "H$" + hmac.new(clave, base.encode("utf-8"), hashlib.sha256).hexdigest()[:20].upper()
     return hashlib.sha256(base.encode("utf-8")).hexdigest()[:20].upper()
 
 
