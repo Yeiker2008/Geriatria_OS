@@ -457,7 +457,7 @@ def leer(nombre, fresco=False, tid=None):
     if _libro(tid) is None:
         return _leer_csv(tid, nombre, cols)
     try:
-        df, _ = _leer_cloud(tid, nombre, cols)
+        df, _ = _con_reintento(lambda: _leer_cloud(tid, nombre, cols))
     except Exception as e:
         s["hojas"].pop(nombre, None)
         if c and not fresco:
@@ -512,7 +512,7 @@ def actualizar(nombre, col_clave, valor, cambios, tid=None):
             df = _leer_csv(tid, nombre, cols)
         else:
             try:
-                df, n_total = _leer_cloud(tid, nombre, cols)
+                df, n_total = _con_reintento(lambda: _leer_cloud(tid, nombre, cols))
             except Exception as e:
                 raise ErrorNube(f"No se pudo leer '{nombre}' en Google Sheets: {e}") from e
         mask = df[col_clave].astype(str) == str(valor)
@@ -530,7 +530,7 @@ def actualizar(nombre, col_clave, valor, cambios, tid=None):
             while len(datos) < n_total:  # conserva el largo para no dejar filas viejas sueltas
                 datos.append([""] * len(enc))
             try:
-                _con_reintento(lambda: _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW"))
+                _con_reintento(lambda: _con_reintento(lambda: _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW")))
             except Exception as e:
                 s["hojas"].pop(nombre, None)
                 raise ErrorNube(f"No se pudo actualizar '{nombre}' en Google Sheets: {e}") from e
@@ -550,7 +550,7 @@ def eliminar(nombre, col_clave, valor, tid=None):
             df = _leer_csv(tid, nombre, cols)
         else:
             try:
-                df, n_total = _leer_cloud(tid, nombre, cols)
+                df, n_total = _con_reintento(lambda: _leer_cloud(tid, nombre, cols))
             except Exception as e:
                 raise ErrorNube(f"No se pudo leer '{nombre}' en Google Sheets: {e}") from e
         mask = df[col_clave].astype(str) == str(valor)
@@ -565,7 +565,7 @@ def eliminar(nombre, col_clave, valor, tid=None):
             while len(datos) < n_total:  # limpia las filas que quedaron sobrando
                 datos.append([""] * len(enc))
             try:
-                _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW")
+                _con_reintento(lambda: _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW"))
             except Exception as e:
                 s["hojas"].pop(nombre, None)
                 raise ErrorNube(f"No se pudo actualizar '{nombre}' en Google Sheets: {e}") from e
