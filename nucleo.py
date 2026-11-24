@@ -467,6 +467,19 @@ def leer(nombre, fresco=False, tid=None):
     return df.copy()
 
 
+def _con_reintento(fn, intentos=4):
+    """Reintenta automáticamente ante límites temporales de cuota (HTTP 429) de Google Sheets."""
+    for i in range(intentos):
+        try:
+            return fn()
+        except Exception as e:
+            msg = str(e)
+            if ("429" in msg or "Quota exceeded" in msg or "RATE_LIMIT" in msg) and i < intentos - 1:
+                time.sleep(2 ** (i + 1))
+                continue
+            raise
+
+
 def agregar(nombre, fila, tid=None):
     """Agrega UNA fila al final (no reescribe la tabla)."""
     tid, cols = _resolver(nombre, tid)
@@ -479,7 +492,7 @@ def agregar(nombre, fila, tid=None):
         else:
             enc = s["enc"].get(nombre) or cols
             try:
-                _hoja(tid, nombre).append_row([str(fila.get(c, "")) for c in enc], value_input_option="RAW")
+                _con_reintento(lambda: _hoja(tid, nombre).append_row([str(fila.get(c, "")) for c in enc], value_input_option="RAW"))
             except Exception as e:
                 s["hojas"].pop(nombre, None)
                 raise ErrorNube(f"No se pudo guardar en Google Sheets ('{nombre}'): {e}") from e
@@ -517,7 +530,7 @@ def actualizar(nombre, col_clave, valor, cambios, tid=None):
             while len(datos) < n_total:  # conserva el largo para no dejar filas viejas sueltas
                 datos.append([""] * len(enc))
             try:
-                _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW")
+                _con_reintento(lambda: _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW"))
             except Exception as e:
                 s["hojas"].pop(nombre, None)
                 raise ErrorNube(f"No se pudo actualizar '{nombre}' en Google Sheets: {e}") from e
