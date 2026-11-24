@@ -87,7 +87,12 @@ def validar_docx(datos):
     if not zipfile.is_zipfile(io.BytesIO(datos)):
         raise ValueError("El archivo no es un Word (.docx) válido.")
     with zipfile.ZipFile(io.BytesIO(datos)) as z:
-        nombres = z.namelist()
+        infos = z.infolist()
+        if len(infos) > 250 or sum(i.file_size for i in infos) > 25 * 1024 * 1024:
+            raise ValueError("El documento supera el tamaño descomprimido permitido (máx. 25 MB).")
+        nombres = [i.filename for i in infos]
+        if any(n.startswith("/") or ".." in n.split("/") for n in nombres):
+            raise ValueError("El archivo contiene rutas internas no permitidas.")
         if "word/document.xml" not in nombres:
             raise ValueError("El archivo no es un documento de Word (.docx).")
         if any(n.lower().endswith("vbaproject.bin") for n in nombres):
