@@ -240,54 +240,35 @@ def pantalla_consentimiento_datos():
     import documentos as D
     U.inyectar_css("Admin")
     S.inyectar_tema()
-    _, c, _ = st.columns([0.55, 1.9, 0.55])
+    _, c, _ = st.columns([0.65, 1.7, 0.65])
     with c:
-        st.markdown("<div class='login-logo'>⚖️</div><h2 style='text-align:center'>Contrato de Uso, Privacidad y Blindaje Legal (V4.0)</h2>"
-                    "<p class='login-sub'>Despliegue cada sección si desea leer el texto completo y marque las casillas obligatorias para ingresar.</p>", unsafe_allow_html=True)
+        st.markdown("<div class='login-logo'>🏥</div><h2 style='text-align:center'>Términos, Condiciones y Privacidad</h2>"
+                    "<p class='login-sub'>Revise nuestras políticas de uso y tratamiento de datos para continuar.</p>", unsafe_allow_html=True)
 
-        with st.expander("1. Naturaleza Tecnológica del Servicio y Exención Total de Responsabilidad Médica"):
+        with st.container(height=280, border=True):
             st.markdown("""
-- **Objeto Exclusivamente Tecnológico (SaaS):** **Geriatría OS** es una plataforma de software como servicio para registro administrativo y operativo. **No constituye un dispositivo médico, no diagnostica, no prescribe ni sustituye el criterio profesional de médicos o enfermeros.**
-- **Exención Absoluta de Responsabilidad Clínica:** Los desarrolladores y propietarios de **Geriatría OS** no asumen responsabilidad civil, penal, ética ni patrimonial por errores de formulación, dosificación, administración de medicamentos, omisiones asistenciales, caídas o eventos adversos de residentes.
-- **Veracidad de la Información:** El proveedor no audita la veracidad clínica de los datos ingresados; cada profesional responde por la exactitud de sus registros.
-            """)
+#### 1. Naturaleza del Servicio y Alcance Asistencial
+**Geriatría OS** es una plataforma tecnológica de gestión administrativa y registro operativo (SaaS). **No constituye un dispositivo médico, no realiza diagnósticos, no prescribe tratamientos ni sustituye el criterio clínico de médicos, enfermeros o cuidadores.** Los titulares y desarrolladores del software no asumen responsabilidad civil, penal, ética ni patrimonial por decisiones asistenciales, errores de formulación, dosificación o administración de medicamentos, omisiones en el cuidado o eventos adversos ocurridos en la institución. Cada profesional responde por la veracidad y oportunidad de sus registros.
 
-        with st.expander("2. Protección de Datos Personales y Roles Legales (Ley 1581 de 2012 · GDPR · HIPAA)"):
-            st.markdown("""
-- **Delimitación de Roles:** Conforme a la **Ley 1581 de 2012**, **Decreto 1377 de 2013** y normas internacionales (**GDPR / HIPAA**), la **Institución Geriátrica actúa como Responsable del Tratamiento** y **Geriatría OS actúa estrictamente como Encargado del Tratamiento**.
-- **Consentimiento Previo de Residentes:** La institución garantiza contar con autorización previa, expresa e informada de cada residente o representante legal antes de registrar datos sensibles de salud, eximiendo al proveedor ante cualquier sanción por falta de dichas autorizaciones.
-- **Autorización del Usuario:** Autorizo el tratamiento de mis datos profesionales y trazabilidad operativa para control de acceso y auditoría, conservando mis derechos legales de conocer, actualizar y rectificar.
-            """)
+#### 2. Protección de Datos Personales (Ley 1581 de 2012 · Decreto 1377 de 2013 · GDPR)
+De conformidad con la normativa vigente de protección de datos personales, la **Institución Geriátrica actúa como Responsable del Tratamiento** y **Geriatría OS actúa estrictamente como Encargado del Tratamiento**. La institución garantiza contar con las autorizaciones previas, expresas e informadas de los residentes, familiares o representantes legales antes de ingresar información sensible en la plataforma, eximiendo al proveedor frente a cualquier reclamación derivada de la ausencia de dichas autorizaciones. Como usuario, autorizo el tratamiento de mis datos profesionales para control de acceso y auditoría, conservando mis derechos de conocer, actualizar y rectificar.
 
-        with st.expander("3. Inalterabilidad de Notas de Enfermería, Reserva Clínica y Entrega Legal (Res. 1995 de 1999)"):
-            st.markdown("""
-- **Inalterabilidad y No Borrado (Res. 1995 de 1999 / HIPAA):** Las **notas de enfermería (SOAPIE), signos vitales, medicación y bitácoras son estrictamente inalterables: una vez guardadas no pueden editarse, ocultarse ni eliminarse**.
-- **Trazabilidad y Entrega Obligatoria ante Ley:** Cada nota conserva fecha/hora de creación, cierre/finalización, autor y sello **HMAC-SHA256**. Ante cualquier requerimiento judicial, sanitario o legal, la institución y el proveedor están obligados a entregar la totalidad íntegra de las notas y trazas registradas.
-- **Custodia de Credenciales (Ley 527 de 1999):** Queda prohibido divulgar o compartir datos clínicos con terceros. Usuario y contraseña son personales e intransferibles (firma electrónica); el proveedor no responde por accesos indebidos derivados de claves compartidas o sesiones abiertas.
-            """)
+#### 3. Reserva Legal e Inalterabilidad de Historia Clínica (Res. 1995 de 1999 · HIPAA)
+Toda información clínica, signos vitales, medicación y notas de enfermería (SOAPIE) goza de estricta reserva legal. **Las notas clínicas y bitácoras son inalterables: una vez guardadas no pueden ser editadas, ocultadas ni eliminadas**, conservando marca de tiempo de inicio y cierre con sello criptográfico **HMAC-SHA256**. Ante cualquier requerimiento judicial, sanitario o legal, la institución y el proveedor están obligados a entregar la totalidad íntegra de las notas y trazas registradas. Queda prohibido divulgar, fotografiar o compartir información clínica con terceros no autorizados.
 
-        with st.expander("4. Indemnidad, Tope de Responsabilidad, Disponibilidad y Fuerza Mayor"):
-            st.markdown("""
-- **Indemnidad:** La institución y el usuario mantendrán indemne a los propietarios y desarrolladores de **Geriatría OS** frente a demandas, reclamaciones, multas administrativas (SIC, Secretarías de Salud) o costos legales derivados del uso del sistema o incumplimientos asistenciales.
-- **Tope de Responsabilidad:** El servicio se presta *"tal cual"* (*AS IS*). La responsabilidad máxima acumulada por fallas atribuibles directamente al código nunca excederá lo pagado por suscripción durante los **últimos tres (3) meses**, excluyendo lucro cesante o daño moral.
-- **Terceros y Fuerza Mayor:** No hay responsabilidad por caídas de proveedores externos (Google Cloud, Streamlit, internet), cortes eléctricos o fuerza mayor.
-            """)
+#### 4. Custodia de Credenciales, Indemnidad y Limitación de Responsabilidad (Ley 527 de 1999)
+Las credenciales asignadas son personales e intransferibles y tienen validez de firma electrónica simple. El proveedor no responde por accesos indebidos originados en claves compartidas o sesiones dejadas abiertas. La institución y el usuario mantendrán indemne a los titulares de **Geriatría OS** frente a reclamaciones, demandas o sanciones administrativas derivadas del uso del sistema o incumplimientos asistenciales. El servicio se provee *"tal cual"* (*AS IS*); la responsabilidad máxima acumulada por fallas técnicas comprobadas atribuibles al software no excederá el valor pagado por suscripción en los **últimos tres (3) meses**, excluyendo lucro cesante, daño indirecto o fallas de proveedores externos (Google Cloud, Streamlit, internet o fuerza mayor).
 
-        with st.expander("5. Propiedad Intelectual, Suspensión por Mora y Portabilidad Garantizada de la Bóveda"):
-            st.markdown("""
-- **Propiedad Intelectual:** El código fuente, arquitectura, diseño y marca **Geriatría OS** son propiedad exclusiva de sus creadores. Se prohíbe copiar, descompilar o realizar ingeniería inversa.
-- **Portabilidad Total de Datos (Incluso en Mora):** La institución es única propietaria de su información. **Aun en caso de suspensión por mora o terminación del servicio, se garantiza la entrega y exportación íntegra de todos los datos de su bóveda sin retenciones** para cumplir con los plazos legales de conservación clínica.
-- **Certificación Electrónica:** Al aceptar se emite automáticamente una constancia PDF firmada criptográficamente. Rige la ley de la República de Colombia.
+#### 5. Propiedad Intelectual, Portabilidad en Mora y Ley Aplicable
+El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exclusiva de sus creadores; se prohíbe su copia o ingeniería inversa. La institución es propietaria exclusiva de sus datos: **incluso en caso de suspensión por mora o terminación del contrato, se garantiza la entrega y exportación íntegra de toda la información de su bóveda sin retenciones** para cumplir con los plazos legales de custodia clínica. Al aceptar se emite automáticamente una constancia electrónica en PDF. Este acuerdo se rige por las leyes de la República de Colombia.
             """)
 
         with st.form("form_consentimiento_datos"):
-            ok1 = st.checkbox("Acepto la Política de Tratamiento de Datos Personales y delimitación de roles (Ley 1581 de 2012 / GDPR).")
-            ok2 = st.checkbox("Acepto la Reserva e Inalterabilidad de Notas SOAPIE (no borrado/edición y entrega íntegra ante ley) y custodia de claves (Res. 1995 / HIPAA).")
-            ok3 = st.checkbox("He leído y acepto los Términos SaaS, Indemnidad, Exención Médica y Portabilidad de Bóveda en mora (V4.0).")
-            enviar = st.form_submit_button("✅ ACEPTAR CONTRATO Y GENERAR CERTIFICACIÓN", type="primary", **KW)
+            acepto = st.checkbox("He leído y acepto los Términos y Condiciones de Uso y la Política de Tratamiento de Datos Personales.")
+            enviar = st.form_submit_button("ACEPTAR Y CONTINUAR", type="primary", **KW)
         if enviar:
-            if not (ok1 and ok2 and ok3):
-                st.error("Debe marcar las tres casillas de aceptación legal para poder ingresar al sistema.")
+            if not acepto:
+                st.error("Debe marcar la casilla de aceptación para continuar.")
             else:
                 fh = N.fmt_fh()
                 u_act = st.session_state.usuario
@@ -307,11 +288,11 @@ def pantalla_consentimiento_datos():
                 nom_pdf = f"Certificado_Legal_{u_act}_{fh[:10]}.pdf"
                 N.guardar_archivo(U.cfg(), "", nom_cli, "Certificaciones_Legales", nom_pdf, pdf_bytes, "application/pdf", u_act)
                 N.actualizar("usuarios", "Usuario", u_act, {"Terminos_Aceptados": f"V4.0 · {fh} · {sello}"})
-                N.log(u_act, "ACEPTA_CONTRATO_LEGAL", f"V4.0 · Sello {sello}", tipo="SEGURIDAD")
+                N.log(u_act, "ACEPTA_TERMINOS", f"V4.0 · Sello {sello}", tipo="SEGURIDAD")
                 st.session_state.forzar_terminos = False
                 st.rerun()
-        if st.button("Rechazar y cerrar sesión", key="rechazar_terminos", **KW):
-            _cerrar_sesion("Debe aceptar los términos, condiciones y políticas de datos para utilizar Geriatría OS.")
+        if st.button("Cancelar y salir", key="rechazar_terminos", **KW):
+            _cerrar_sesion("Debe aceptar los Términos y Condiciones para utilizar Geriatría OS.")
 
 
 if st.session_state.forzar_clave and not ES_OWNER:

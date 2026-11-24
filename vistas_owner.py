@@ -113,7 +113,7 @@ def pagina_clientes():
         <div class="sub2">{h(cli['Contacto'])} {h(cli['Telefono'])} {h(cli['Email'])}</div></div>
         <div class="der">{chip(cli['Modo_Boveda'] or 'Central', 'ok')}</div></div>"""), unsafe_allow_html=True)
     actor = st.session_state.usuario
-    t1, t2, t3, t4 = st.tabs(["💳 Estado y pagos", "📝 Plan y datos", "👥 Accesos", "🗄 Bóveda"])
+    t1, t2, t3, t4, t5 = st.tabs(["💳 Estado y pagos", "📝 Plan y datos", "👥 Accesos", "🗄 Bóveda", "⚖️ Certificaciones"])
 
     with t1:
         v = U.ver("cli_pago")
@@ -252,6 +252,48 @@ def pagina_clientes():
                     U.flash("ok", f"🗑️ Cliente {cli['Nombre']} ({cod}) eliminado del sistema.")
                     U.nueva_version("cli_del")
                     st.rerun()
+
+
+    with t5:
+        st.markdown("##### ⚖️ Constancias de aceptación de Términos y Política de Datos")
+        st.caption("Registro exclusivo del propietario: usuarios que aceptaron los T&C y descarga directa de sus certificados PDF.")
+        if not N.abrir_tenant(U.cfg(), cli):
+            st.warning("No se pudo conectar a la bóveda de este geriátrico.")
+        else:
+            N.usar_tenant(cod)
+            usr_o = N.leer("usuarios")
+            if "Terminos_Aceptados" not in usr_o.columns:
+                usr_o["Terminos_Aceptados"] = ""
+            cols_o = [c for c in ["Usuario", "Alias", "Rol", "Activo", "Terminos_Aceptados"] if c in usr_o.columns]
+            U.tabla(usr_o[cols_o].assign(Estado=usr_o["Terminos_Aceptados"].apply(lambda x: "✅ Aceptado" if str(x).strip() else "⏳ Pendiente")))
+
+            ar_o = N.leer("archivos")
+            if not ar_o.empty and "Categoria" in ar_o.columns:
+                ar_o = ar_o[ar_o["Categoria"] == "Certificaciones_Legales"].sort_values("Fecha_Hora", ascending=False)
+            else:
+                ar_o = pd.DataFrame()
+
+            if ar_o.empty:
+                st.info("Aún no hay certificados PDF generados por los usuarios de este geriátrico.")
+            else:
+                st.markdown("##### 📄 Descargar Certificado PDF firmado")
+                ids_o = ar_o["ID"].tolist()
+                sel_o = st.selectbox(
+                    "Seleccione el certificado",
+                    ids_o,
+                    format_func=lambda i: f"{ar_o[ar_o['ID'] == i].iloc[0]['Nombre']} · {ar_o[ar_o['ID'] == i].iloc[0]['Fecha_Hora']}",
+                    key=f"sel_cert_ow_{cod}",
+                )
+                pdf_o, fila_o = U.bytes_de(sel_o)
+                if pdf_o:
+                    st.download_button(
+                        "⬇️ Descargar Certificado PDF",
+                        pdf_o,
+                        file_name=fila_o["Nombre"],
+                        mime="application/pdf",
+                        type="primary",
+                        key=f"dl_cert_ow_{sel_o}",
+                    )
 
 
 def pagina_nuevo_cliente():

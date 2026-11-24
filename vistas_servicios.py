@@ -574,7 +574,7 @@ def pagina_monitor():
 def pagina_admin():
     U.banner("Admin", "Administración", "Usuarios, indicaciones para el equipo, auditoría y copia de seguridad.")
     cli = U.cli()
-    t1, t2, t3, t4, t5, t6 = st.tabs(["👥 Usuarios", "📢 Indicaciones", "🧾 Auditoría", "📦 Mi plan", "💾 Respaldo", "⚖️ Certificaciones legales"])
+    t1, t2, t3, t4, t5 = st.tabs(["👥 Usuarios", "📢 Indicaciones", "🧾 Auditoría", "📦 Mi plan", "💾 Respaldo"])
     mx = int(N._num(cli["Max_Usuarios"])) if cli else 0
     roles_ok = N.roles_cliente(cli)
 
@@ -700,33 +700,3 @@ def pagina_admin():
         cols = st.columns(3)
         for i, t in enumerate([t for t in N.ESQUEMA if t != "usuarios"]):
             cols[i % 3].download_button(f"⬇️ {t}", N.csv_seguro(N.leer(t)), file_name=f"{t}.csv", mime="text/csv", key=f"bk_{t}")
-
-
-    with t6:
-        st.markdown("##### ⚖️ Constancias electrónicas de aceptación legal (Habeas Data · Historia Clínica · TyC)")
-        st.caption("Cada usuario que acepta los términos al ingresar genera automáticamente un certificado PDF firmado criptográficamente y almacenado en la bóveda.")
-        usr_c = N.leer("usuarios")
-        if "Terminos_Aceptados" not in usr_c.columns:
-            usr_c["Terminos_Aceptados"] = ""
-        cols_mostrar = [c for c in ["Usuario", "Alias", "Rol", "Reg_Profesional", "Activo", "Terminos_Aceptados"] if c in usr_c.columns]
-        U.tabla(usr_c[cols_mostrar].assign(Estado=usr_c["Terminos_Aceptados"].apply(lambda x: "✅ Firmado" if str(x).strip() else "⏳ Pendiente")))
-
-        ar_leg = N.leer("archivos")
-        if not ar_leg.empty and "Categoria" in ar_leg.columns:
-            ar_leg = ar_leg[ar_leg["Categoria"] == "Certificaciones_Legales"].sort_values("Fecha_Hora", ascending=False)
-        else:
-            ar_leg = pd.DataFrame()
-
-        if ar_leg.empty:
-            st.info("Aún no hay certificados PDF archivados. Se generan automáticamente cuando cada usuario acepte los términos en su próximo inicio de sesión.")
-        else:
-            st.markdown("##### 📄 Certificados PDF archivados en bóveda")
-            U.tabla(ar_leg[["Fecha_Hora", "Nombre", "Autor"]])
-            ids_c = ar_leg["ID"].tolist()
-            sel_c = st.selectbox("Seleccionar certificado para descargar", ids_c,
-                                 format_func=lambda i: f"{ar_leg[ar_leg['ID'] == i].iloc['Nombre']} ({ar_leg[ar_leg['ID'] == i].iloc['Fecha_Hora']})",
-                                 key="sel_cert_legal")
-            datos_pdf, fila_pdf = U.bytes_de(sel_c)
-            if datos_pdf:
-                st.download_button("⬇️ Descargar Certificado PDF firmado", datos_pdf,
-                                   file_name=fila_pdf["Nombre"], mime="application/pdf", key=f"dl_cert_{sel_c}")
