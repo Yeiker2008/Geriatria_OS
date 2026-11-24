@@ -114,7 +114,7 @@ ESQUEMA = {
     "contratos": ["ID", "Cedula", "Plantilla", "Fecha_Hora", "Archivo_ID", "Autor"],
     # --- Archivos (índice de todo lo que vive en la carpeta del geriátrico) ---
     "archivos": ["ID", "Cedula", "Categoria", "Nombre", "Drive_ID", "Ruta_Local", "Fecha_Hora", "Autor", "Tamano"],
-    "usuarios": ["Usuario", "Password", "Rol", "Alias", "Reg_Profesional", "Activo", "Cambiar_Clave"],
+    "usuarios": ["Usuario", "Password", "Rol", "Alias", "Reg_Profesional", "Activo", "Cambiar_Clave", "Terminos_Aceptados"],
     "logs": ["Fecha_Hora", "Usuario", "Accion", "Detalle", "Rol", "Pagina", "Tipo"],
     # --- Novedades operativas y notificaciones por correo ---
     "destinatarios": ["ID", "Correo", "Area", "Nombre", "Activo", "Creado", "Autor"],

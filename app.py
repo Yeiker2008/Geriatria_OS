@@ -150,7 +150,8 @@ def _login():
     N.limpiar_fallos(cod, u)
     st.session_state.update(auth=True, tenant=cli["Codigo"], usuario=r["Usuario"], rol=r["Rol"], alias=r["Alias"] or r["Usuario"],
                             reg=r["Reg_Profesional"], pagina="Hub", ultima=time.time(), inicio=time.time(),
-                            forzar_clave=str(r.get("Cambiar_Clave", "")).upper() == "SI")
+                            forzar_clave=str(r.get("Cambiar_Clave", "")).upper() == "SI",
+                            forzar_terminos=not bool(str(r.get("Terminos_Aceptados", "")).strip()))
     N.contexto(r["Rol"], "Login")
     N.log(r["Usuario"], "LOGIN", tipo="SEGURIDAD")
     st.rerun()
@@ -234,8 +235,50 @@ def pantalla_cambio_clave():
             _cerrar_sesion()
 
 
+def pantalla_consentimiento_datos():
+    U.inyectar_css("Admin")
+    S.inyectar_tema()
+    _, c, _ = st.columns([0.8, 1.5, 0.8])
+    with c:
+        st.markdown("<div class='login-logo'>⚖️</div><h2 style='text-align:center'>Autorización de Datos y Confidencialidad Clínica</h2>"
+                    "<p class='login-sub'>Cumplimiento Ley 1581 de 2012 (Colombia) · Resolución 1995 de 1999 · Estándares HIPAA / ISO 27001</p>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown("""
+**1. Tratamiento de Datos Personales y Sensibles (Ley 1581 de 2012 y Decreto 1377 de 2013):**
+Autorizo de manera previa, expresa e informada el tratamiento de mis datos personales profesionales y credenciales de acceso para la gestión operativa, trazabilidad y auditoría dentro de **Geriatría OS**.
+
+**2. Reserva Legal y Confidencialidad de la Historia Clínica (Res. 1995 de 1999 y Norma HIPAA):**
+Reconozco que la información médica, diagnósticos, medicación y notas SOAPIE de los residentes constituyen **datos sensibles sujetos a reserva legal**. Me comprometo a:
+- No divulgar, fotografiar, descargar ni compartir información clínica fuera de los fines estrictamente asistenciales autorizados.
+- Mantener la confidencialidad de mi usuario y contraseña personal e intransferible.
+- Cerrar mi sesión al finalizar mi turno o al alejarme del equipo.
+
+**3. Trazabilidad y Auditoría (ISO/IEC 27001):**
+Acepto que todas mis acciones, consultas, registros clínicos y modificaciones quedan firmadas criptográficamente y registradas en la bitácora de auditoría con fecha, hora y usuario.
+            """)
+        with st.form("form_consentimiento_datos"):
+            ok1 = st.checkbox("He leído y acepto la Política de Tratamiento de Datos Personales (Ley 1581 de 2012).")
+            ok2 = st.checkbox("Acepto el Acuerdo de Confidencialidad Clínica, Reserva de Historia Clínica y Auditoría (HIPAA / ISO 27001).")
+            enviar = st.form_submit_button("✅ ACEPTAR Y CONTINUAR AL SISTEMA", type="primary", **KW)
+        if enviar:
+            if not (ok1 and ok2):
+                st.error("Debe marcar ambas casillas de autorización para poder ingresar al sistema.")
+            else:
+                fh = N.fmt_fh()
+                N.actualizar("usuarios", "Usuario", st.session_state.usuario, {"Terminos_Aceptados": f"V1.0 · {fh}"})
+                N.log(st.session_state.usuario, "ACEPTA_HABEAS_DATA", "V1.0 Ley 1581 / HIPAA / ISO27001", tipo="SEGURIDAD")
+                st.session_state.forzar_terminos = False
+                st.rerun()
+        if st.button("Rechazar y cerrar sesión", key="rechazar_terminos", **KW):
+            _cerrar_sesion("Debe aceptar la autorización de tratamiento de datos y confidencialidad para usar el sistema.")
+
+
 if st.session_state.forzar_clave and not ES_OWNER:
     pantalla_cambio_clave()
+    st.stop()
+
+if st.session_state.get("forzar_terminos", False) and not ES_OWNER:
+    pantalla_consentimiento_datos()
     st.stop()
 
 # ══════════════════════════════════════════════════════════════
