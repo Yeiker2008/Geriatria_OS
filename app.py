@@ -267,12 +267,11 @@ El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exc
         with st.form("form_consentimiento_datos"):
             st.markdown("##### ✍️ Identificación del firmante (Firma Electrónica · Decreto 2364 de 2012)")
             a, b = st.columns(2)
-            nom_real = a.text_input("Nombre completo y apellidos *", placeholder="Ej: María Fernanda Gómez")
+            alias_ini = "" if str(st.session_state.get("alias", "")).lower() in ("", "administrador", st.session_state.usuario.lower()) else str(st.session_state.get("alias", ""))
+            nom_real = a.text_input("Nombre completo y apellidos *", value=alias_ini, placeholder="Ej: María Fernanda Gómez")
             cedula_f = b.text_input("Número de Cédula (CC) *", placeholder="Ej: 1020304050")
-            c1, c2 = st.columns(2)
-            reg_prof = c1.text_input("Registro / Tarjeta Profesional (opcional)", value=str(st.session_state.get("reg") or ""),
-                                     placeholder="Solo médicos/enfermería (dejar vacío si no aplica)")
-            clave_conf = c2.text_input("Confirme su contraseña actual *", type="password", placeholder="Ingrese su contraseña para firmar")
+            reg_prof = st.text_input("Registro / Tarjeta Profesional (opcional)", value=str(st.session_state.get("reg") or ""),
+                                     placeholder="Solo médicos o enfermería (dejar vacío si no aplica)")
             etq_chk = ("Declaro actuar con autorización de la institución y acepto los Términos, Condiciones SaaS y Política de Datos."
                        if es_admin else "He leído y acepto los Términos de Uso, Reserva Clínica y Política de Tratamiento de Datos.")
             acepto = st.checkbox(etq_chk)
@@ -280,15 +279,10 @@ El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exc
 
         if enviar:
             u_act = st.session_state.usuario
-            usr_df = N.leer("usuarios", fresco=True)
-            fila_u = usr_df[usr_df["Usuario"].str.lower() == u_act.lower()]
-            hash_guardado = fila_u.iloc["Password"] if not fila_u.empty else ""
             if len(nom_real.strip().split()) < 2:
                 st.error("Por favor escriba su nombre completo y apellidos.")
             elif not cedula_f.strip().isdigit() or len(cedula_f.strip()) < 5:
                 st.error("Ingrese un número de cédula válido (solo dígitos).")
-            elif not clave_conf or not N.verificar_pw(clave_conf, hash_guardado):
-                st.error("La contraseña ingresada no coincide con su clave actual.")
             elif not acepto:
                 st.error("Debe marcar la casilla de aceptación para continuar.")
             else:
