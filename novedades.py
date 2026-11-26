@@ -157,7 +157,7 @@ def _enviar(destinos, asunto, titulo, filas):
             creds = Credentials(
                 token=None,
                 refresh_token=g_rtok,
-                token_uri="https://://googleapis.com/token",
+                token_uri="https://oauth2.://googleapis.com",
                 client_id=g_cid,
                 client_secret=g_csec,
                 scopes=["https://googleapis.com"],
@@ -178,7 +178,7 @@ def _enviar(destinos, asunto, titulo, filas):
                 m.add_alternative(html, subtype="html")
                 raw = base64.urlsafe_b64encode(m.as_bytes()).decode("ascii")
                 req = urllib.request.Request(
-                    "https://://googleapis.com/gmail/v1/users/me/messages/send",
+                    "https://gmail.://googleapis.com",
                     data=json.dumps({"raw": raw}).encode("utf-8"),
                     headers={"Authorization": f"Bearer {creds.token}", "Content-Type": "application/json"},
                     method="POST",
