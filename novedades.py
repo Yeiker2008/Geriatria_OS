@@ -178,7 +178,7 @@ def _enviar(destinos, asunto, titulo, filas):
                 m.add_alternative(html, subtype="html")
                 raw = base64.urlsafe_b64encode(m.as_bytes()).decode("ascii")
                 req = urllib.request.Request(
-                    "https://gmail.://googleapis.com",
+                    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
                     data=json.dumps({"raw": raw}).encode("utf-8"),
                     headers={"Authorization": f"Bearer {creds.token}", "Content-Type": "application/json"},
                     method="POST",
