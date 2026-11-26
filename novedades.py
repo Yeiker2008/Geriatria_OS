@@ -213,7 +213,9 @@ def _resultado(estado, detalle, fallos=()):
 def calcular_destinatarios(area, extras=()):
     """Correos activos del área (+ roles extra opcionales) y SIEMPRE el rol Administrador en copia."""
     df = _leer("destinatarios")
-    act = df[df["Activo"].map(_activo)]
+    if df.empty or "Activo" not in df.columns:
+        return []
+    act = df[df["Activo"].map(_activo).astype(bool)]
     vistos, out = set(), []
 
     def tomar(rol_, copia):
