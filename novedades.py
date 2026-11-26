@@ -140,34 +140,56 @@ def _enviar(destinos, asunto, titulo, filas):
         return ERROR, [], [], "No hay destinatarios activos para este aviso."
     asunto = str(asunto).replace("\n", " ").replace("\r", " ")[:200]
     ok, fallos = [], []
-    resend_key = ""
+    smtp_sec = {}
     try:
-        resend_key = str(dict(st.secrets).get("smtp", {}).get("resend_api_key", "")).strip()
+        smtp_sec = dict(st.secrets).get("smtp", {})
     except Exception:
         pass
-    if resend_key:
-        import urllib.request, json
+    g_cid = str(smtp_sec.get("gmail_client_id", "")).strip()
+    g_csec = str(smtp_sec.get("gmail_client_secret", "")).strip()
+    g_rtok = str(smtp_sec.get("gmail_refresh_token", "")).strip()
+
+    if g_cid and g_csec and g_rtok:
+        import base64, urllib.request, urllib.error, json
+        from google.oauth2.credentials import Credentials
+        from google.auth.transport.requests import Request as GRequest
+        try:
+            creds = Credentials(
+                token=None,
+                refresh_token=g_rtok,
+                token_uri="https://googleapis.com",
+                client_id=g_cid,
+                client_secret=g_csec,
+                scopes=["https://googleapis.com"],
+            )
+            creds.refresh(GRequest())
+        except Exception as e:
+            motivo = f"Error OAuth2 Gmail: {e}"
+            return ERROR, [], [(d["correo"], motivo) for d in destinos], motivo
+
         for d in destinos:
             try:
                 texto, html = _cuerpo(titulo, filas, copia=d.get("copia", False))
-                payload = json.dumps({
-                    "from": f"{cfg['from_name']} <onboarding@resend.dev>",
-                    "to": [d["correo"]],
-                    "subject": asunto,
-                    "html": html,
-                    "text": texto,
-                }).encode("utf-8")
+                m = EmailMessage()
+                m["Subject"] = asunto
+                m["From"] = formataddr((cfg["from_name"], cfg["from_email"]))
+                m["To"] = d["correo"]
+                m.set_content(texto)
+                m.add_alternative(html, subtype="html")
+                raw = base64.urlsafe_b64encode(m.as_bytes()).decode("ascii")
                 req = urllib.request.Request(
-                    "https://resend.com",
-                    data=payload,
-                    headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+                    "https://://googleapis.com/gmail/v1/users/me/messages/send",
+                    data=json.dumps({"raw": raw}).encode("utf-8"),
+                    headers={"Authorization": f"Bearer {creds.token}", "Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=20) as resp:
                     if 200 <= resp.status < 300:
                         ok.append(d["correo"])
                     else:
                         fallos.append((d["correo"], f"HTTP {resp.status}"))
+            except urllib.error.HTTPError as he:
+                fallos.append((d["correo"], f"Gmail API {he.code}: {he.read().decode('utf-8', 'ignore')[:120]}"))
             except Exception as e:
                 fallos.append((d["correo"], _motivo(e)))
         if fallos:
