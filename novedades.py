@@ -160,7 +160,7 @@ def _enviar(destinos, asunto, titulo, filas):
                 token_uri="https://oauth2.googleapis.com/token",
                 client_id=g_cid,
                 client_secret=g_csec,
-                scopes=["https://googleapis.com"],
+                scopes=["https://www.googleapis.com/auth/gmail.send"],
             )
             creds.refresh(GRequest())
         except Exception as e:
