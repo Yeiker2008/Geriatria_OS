@@ -140,6 +140,39 @@ def _enviar(destinos, asunto, titulo, filas):
         return ERROR, [], [], "No hay destinatarios activos para este aviso."
     asunto = str(asunto).replace("\n", " ").replace("\r", " ")[:200]
     ok, fallos = [], []
+    resend_key = ""
+    try:
+        resend_key = str(dict(st.secrets).get("smtp", {}).get("resend_api_key", "")).strip()
+    except Exception:
+        pass
+    if resend_key:
+        import urllib.request, json
+        for d in destinos:
+            try:
+                texto, html = _cuerpo(titulo, filas, copia=d.get("copia", False))
+                payload = json.dumps({
+                    "from": f"{cfg['from_name']} <onboarding@resend.dev>",
+                    "to": [d["correo"]],
+                    "subject": asunto,
+                    "html": html,
+                    "text": texto,
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://resend.com",
+                    data=payload,
+                    headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    if 200 <= resp.status < 300:
+                        ok.append(d["correo"])
+                    else:
+                        fallos.append((d["correo"], f"HTTP {resp.status}"))
+            except Exception as e:
+                fallos.append((d["correo"], _motivo(e)))
+        if fallos:
+            return ERROR, ok, fallos, "; ".join(f"{c}: {m}" for c, m in fallos)
+        return ENVIADO, ok, [], f"{len(ok)} correo(s) enviado(s)."
     try:
         ctx = ssl.create_default_context()
         if cfg["port"] == 465:
