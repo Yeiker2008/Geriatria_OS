@@ -157,7 +157,7 @@ def _enviar(destinos, asunto, titulo, filas):
             creds = Credentials(
                 token=None,
                 refresh_token=g_rtok,
-                token_uri="https://oauth2.://googleapis.com",
+                token_uri="https://oauth2.googleapis.com/token",
                 client_id=g_cid,
                 client_secret=g_csec,
                 scopes=["https://googleapis.com"],
