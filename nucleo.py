@@ -142,8 +142,8 @@ NOMBRE_CARPETA = "Geriatria_OS"   # carpeta raíz (solo si se usa OAuth sin goog
 NOMBRE_CONTROL = "OS_Control"
 DATA_DIR = os.environ.get("GERIATRIA_DATA_DIR", "datos_locales")
 CONTROL = "__control__"
-TTL = 120          # segundos que una tabla de un geriátrico se conserva en memoria
-TTL_CONTROL = 45   # el estado de suscripción se revisa más seguido
+TTL = 300          # segundos que una tabla de un geriátrico se conserva en memoria (se invalida al guardar)
+TTL_CONTROL = 120  # el estado de suscripción se revisa cada 2 minutos
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets",
           "https://www.googleapis.com/auth/drive"]

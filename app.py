@@ -446,35 +446,59 @@ def pagina_hub():
     def ver(p):
         return N.puede_ver(rol, CLI, p)
 
-    # ── Alertas: cada persona ve solo las de su sección
+    # ── Centro de Alertas Compacto con Semáforo (adiós a mil tiras apiladas)
+    al_clin, al_inv, al_pag = [], [], []
     if ver("Medicamentos"):
         dosis = N.dosis_hoy()
         atr = [d for d in dosis if d["Estado"] == "Atrasado"]
         ahora_ = [d for d in dosis if d["Estado"] == "Ahora"]
         if atr:
-            U.aviso(f"🔴 Hay {len(atr)} dosis ATRASADAS: " + ", ".join(f"{d['Residente']} ({d['Medicamento']} {d['Hora']})" for d in atr[:4]) + ("…" if len(atr) > 4 else ""), "crit")
+            al_clin.append(("crit", f"🔴 {len(atr)} dosis ATRASADAS: " + ", ".join(f"{d['Residente']} ({d['Medicamento']} {d['Hora']})" for d in atr[:4]) + ("…" if len(atr) > 4 else "")))
         if ahora_:
-            U.aviso(f"🟡 {len(ahora_)} medicinas son para esta hora.", "warn")
+            al_clin.append(("warn", f"🟡 {len(ahora_)} medicinas programadas para esta hora."))
         sm = N.stock_meds()
-        res = N.leer("residentes").set_index("Cedula")["Nombre"].to_dict()
-        for x in sm[sm["Nivel"] != "ok"].head(5).to_dict("records"):
-            U.aviso(f"{'🔴' if x['Nivel'] == 'crit' else '🟡'} Medicina por acabarse: {x['Medicamento']} de {res.get(x['Cedula'], x['Cedula'])} (quedan {x['Stock']:g})", x["Nivel"])
+        res_map = N.leer("residentes").set_index("Cedula")["Nombre"].to_dict()
+        for x in sm[sm["Nivel"] != "ok"].to_dict("records"):
+            al_clin.append((x["Nivel"], f"{'🔴' if x['Nivel'] == 'crit' else '🟡'} Stock bajo: {x['Medicamento']} de {res_map.get(x['Cedula'], x['Cedula'])} (quedan {x['Stock']:g})"))
         sal = N.leer("salidas")
         fuera = sal[sal["Estado"] == "En salida"]
         if not fuera.empty:
-            U.aviso("🚪 Residentes fuera ahora: " + ", ".join(res.get(c, c) for c in fuera["Cedula"]), "info")
+            al_clin.append(("info", "🚪 Residentes fuera ahora: " + ", ".join(res_map.get(c, c) for c in fuera["Cedula"])))
         vit = N.leer("signos_vitales")
         crit = vit[vit["Fecha_Hora"].str.startswith(N.hoy().isoformat()) & vit["Alertas"].str.contains("🔴", regex=False)]
         if not crit.empty:
-            U.aviso(f"🚨 {len(crit)} registros de signos vitales con alerta crítica hoy.", "crit")
-    if ver("Cocina"):
-        VS._alertas_stock("Cocina", "en COCINA")
-    if ver("Aseo"):
-        VS._alertas_stock("Aseo", "de ASEO")
+            al_clin.append(("crit", f"🚨 {len(crit)} toma(s) de signos vitales con alerta crítica hoy."))
+    for area_i, etq_i in (("Cocina", "Cocina"), ("Aseo", "Aseo")):
+        if ver(area_i):
+            inv_i = N.leer("inventario")
+            if not inv_i.empty and "Area" in inv_i.columns:
+                sub_i = inv_i[(inv_i["Area"] == area_i) & (inv_i["Activo"].str.upper() != "NO")]
+                for r_i in sub_i.to_dict("records"):
+                    st_a, st_m = N._num(r_i.get("Stock_Actual")), N._num(r_i.get("Stock_Minimo"))
+                    if st_m > 0 and st_a <= st_m:
+                        al_inv.append(("crit" if st_a <= 0 else "warn", f"{'🔴' if st_a <= 0 else '🟡'} {etq_i}: {r_i['Producto']} bajo mínimo ({st_a:g} {r_i.get('Unidad','')})"))
     if ver("Familias"):
-        for x in N.alertas_pago(5)[:6]:
+        for x in N.alertas_pago(5):
             d = x["Dias"]
-            U.aviso(f"{'🔴' if d < 0 else '🟡'} Pago de {x['Nombre']}: " + (f"vencido hace {-d} días" if d < 0 else "vence hoy" if d == 0 else f"vence en {d} días"), "crit" if d < 0 else "warn")
+            al_pag.append(("crit" if d < 0 else "warn", f"{'🔴' if d < 0 else '🟡'} Pago de {x['Nombre']}: " + (f"vencido hace {-d} días" if d < 0 else "vence hoy" if d == 0 else f"vence en {d} días")))
+
+    todas_al = al_clin + al_inv + al_pag
+    if todas_al:
+        n_crit = sum(1 for niv, _ in todas_al if niv == "crit")
+        n_warn = sum(1 for niv, _ in todas_al if niv != "crit")
+        resumen_sem = f"🔔 Centro de Alertas ({len(todas_al)} activas: 🔴 {n_crit} críticas · 🟡 {n_warn} preventivas) — Clic para ver detalle"
+        with st.expander(resumen_sem, expanded=(n_crit > 0 and len(todas_al) <= 3)):
+            secciones = []
+            if al_clin: secciones.append((f"🩺 Clínica ({len(al_clin)})", al_clin))
+            if al_inv: secciones.append((f"📦 Insumos ({len(al_inv)})", al_inv))
+            if al_pag: secciones.append((f"💳 Pagos ({len(al_pag)})", al_pag))
+            tabs_al = st.tabs([s[0] for s in secciones])
+            for tab_obj, (_, lista_items) in zip(tabs_al, secciones):
+                with tab_obj:
+                    for niv, msg in lista_items:
+                        U.aviso(msg, niv)
+    else:
+        st.success("🟢 Semáforo operativo en verde: sin dosis atrasadas, alertas críticas ni vencimientos pendientes.")
 
     # ── Cifras rápidas para quien ve enfermería
     if ver("Residentes") and rol != N.R_FAM:
