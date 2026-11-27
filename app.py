@@ -160,25 +160,28 @@ def _login():
 def pantalla_login():
     U.inyectar_css("Admin")
     S.inyectar_tema()
-    _, c, _ = st.columns([0.85, 1.3, 0.85])
-    with c:
-        with S.contenedor("login_card"):
-            st.markdown(
-                "<div style='text-align:center'><span class='login-badge'>Clinical Cloud SaaS · Colombia</span></div>"
-                "<div class='login-logo'>🏥</div>"
-                "<h1 style='text-align:center;margin:0;font-size:1.85rem;letter-spacing:-0.02em'>Geriatría OS</h1>"
-                "<p class='login-sub'>Gestión clínica, enfermería y administración geriátrica</p>",
-                unsafe_allow_html=True,
-            )
-            aviso = st.session_state.pop("_aviso_login", None)
-            if aviso:
-                st.error(aviso)
-            _login()
-            st.markdown(
-                "<div style='margin-top:14px;padding-top:10px;border-top:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;font-size:.75rem;color:#64748B'>"
-                "<span>🔒 Cifrado PBKDF2-SHA256</span><span>🛡️ Auditoría DICT-GOS-2026</span></div>",
-                unsafe_allow_html=True,
-            )
+    _, col_l, col_r, _ = st.columns([0.25, 1.15, 1.05, 0.25], gap="large")
+    with col_l:
+        st.markdown(
+            "<div class='login-hero'>"
+            "<div style='display:inline-block;background:rgba(255,255,255,.14);padding:5px 12px;border-radius:999px;font-size:.75rem;font-weight:800;letter-spacing:.06em;margin-bottom:16px'>CLINICAL CLOUD SAAS · COLOMBIA</div>"
+            "<h1 style='color:#FFFFFF;font-size:2.2rem;margin:0 0 12px;line-height:1.15'>Gestión clínica y operativa para hogares geriátricos</h1>"
+            "<p style='color:#CBD5E1;font-size:.98rem;line-height:1.55;margin-bottom:22px'>Control integral de residentes, Kardex de medicación, signos vitales, notas SOAPIE inalterables y comunicación automática con familias.</p>"
+            "<div style='display:grid;gap:10px;font-size:.88rem;color:#E2E8F0'>"
+            "<div>✓ <b>Historia clínica inmutable</b> con firma HMAC-SHA256</div>"
+            "<div>✓ <b>Aislamiento multi-sede</b> y respaldo legal Ley 1581 / Res. 1995</div>"
+            "<div>✓ <b>Alertas en tiempo real</b> y reportes semanales a acudientes</div>"
+            "</div></div>",
+            unsafe_allow_html=True,
+        )
+    with col_r:
+        st.markdown("<div class='login-panel'><h2 style='margin:0 0 4px;color:#0F172A;font-size:1.5rem'>Iniciar sesión</h2>"
+                    "<p style='color:#64748B;font-size:.88rem;margin:0 0 14px'>Ingrese sus credenciales institucionales</p>", unsafe_allow_html=True)
+        aviso = st.session_state.pop("_aviso_login", None)
+        if aviso:
+            st.error(aviso)
+        _login()
+        st.markdown("<div style='margin-top:12px;font-size:.75rem;color:#64748B;text-align:center'>🔒 Conexión cifrada · Auditoría DICT-GOS-2026</div></div>", unsafe_allow_html=True)
 
 
 if not st.session_state.auth:
@@ -438,16 +441,10 @@ def _cambiar_clave():
 
 def pagina_hub():
     rol = st.session_state.rol
-    U.banner(SEC_ROL.get(rol, "Enfermeria"), f"Hola, {st.session_state.alias} 👋", f"{N.hoy().strftime('%d/%m/%Y')} · {rol}")
-    if rol == N.R_ADMIN and CLI:
-        _o, _m, _d = N.estado_servicio(CLI)
-        if _d is not None and _d <= 7:
-            U.aviso("💳 Su suscripción " + (f"vence en {_d} días" if _d >= 0 else "está en periodo de gracia") + ". Contacte a su proveedor para renovar.", "warn")
-
     def ver(p):
         return N.puede_ver(rol, CLI, p)
 
-    # ── Cifras rápidas para quien ve enfermería
+    # ── Fila superior de métricas ejecutivas
     if ver("Residentes") and rol != N.R_FAM:
         res = N.leer("residentes")
         act = res[res["Estado"] != "Egresado"]
@@ -455,112 +452,83 @@ def pagina_hub():
         hoy_s = N.hoy().isoformat()
         v_hoy = vit[vit["Fecha_Hora"].str.startswith(hoy_s)]
         pend = act[~act["Cedula"].isin(v_hoy["Cedula"])]
-        with S.contenedor("kpis"):
-            c = st.columns(4)
-            c[0].markdown(U.kpi(len(act), "👴 Residentes activos"), unsafe_allow_html=True)
-            c[1].markdown(U.kpi(len(v_hoy), "🩺 Signos vitales hoy"), unsafe_allow_html=True)
-            c[2].markdown(U.kpi(int(N.leer("notas_soapie")["Fecha_Hora"].str.startswith(hoy_s).sum()), "📝 Notas de hoy"), unsafe_allow_html=True)
-            c[3].markdown(U.kpi(len(pend), "⏳ Sin signos hoy", "warn" if len(pend) else ""), unsafe_allow_html=True)
-        if act.empty:
-            S.vacio("Aún no hay residentes registrados", "Empiece admitiendo al primer residente; luego podrá registrar signos vitales, medicinas y notas SOAPIE.")
-            if any(k == "Residentes" for k, _, _ in PAGINAS):
-                st.button("➕  Admitir residente", key="vacio_admitir", on_click=S.ir, args=("Residentes",), type="primary", **KW)
+        dosis_h = N.dosis_hoy()
+        d_dadas = sum(1 for d in dosis_h if d["Estado"] == "Dado")
 
+        c1, c2, c3, c4 = st.columns(4)
+        c1.markdown(f"<div class='kpi-pro'><div class='kpi-num'>{len(act)}</div><div class='kpi-lbl'>👴 Residentes activos</div></div>", unsafe_allow_html=True)
+        c2.markdown(f"<div class='kpi-pro'><div class='kpi-num' style='color:#0F9D7A'>{d_dadas}/{len(dosis_h)}</div><div class='kpi-lbl'>💊 Dosis administradas hoy</div></div>", unsafe_allow_html=True)
+        c3.markdown(f"<div class='kpi-pro'><div class='kpi-num'>{len(v_hoy)}</div><div class='kpi-lbl'>🩺 Signos vitales hoy</div></div>", unsafe_allow_html=True)
+        c4.markdown(f"<div class='kpi-pro'><div class='kpi-num' style='color:{'#D97706' if len(pend) else '#0F9D7A'}'>{len(pend)}</div><div class='kpi-lbl'>⏳ Pendientes de signos</div></div>", unsafe_allow_html=True)
+        st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
 
-    # ── Accesos rápidos (el menú ☰ de arriba sigue siendo la única navegación completa)
-    prioridad = ["Novedades", "SOAPIE", "Vitales", "Medicamentos", "Residentes", "Cocina", "Aseo", "Familias", "Admin"]
-    permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
-    rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
-    if rapidos:
-        st.markdown("### Accesos rápidos")
-        with S.contenedor("acciones_rapidas"):
-            S.rejilla(rapidos, "qa_")
+    # ── Layout principal en 2 columnas: Izquierda (Radar Residentes + Accesos), Derecha (Alertas + Entrega Turno)
+    col_main, col_side = st.columns([1.65, 1], gap="large")
 
-    # ── Centro de Alertas Compacto con Semáforo (adiós a mil tiras apiladas)
-    al_clin, al_inv, al_pag = [], [], []
-    if ver("Medicamentos"):
-        dosis = N.dosis_hoy()
-        atr = [d for d in dosis if d["Estado"] == "Atrasado"]
-        ahora_ = [d for d in dosis if d["Estado"] == "Ahora"]
-        if atr:
-            al_clin.append(("crit", f"🔴 {len(atr)} dosis ATRASADAS: " + ", ".join(f"{d['Residente']} ({d['Medicamento']} {d['Hora']})" for d in atr[:4]) + ("…" if len(atr) > 4 else "")))
-        if ahora_:
-            al_clin.append(("warn", f"🟡 {len(ahora_)} medicinas programadas para esta hora."))
-        sm = N.stock_meds()
-        res_map = N.leer("residentes").set_index("Cedula")["Nombre"].to_dict()
-        for x in sm[sm["Nivel"] != "ok"].to_dict("records"):
-            al_clin.append((x["Nivel"], f"{'🔴' if x['Nivel'] == 'crit' else '🟡'} Stock bajo: {x['Medicamento']} de {res_map.get(x['Cedula'], x['Cedula'])} (quedan {x['Stock']:g})"))
-        sal = N.leer("salidas")
-        fuera = sal[sal["Estado"] == "En salida"]
-        if not fuera.empty:
-            al_clin.append(("info", "🚪 Residentes fuera ahora: " + ", ".join(res_map.get(c, c) for c in fuera["Cedula"])))
-        vit = N.leer("signos_vitales")
-        crit = vit[vit["Fecha_Hora"].str.startswith(N.hoy().isoformat()) & vit["Alertas"].str.contains("🔴", regex=False)]
-        if not crit.empty:
-            al_clin.append(("crit", f"🚨 {len(crit)} toma(s) de signos vitales con alerta crítica hoy."))
-    for area_i, etq_i in (("Cocina", "Cocina"), ("Aseo", "Aseo")):
-        if ver(area_i):
-            try:
-                stk_i = N.stock_inv(area_i)
-                if not stk_i.empty and "Nivel" in stk_i.columns:
-                    for r_i in stk_i[stk_i["Nivel"] != "ok"].to_dict("records"):
-                        al_inv.append((r_i["Nivel"], f"{'🔴' if r_i['Nivel'] == 'crit' else '🟡'} {etq_i}: {r_i['Producto']} bajo mínimo ({N._num(r_i.get('Stock')):g} {r_i.get('Unidad','')})"))
-            except Exception:
-                pass
-    if ver("Familias"):
-        for x in N.alertas_pago(5):
-            d = x["Dias"]
-            al_pag.append(("crit" if d < 0 else "warn", f"{'🔴' if d < 0 else '🟡'} Pago de {x['Nombre']}: " + (f"vencido hace {-d} días" if d < 0 else "vence hoy" if d == 0 else f"vence en {d} días")))
+    with col_main:
+        if ver("Residentes") and rol != N.R_FAM:
+            st.markdown("#### 🩺 Radar de Residentes en Turno")
+            if act.empty:
+                S.vacio("Aún no hay residentes activos", "Registre el primer residente en el módulo Residentes.")
+            else:
+                con_signos = set(v_hoy["Cedula"].tolist())
+                for r_item in act.head(8).to_dict("records"):
+                    cc_r = r_item["Cedula"]
+                    nom_r = r_item["Nombre"]
+                    ini = "".join(p[0] for p in nom_r.split()[:2]).upper()
+                    tiene_s = cc_r in con_signos
+                    badge_s = "<span style='background:#ECFDF5;color:#047857;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:700'>✅ Signos hoy</span>" if tiene_s else "<span style='background:#FFFBEB;color:#B45309;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:700'>⏳ Falta signos</span>"
+                    st.markdown(
+                        f"<div class='res-card'>"
+                        f"<div style='display:flex;align-items:center;gap:12px'>"
+                        f"<div class='res-av'>{ini}</div>"
+                        f"<div><div style='font-weight:800;color:#0F172A;font-size:.98rem'>{nom_r}</div>"
+                        f"<div style='font-size:.8rem;color:#64748B'>Hab. {r_item.get('Habitacion') or '—'} · EPS {r_item.get('EPS') or '—'}</div></div></div>"
+                        f"<div>{badge_s}</div></div>",
+                        unsafe_allow_html=True,
+                    )
 
-    todas_al = al_clin + al_inv + al_pag
-    if todas_al:
-        n_crit = sum(1 for niv, _ in todas_al if niv == "crit")
-        n_warn = sum(1 for niv, _ in todas_al if niv != "crit")
-        resumen_sem = f"🔔 Centro de Alertas ({len(todas_al)} activas: 🔴 {n_crit} críticas · 🟡 {n_warn} preventivas) — Clic para ver detalle"
-        with st.expander(resumen_sem, expanded=(n_crit > 0 and len(todas_al) <= 3)):
-            secciones = []
-            if al_clin: secciones.append((f"🩺 Clínica ({len(al_clin)})", al_clin))
-            if al_inv: secciones.append((f"📦 Insumos ({len(al_inv)})", al_inv))
-            if al_pag: secciones.append((f"💳 Pagos ({len(al_pag)})", al_pag))
-            tabs_al = st.tabs([s[0] for s in secciones])
-            for tab_obj, (_, lista_items) in zip(tabs_al, secciones):
-                with tab_obj:
-                    for niv, msg in lista_items:
-                        U.aviso(msg, niv)
-    else:
-        st.success("🟢 Semáforo operativo en verde: sin dosis atrasadas, alertas críticas ni vencimientos pendientes.")
+        st.markdown("#### ⚡ Accesos directos")
+        prioridad = ["Medicamentos", "Vitales", "SOAPIE", "Kardex", "Novedades", "Residentes", "Cocina", "Aseo", "Familias"]
+        permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
+        rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
+        if rapidos:
+            S.rejilla(rapidos, "qa_", columnas=3)
 
-    # ── Entrega de Turno Inteligente con 1 Clic (Enfermería / Admin)
-    if ver("Residentes") and rol in (N.R_ADMIN, N.R_ENF, N.R_AUX, N.R_MED):
-        with st.expander("🔄 Entrega de Turno Inteligente (resumen automático del turno)", expanded=False):
-            hoy_iso = N.hoy().isoformat()
-            dosis_t = N.dosis_hoy()
-            d_dadas = sum(1 for d in dosis_t if d["Estado"] == "Dado")
-            d_atr = [d for d in dosis_t if d["Estado"] == "Atrasado"]
-            vit_t = N.leer("signos_vitales")
-            vit_hoy_t = vit_t[vit_t["Fecha_Hora"].str.startswith(hoy_iso)]
-            vit_crit_t = vit_hoy_t[vit_hoy_t["Alertas"].str.contains("🔴", regex=False)]
-            sal_t = N.leer("salidas")
-            fuera_t = sal_t[sal_t["Estado"] == "En salida"]
-            nov_t = N.leer("novedades")
-            nov_hoy_t = nov_t[nov_t["Fecha_Hora"].str.startswith(hoy_iso)] if (not nov_t.empty and "Fecha_Hora" in nov_t.columns) else nov_t.iloc[0:0]
+    with col_side:
+        st.markdown("#### 🔔 Centro de Alertas")
+        al_list = []
+        if ver("Medicamentos"):
+            dosis = N.dosis_hoy()
+            atr = [d for d in dosis if d["Estado"] == "Atrasado"]
+            if atr:
+                al_list.append(("crit", f"🔴 {len(atr)} dosis atrasadas hoy."))
+            sm = N.stock_meds()
+            for x in sm[sm["Nivel"] != "ok"].head(4).to_dict("records"):
+                al_list.append((x["Nivel"], f"{'🔴' if x['Nivel']=='crit' else '🟡'} Stock bajo: {x['Medicamento']} ({x['Stock']:g})"))
+        if ver("Familias"):
+            for x in N.alertas_pago(5)[:3]:
+                al_list.append(("warn", f"💳 Pago próximo/vencido: {x['Nombre']}"))
+        if not al_list:
+            st.success("🟢 Todo en orden en este turno.")
+        else:
+            for niv, txt in al_list:
+                U.aviso(txt, niv)
 
-            resumen_turno = (
-                f"📋 REPORTE DE ENTREGA DE TURNO · {N.fmt_fh()}\n"
-                f"• Medicación del día: {d_dadas}/{len(dosis_t)} dosis administradas ({len(d_atr)} atrasadas).\n"
-                f"• Signos vitales tomados hoy: {len(vit_hoy_t)} registros ({len(vit_crit_t)} con alerta crítica 🔴).\n"
-                f"• Residentes fuera de sede ahora: {len(fuera_t)}.\n"
-                f"• Novedades operativas reportadas hoy: {len(nov_hoy_t)}."
-            )
-            st.code(resumen_turno, language=None)
-            obs_rel = st.text_input("Observación adicional del relevo (opcional)", placeholder="Ej.: Todo tranquilo en piso 2, pendiente entrega de losartán hab. 4", key="obs_relevo_turno")
-            if st.button("✅ Sellar y registrar Entrega de Turno", type="primary", key="btn_sellar_turno", **KW):
-                detalle_fin = resumen_turno.replace("\n", " | ") + (f" | Obs: {obs_rel.strip()}" if obs_rel.strip() else "")
-                N.log(st.session_state.usuario, "ENTREGA_TURNO", detalle_fin, tipo="CLINICO")
-                st.toast("✅ Entrega de turno sellada en bitácora.")
-                st.success("✅ Entrega de turno registrada y sellada con marca de tiempo oficial.")
-
-    _cambiar_clave()
+        if ver("Residentes") and rol in (N.R_ADMIN, N.R_ENF, N.R_AUX, N.R_MED):
+            st.markdown("#### 🔄 Entrega de Turno")
+            with st.container(border=True):
+                hoy_iso = N.hoy().isoformat()
+                dosis_t = N.dosis_hoy()
+                d_ok = sum(1 for d in dosis_t if d["Estado"] == "Dado")
+                resumen_t = f"Turno {N.fmt_fh()} · Dosis: {d_ok}/{len(dosis_t)} · Signos hoy: {len(v_hoy)}"
+                st.caption(resumen_t)
+                obs_t = st.text_input("Nota de relevo", placeholder="Sin novedades relevantes...", key="obs_relevo_turno")
+                if st.button("✅ Sellar Entrega de Turno", type="primary", key="btn_sellar_turno", **KW):
+                    N.log(st.session_state.usuario, "ENTREGA_TURNO", f"{resumen_t} | {obs_t.strip()}", tipo="CLINICO")
+                    st.toast("✅ Entrega de turno sellada.")
+                    st.success("Entrega registrada.")
+        _cambiar_clave()
 
 
 def _render_novedades():
