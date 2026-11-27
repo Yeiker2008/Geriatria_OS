@@ -160,24 +160,25 @@ def _login():
 def pantalla_login():
     U.inyectar_css("Admin")
     S.inyectar_tema()
-    _, c, _ = st.columns([1, 1.15, 1])
+    _, c, _ = st.columns([0.85, 1.3, 0.85])
     with c:
         with S.contenedor("login_card"):
-            st.markdown("<div class='login-logo'>🏥</div><h1 style='text-align:center'>Geriatría OS</h1>"
-                        "<p class='login-sub'>Ingrese con su código, usuario y contraseña</p>", unsafe_allow_html=True)
+            st.markdown(
+                "<div style='text-align:center'><span class='login-badge'>Clinical Cloud SaaS · Colombia</span></div>"
+                "<div class='login-logo'>🏥</div>"
+                "<h1 style='text-align:center;margin:0;font-size:1.85rem;letter-spacing:-0.02em'>Geriatría OS</h1>"
+                "<p class='login-sub'>Gestión clínica, enfermería y administración geriátrica</p>",
+                unsafe_allow_html=True,
+            )
             aviso = st.session_state.pop("_aviso_login", None)
             if aviso:
                 st.error(aviso)
             _login()
-            st.divider()
-            with st.expander("🛡️ Seguridad y Cumplimiento Certificado (DICT-GOS-2026-1124)"):
-                st.success("✅ **Dictamen Técnico Aprobado** · 0 Vulnerabilidades Críticas/Altas · 0 CVE")
-                st.markdown("""
-- **Sistema:** Geriatría OS · **Alcance:** 4.802 líneas auditadas
-- **Entidad Evaluadora:** Google AI · Security Engineering Assistant
-- **Normativa:** OWASP ASVS · HIPAA · ISO 27001 · Ley 1581 · Ley 527 · Res. 1995
-- **Huella SHA-256:** `A4B9F2E18C073D6591E4B28A7F0C19D3`
-                """)
+            st.markdown(
+                "<div style='margin-top:14px;padding-top:10px;border-top:1px solid #F1F5F9;display:flex;justify-content:space-between;align-items:center;font-size:.75rem;color:#64748B'>"
+                "<span>🔒 Cifrado PBKDF2-SHA256</span><span>🛡️ Auditoría DICT-GOS-2026</span></div>",
+                unsafe_allow_html=True,
+            )
 
 
 if not st.session_state.auth:
@@ -446,6 +447,35 @@ def pagina_hub():
     def ver(p):
         return N.puede_ver(rol, CLI, p)
 
+    # ── Cifras rápidas para quien ve enfermería
+    if ver("Residentes") and rol != N.R_FAM:
+        res = N.leer("residentes")
+        act = res[res["Estado"] != "Egresado"]
+        vit = N.leer("signos_vitales")
+        hoy_s = N.hoy().isoformat()
+        v_hoy = vit[vit["Fecha_Hora"].str.startswith(hoy_s)]
+        pend = act[~act["Cedula"].isin(v_hoy["Cedula"])]
+        with S.contenedor("kpis"):
+            c = st.columns(4)
+            c[0].markdown(U.kpi(len(act), "👴 Residentes activos"), unsafe_allow_html=True)
+            c[1].markdown(U.kpi(len(v_hoy), "🩺 Signos vitales hoy"), unsafe_allow_html=True)
+            c[2].markdown(U.kpi(int(N.leer("notas_soapie")["Fecha_Hora"].str.startswith(hoy_s).sum()), "📝 Notas de hoy"), unsafe_allow_html=True)
+            c[3].markdown(U.kpi(len(pend), "⏳ Sin signos hoy", "warn" if len(pend) else ""), unsafe_allow_html=True)
+        if act.empty:
+            S.vacio("Aún no hay residentes registrados", "Empiece admitiendo al primer residente; luego podrá registrar signos vitales, medicinas y notas SOAPIE.")
+            if any(k == "Residentes" for k, _, _ in PAGINAS):
+                st.button("➕  Admitir residente", key="vacio_admitir", on_click=S.ir, args=("Residentes",), type="primary", **KW)
+
+
+    # ── Accesos rápidos (el menú ☰ de arriba sigue siendo la única navegación completa)
+    prioridad = ["Novedades", "SOAPIE", "Vitales", "Medicamentos", "Residentes", "Cocina", "Aseo", "Familias", "Admin"]
+    permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
+    rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
+    if rapidos:
+        st.markdown("### Accesos rápidos")
+        with S.contenedor("acciones_rapidas"):
+            S.rejilla(rapidos, "qa_")
+
     # ── Centro de Alertas Compacto con Semáforo (adiós a mil tiras apiladas)
     al_clin, al_inv, al_pag = [], [], []
     if ver("Medicamentos"):
@@ -530,33 +560,6 @@ def pagina_hub():
                 st.toast("✅ Entrega de turno sellada en bitácora.")
                 st.success("✅ Entrega de turno registrada y sellada con marca de tiempo oficial.")
 
-    # ── Cifras rápidas para quien ve enfermería
-    if ver("Residentes") and rol != N.R_FAM:
-        res = N.leer("residentes")
-        act = res[res["Estado"] != "Egresado"]
-        vit = N.leer("signos_vitales")
-        hoy_s = N.hoy().isoformat()
-        v_hoy = vit[vit["Fecha_Hora"].str.startswith(hoy_s)]
-        pend = act[~act["Cedula"].isin(v_hoy["Cedula"])]
-        with S.contenedor("kpis"):
-            c = st.columns(4)
-            c[0].markdown(U.kpi(len(act), "👴 Residentes activos"), unsafe_allow_html=True)
-            c[1].markdown(U.kpi(len(v_hoy), "🩺 Signos vitales hoy"), unsafe_allow_html=True)
-            c[2].markdown(U.kpi(int(N.leer("notas_soapie")["Fecha_Hora"].str.startswith(hoy_s).sum()), "📝 Notas de hoy"), unsafe_allow_html=True)
-            c[3].markdown(U.kpi(len(pend), "⏳ Sin signos hoy", "warn" if len(pend) else ""), unsafe_allow_html=True)
-        if act.empty:
-            S.vacio("Aún no hay residentes registrados", "Empiece admitiendo al primer residente; luego podrá registrar signos vitales, medicinas y notas SOAPIE.")
-            if any(k == "Residentes" for k, _, _ in PAGINAS):
-                st.button("➕  Admitir residente", key="vacio_admitir", on_click=S.ir, args=("Residentes",), type="primary", **KW)
-
-    # ── Accesos rápidos (el menú ☰ de arriba sigue siendo la única navegación completa)
-    prioridad = ["Novedades", "SOAPIE", "Vitales", "Medicamentos", "Residentes", "Cocina", "Aseo", "Familias", "Admin"]
-    permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
-    rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
-    if rapidos:
-        st.markdown("### Accesos rápidos")
-        with S.contenedor("acciones_rapidas"):
-            S.rejilla(rapidos, "qa_")
     _cambiar_clave()
 
 
