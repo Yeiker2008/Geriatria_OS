@@ -444,7 +444,7 @@ def pagina_hub():
     def ver(p):
         return N.puede_ver(rol, CLI, p)
 
-    # ── Fila superior de métricas ejecutivas
+    v_hoy = N.leer("signos_vitales").iloc[0:0]
     if ver("Residentes") and rol != N.R_FAM:
         res = N.leer("residentes")
         act = res[res["Estado"] != "Egresado"]
@@ -456,47 +456,43 @@ def pagina_hub():
         d_dadas = sum(1 for d in dosis_h if d["Estado"] == "Dado")
 
         c1, c2, c3, c4 = st.columns(4)
-        c1.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#EFF6FF;color:#2563EB'>👴</div><div><div class='kpi-num'>{len(act)}</div><div class='kpi-lbl'>Residentes activos</div></div></div>", unsafe_allow_html=True)
-        c2.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#ECFDF5;color:#059669'>💊</div><div><div class='kpi-num'>{d_dadas}/{len(dosis_h)}</div><div class='kpi-lbl'>Dosis dadas hoy</div></div></div>", unsafe_allow_html=True)
-        c3.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#F5F3FF;color:#7C3AED'>🩺</div><div><div class='kpi-num'>{len(v_hoy)}</div><div class='kpi-lbl'>Signos vitales hoy</div></div></div>", unsafe_allow_html=True)
-        c4.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#FFFBEB;color:#D97706'>⏳</div><div><div class='kpi-num'>{len(pend)}</div><div class='kpi-lbl'>Pendientes de signos</div></div></div>", unsafe_allow_html=True)
+        c1.markdown(f"<div class='bento-kpi'><div class='bk-lbl'>👴 Residentes</div><div class='bk-val'>{len(act)}</div><div class='bk-sub'>Activos en sede</div></div>", unsafe_allow_html=True)
+        c2.markdown(f"<div class='bento-kpi'><div class='bk-lbl'>💊 Medicación</div><div class='bk-val'>{d_dadas}/{len(dosis_h)}</div><div class='bk-sub'>Dosis dadas hoy</div></div>", unsafe_allow_html=True)
+        c3.markdown(f"<div class='bento-kpi'><div class='bk-lbl'>💓 Vitales</div><div class='bk-val'>{len(v_hoy)}</div><div class='bk-sub'>Registros hoy</div></div>", unsafe_allow_html=True)
+        c4.markdown(f"<div class='bento-kpi'><div class='bk-lbl'>⏳ Pendientes</div><div class='bk-val'>{len(pend)}</div><div class='bk-sub'>Faltan signos hoy</div></div>", unsafe_allow_html=True)
         st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
 
-    # ── Layout principal en 2 columnas: Izquierda (Radar Residentes + Accesos), Derecha (Alertas + Entrega Turno)
-    col_main, col_side = st.columns([1.65, 1], gap="large")
-
-    with col_main:
+    col_l, col_r = st.columns([1.65, 1], gap="large")
+    with col_l:
         if ver("Residentes") and rol != N.R_FAM:
-            st.markdown("#### 🩺 Radar de Residentes en Turno")
+            st.markdown("<div class='bento-box'><div class='bento-hdr'>🩺 Radar Clínico en Tiempo Real</div>", unsafe_allow_html=True)
             if act.empty:
-                S.vacio("Aún no hay residentes activos", "Registre el primer residente en el módulo Residentes.")
+                S.vacio("Aún no hay residentes activos", "Ingrese al primer residente en Directorio Clínico.")
             else:
                 con_signos = set(v_hoy["Cedula"].tolist())
                 for r_item in act.head(8).to_dict("records"):
                     cc_r = r_item["Cedula"]
                     nom_r = r_item["Nombre"]
-                    ini = "".join(p[0] for p in nom_r.split()[:2]).upper()
+                    ini = "".join(p for p in nom_r.split()[:2]).upper()
                     tiene_s = cc_r in con_signos
-                    badge_s = "<span style='background:#ECFDF5;color:#047857;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:700'>✅ Signos hoy</span>" if tiene_s else "<span style='background:#FFFBEB;color:#B45309;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:700'>⏳ Falta signos</span>"
+                    badge_s = "<span style='background:#ECFDF5;color:#047857;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800'>✓ Signos al día</span>" if tiene_s else "<span style='background:#FEF3C7;color:#B45309;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800'>⏳ Pendiente</span>"
                     st.markdown(
-                        f"<div class='res-card'>"
-                        f"<div style='display:flex;align-items:center;gap:12px'>"
-                        f"<div class='res-av'>{ini}</div>"
-                        f"<div><div style='font-weight:800;color:#0F172A;font-size:.98rem'>{nom_r}</div>"
-                        f"<div style='font-size:.8rem;color:#64748B'>Hab. {r_item.get('Habitacion') or '—'} · EPS {r_item.get('EPS') or '—'}</div></div></div>"
-                        f"<div>{badge_s}</div></div>",
-                        unsafe_allow_html=True,
-                    )
+                        f"<div class='res-row'><div style='display:flex;align-items:center;gap:12px'>"
+                        f"<div class='res-av'>{ini}</div><div><div style='font-weight:800;color:#0B132B;font-size:.95rem'>{nom_r}</div>"
+                        f"<div style='font-size:.78rem;color:#64748B'>Hab. {r_item.get('Habitacion') or '—'} · EPS {r_item.get('EPS') or '—'}</div></div></div>"
+                        f"<div>{badge_s}</div></div>", unsafe_allow_html=True)
+            st.markdown("</div>", unsafe_allow_html=True)
 
-        st.markdown("#### ⚡ Accesos directos")
+        st.markdown("<div class='bento-box'><div class='bento-hdr'>⚡ Accesos Directos</div>", unsafe_allow_html=True)
         prioridad = ["Medicamentos", "Vitales", "SOAPIE", "Kardex", "Novedades", "Residentes", "Cocina", "Aseo", "Familias"]
         permitidas = {k: (k, i, n) for k, i, n in PAGINAS}
         rapidos = [permitidas[k] for k in prioridad if k in permitidas][:6]
         if rapidos:
             S.rejilla(rapidos, "qa_", columnas=3)
+        st.markdown("</div>", unsafe_allow_html=True)
 
-    with col_side:
-        st.markdown("#### 🔔 Centro de Alertas")
+    with col_r:
+        st.markdown("<div class='bento-box'><div class='bento-hdr'>🔔 Semáforo de Alertas</div>", unsafe_allow_html=True)
         al_list = []
         if ver("Medicamentos"):
             dosis = N.dosis_hoy()
@@ -508,26 +504,26 @@ def pagina_hub():
                 al_list.append((x["Nivel"], f"{'🔴' if x['Nivel']=='crit' else '🟡'} Stock bajo: {x['Medicamento']} ({x['Stock']:g})"))
         if ver("Familias"):
             for x in N.alertas_pago(5)[:3]:
-                al_list.append(("warn", f"💳 Pago próximo/vencido: {x['Nombre']}"))
+                al_list.append(("warn", f"💳 Pago: {x['Nombre']}"))
         if not al_list:
-            st.success("🟢 Todo en orden en este turno.")
+            st.success("🟢 Operación estable: sin alertas críticas.")
         else:
             for niv, txt in al_list:
                 U.aviso(txt, niv)
+        st.markdown("</div>", unsafe_allow_html=True)
 
         if ver("Residentes") and rol in (N.R_ADMIN, N.R_ENF, N.R_AUX, N.R_MED):
-            st.markdown("#### 🔄 Entrega de Turno")
-            with st.container(border=True):
-                hoy_iso = N.hoy().isoformat()
-                dosis_t = N.dosis_hoy()
-                d_ok = sum(1 for d in dosis_t if d["Estado"] == "Dado")
-                resumen_t = f"Turno {N.fmt_fh()} · Dosis: {d_ok}/{len(dosis_t)} · Signos hoy: {len(v_hoy)}"
-                st.caption(resumen_t)
-                obs_t = st.text_input("Nota de relevo", placeholder="Sin novedades relevantes...", key="obs_relevo_turno")
-                if st.button("✅ Sellar Entrega de Turno", type="primary", key="btn_sellar_turno", **KW):
-                    N.log(st.session_state.usuario, "ENTREGA_TURNO", f"{resumen_t} | {obs_t.strip()}", tipo="CLINICO")
-                    st.toast("✅ Entrega de turno sellada.")
-                    st.success("Entrega registrada.")
+            st.markdown("<div class='bento-box'><div class='bento-hdr'>🔄 Relevo de Turno (1 Clic)</div>", unsafe_allow_html=True)
+            dosis_t = N.dosis_hoy()
+            d_ok = sum(1 for d in dosis_t if d["Estado"] == "Dado")
+            resumen_t = f"Corte {N.fmt_fh()} · Dosis: {d_ok}/{len(dosis_t)} · Signos: {len(v_hoy)}"
+            st.caption(resumen_t)
+            obs_t = st.text_input("Nota de entrega", placeholder="Sin novedades relevantes...", key="obs_relevo_turno")
+            if st.button("✅ Sellar Relevo de Turno", type="primary", key="btn_sellar_turno", **KW):
+                N.log(st.session_state.usuario, "ENTREGA_TURNO", f"{resumen_t} | {obs_t.strip()}", tipo="CLINICO")
+                st.toast("✅ Relevo de turno sellado.")
+                st.success("Relevo registrado.")
+            st.markdown("</div>", unsafe_allow_html=True)
         _cambiar_clave()
 
 
