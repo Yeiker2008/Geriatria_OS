@@ -39,7 +39,7 @@ CSS = """
 :root{--navy:#000000;--navy2:#1C1C1E;--acc:#007AFF;--acc2:#0056B3;--soft:rgba(0,122,255,.12);--gold:#FF9500;
 --bg:#F2F2F7;--ink:#000000;--muted:#8E8E93;--line:rgba(60,60,67,.12);--r:20px}
 html{font-size:15.5px}
-.stApp,.stApp *{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",sans-serif!important}
+.stApp p,.stApp label,.stApp input,.stApp textarea,.stApp button,.stApp h1,.stApp h2,.stApp h3,.stApp h4{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",sans-serif!important}
 .stApp{background:#F2F2F7;color:#000000}
 .stApp h1,.stApp h2,.stApp h3,.stApp h4,.stApp h5{color:#000000;font-weight:700;letter-spacing:-.025em}
 .block-container{padding:.9rem 1.4rem 4.5rem!important;max-width:1320px}

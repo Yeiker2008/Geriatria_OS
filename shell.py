@@ -231,10 +231,13 @@ border:1px solid var(--glass-brd);border-radius:26px;box-shadow:var(--sh-hi);pad
 """
 
 
+_EXTRA_IOS = """.res-row{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:12px 16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(15,23,42,.04)}.res-av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#007AFF,#0F9D7A);color:#FFFFFF;font-weight:800;font-size:.95rem;display:flex;align-items:center;justify-content:center;flex:0 0 auto}.login-hero{background:linear-gradient(155deg,#0B132B 0%,#1C2541 100%)!important;color:#FFFFFF!important;border-radius:24px;padding:2.4rem 2rem;box-shadow:0 20px 40px rgba(11,19,43,.28)}.login-hero h1,.login-hero p,.login-hero div,.login-hero b{color:#FFFFFF!important}.login-panel{background:#FFFFFF!important;border:1px solid #E2E8F0;border-radius:24px;padding:2rem 1.8rem;box-shadow:0 8px 30px rgba(0,0,0,.06)}"""
+
+
 def inyectar_tema():
     css = _CSS.replace("__HEART__", _SVG_CORAZON).replace("__ECG__", _SVG_ECG)
     css = "\n".join(l.strip() for l in css.splitlines() if l.strip())  # sin líneas en blanco: Markdown no lo corta
-    st.markdown(f"<style>\n{css}\n</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{_EXTRA_IOS}\n{css}\n</style>", unsafe_allow_html=True)
 
 
 # ══════════════════════════════════════════════════════════════
