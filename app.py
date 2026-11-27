@@ -473,7 +473,7 @@ def pagina_hub():
                 for r_item in act.head(8).to_dict("records"):
                     cc_r = r_item["Cedula"]
                     nom_r = r_item["Nombre"]
-                    ini = "".join(p for p in nom_r.split()[:2]).upper()
+                    ini = "".join(p[:1] for p in nom_r.split()[:2]).upper()
                     tiene_s = cc_r in con_signos
                     badge_s = "<span style='background:#ECFDF5;color:#047857;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800'>✓ Signos al día</span>" if tiene_s else "<span style='background:#FEF3C7;color:#B45309;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800'>⏳ Pendiente</span>"
                     st.markdown(
