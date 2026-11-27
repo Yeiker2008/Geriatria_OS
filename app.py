@@ -470,13 +470,13 @@ def pagina_hub():
             al_clin.append(("crit", f"🚨 {len(crit)} toma(s) de signos vitales con alerta crítica hoy."))
     for area_i, etq_i in (("Cocina", "Cocina"), ("Aseo", "Aseo")):
         if ver(area_i):
-            inv_i = N.leer("inventario")
-            if not inv_i.empty and "Area" in inv_i.columns:
-                sub_i = inv_i[(inv_i["Area"] == area_i) & (inv_i["Activo"].str.upper() != "NO")]
-                for r_i in sub_i.to_dict("records"):
-                    st_a, st_m = N._num(r_i.get("Stock_Actual")), N._num(r_i.get("Stock_Minimo"))
-                    if st_m > 0 and st_a <= st_m:
-                        al_inv.append(("crit" if st_a <= 0 else "warn", f"{'🔴' if st_a <= 0 else '🟡'} {etq_i}: {r_i['Producto']} bajo mínimo ({st_a:g} {r_i.get('Unidad','')})"))
+            try:
+                stk_i = N.stock_inv(area_i)
+                if not stk_i.empty and "Nivel" in stk_i.columns:
+                    for r_i in stk_i[stk_i["Nivel"] != "ok"].to_dict("records"):
+                        al_inv.append((r_i["Nivel"], f"{'🔴' if r_i['Nivel'] == 'crit' else '🟡'} {etq_i}: {r_i['Producto']} bajo mínimo ({N._num(r_i.get('Stock')):g} {r_i.get('Unidad','')})"))
+            except Exception:
+                pass
     if ver("Familias"):
         for x in N.alertas_pago(5):
             d = x["Dias"]
