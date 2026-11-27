@@ -445,7 +445,7 @@ def pagina_hub():
         return N.puede_ver(rol, CLI, p)
 
     v_hoy = N.leer("signos_vitales").iloc[0:0]
-    if ver("Residentes") and rol != N.R_FAM:
+    if rol != N.R_FAM:
         res = N.leer("residentes")
         act = res[res["Estado"] != "Egresado"]
         vit = N.leer("signos_vitales")
@@ -464,7 +464,7 @@ def pagina_hub():
 
     col_l, col_r = st.columns([1.65, 1], gap="large")
     with col_l:
-        if ver("Residentes") and rol != N.R_FAM:
+        if rol != N.R_FAM:
             st.markdown("<div class='bento-box'><div class='bento-hdr'>🩺 Radar Clínico en Tiempo Real</div>", unsafe_allow_html=True)
             if act.empty:
                 S.vacio("Aún no hay residentes activos", "Ingrese al primer residente en Directorio Clínico.")
