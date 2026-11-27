@@ -58,9 +58,10 @@ def pagina_residentes():
                     fn = U.selector_fecha("Fecha de nacimiento", N.parsear_fecha(r["Fecha_Nacimiento"]) or date(1945, 1, 1), f"e_fn_{ced}_{v}")
                 dx = st.text_area("Diagnósticos principales", r["Diagnosticos"], key=f"e_dx_{ced}_{v}", height=80)
                 al = st.text_input("Alergias (escriba «Ninguna» si no tiene)", r["Alergias"], key=f"e_al_{ced}_{v}")
-                a, b = st.columns(2)
+                a, b, c_cor = st.columns(3)
                 acn = a.text_input("Familiar / acudiente", r["Acudiente_Nombre"], key=f"e_acn_{ced}_{v}")
-                act_ = b.text_input("Teléfono del acudiente (WhatsApp)", r["Acudiente_Tel"], key=f"e_act_{ced}_{v}")
+                act_ = b.text_input("Teléfono (WhatsApp)", r["Acudiente_Tel"], key=f"e_act_{ced}_{v}")
+                acc_ = c_cor.text_input("Correo del acudiente (alertas y reportes)", r.get("Acudiente_Correo", ""), key=f"e_acc_{ced}_{v}")
                 cambios_extra = {}
                 if ve_dinero:
                     a, b = st.columns(2)
@@ -75,7 +76,8 @@ def pagina_residentes():
                         N.actualizar("residentes", "Cedula", ced, {
                             "Nombre": nom.strip(), "Sexo": sexo, "Habitacion": hab.strip(), "EPS": eps.strip(),
                             "Fecha_Nacimiento": fn.isoformat(), "Diagnosticos": dx.strip(), "Alergias": al.strip(),
-                            "Acudiente_Nombre": acn.strip(), "Acudiente_Tel": act_.strip(), **cambios_extra})
+                            "Acudiente_Nombre": acn.strip(), "Acudiente_Tel": act_.strip(), "Acudiente_Correo": acc_.strip().lower(), **cambios_extra})
+                        N.sincronizar_acudiente(ced, nom.strip(), acn.strip(), acc_.strip(), st.session_state.usuario)
                         N.log(st.session_state.usuario, "EDITA_RESIDENTE", ced)
                         U.flash("ok", "✅ Datos actualizados.")
                         U.nueva_version("edit")
@@ -121,10 +123,11 @@ def pagina_residentes():
                 eps = st.text_input("EPS / medicina prepagada", key=f"a_eps_{v}")
                 dx = st.text_area("Diagnósticos principales", key=f"a_dx_{v}", height=80)
                 al = st.text_input("⚠ Alergias (escriba «Ninguna» si no tiene)", key=f"a_al_{v}")
-                st.markdown("##### 2️⃣ Familia")
-                a, b = st.columns(2)
+                st.markdown("##### 2️⃣ Familia (se enlaza automáticamente a notificaciones)")
+                a, b, c_cor = st.columns(3)
                 acn = a.text_input("Familiar / acudiente", key=f"a_acn_{v}")
-                act_ = b.text_input("Teléfono / WhatsApp del acudiente", key=f"a_act_{v}")
+                act_ = b.text_input("Teléfono / WhatsApp", key=f"a_act_{v}")
+                acc_ = c_cor.text_input("Correo del acudiente", placeholder="familia@correo.com", key=f"a_acc_{v}")
                 mens, paga = 0.0, None
                 if ve_dinero:
                     st.markdown("##### 3️⃣ Pago mensual")
@@ -146,8 +149,10 @@ def pagina_residentes():
                         N.agregar("residentes", {
                             "Cedula": ccl, "Nombre": nom.strip(), "Fecha_Nacimiento": fn.isoformat(), "Sexo": sexo,
                             "EPS": eps.strip(), "Habitacion": hab.strip(), "Diagnosticos": dx.strip(), "Alergias": al.strip(),
-                            "Acudiente_Nombre": acn.strip(), "Acudiente_Tel": act_.strip(), "Estado": "Activo",
+                            "Acudiente_Nombre": acn.strip(), "Acudiente_Tel": act_.strip(), "Acudiente_Correo": acc_.strip().lower(), "Estado": "Activo",
                             "F_Ingreso": ing.isoformat(), "Mensualidad": mens or "", "Pagado_Hasta": paga.isoformat() if paga else ""})
+                        if acc_.strip():
+                            N.sincronizar_acudiente(ccl, nom.strip(), acn.strip(), acc_.strip(), st.session_state.usuario)
                         N.log(st.session_state.usuario, "ADMISION", f"{ccl} · {nom.strip()}")
                         try:
                             N.crear_carpetas_residente(U.cfg(), ccl, nom.strip())

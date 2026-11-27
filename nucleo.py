@@ -82,7 +82,7 @@ def _num(x, defecto=0.0):
 # Tablas de CADA geriátrico (una pestaña por tabla, en la hoja propia de ese geriátrico)
 ESQUEMA = {
     "residentes": ["Cedula", "Nombre", "Fecha_Nacimiento", "Sexo", "EPS", "Habitacion",
-                   "Diagnosticos", "Alergias", "Acudiente_Nombre", "Acudiente_Tel",
+                   "Diagnosticos", "Alergias", "Acudiente_Nombre", "Acudiente_Tel", "Acudiente_Correo",
                    "Estado", "F_Ingreso", "F_Egreso", "Motivo_Egreso",
                    "Mensualidad", "Pagado_Hasta"],
     "signos_vitales": ["ID", "Cedula", "Fecha_Hora", "TA_Sis", "TA_Dia", "FC", "FR", "Temp",
@@ -1463,3 +1463,33 @@ def crear_carpetas_residente(cfg, cedula, nombre):
     for c in CATEGORIAS_CARPETA:
         _ruta_drive(a, tid, cedula, nombre, c)
     return True
+
+
+def sincronizar_acudiente(cedula, nom_residente, nom_acudiente, correo_acudiente, autor=""):
+    """Enlaza o actualiza automáticamente el correo del familiar en destinatarios (Area='Acudientes')."""
+    cc = str(cedula or "").strip()
+    correo = str(correo_acudiente or "").strip().lower()
+    if not cc:
+        return
+    df = leer("destinatarios")
+    tag_cc = f"[{cc}]"
+    ref = f"{tag_cc} {str(nom_residente or '').strip()}" + (f" · {str(nom_acudiente).strip()}" if str(nom_acudiente or "").strip() else "")
+    existentes = df[(df["Area"] == "Acudientes") & (df["Nombre"].astype(str).str.startswith(tag_cc))] if not df.empty else pd.DataFrame()
+    if not correo or "@" not in correo:
+        for _, r in existentes.iterrows():
+            actualizar("destinatarios", "ID", r["ID"], {"Activo": "NO"})
+        return
+    if not existentes.empty:
+        filas_ex = existentes.to_dict("records")
+        actualizar("destinatarios", "ID", filas_ex.get("ID"), {"Correo": correo, "Nombre": ref, "Activo": "SI"})
+        for extra_r in filas_ex[1:]:
+            eliminar("destinatarios", "ID", extra_r.get("ID"))
+    else:
+        dup = df[(df["Area"] == "Acudientes") & (df["Correo"].astype(str).str.lower() == correo)] if not df.empty else pd.DataFrame()
+        if not dup.empty:
+            actualizar("destinatarios", "ID", dup.to_dict("records").get("ID"), {"Nombre": ref, "Activo": "SI"})
+        else:
+            agregar("destinatarios", {
+                "ID": nueva_id("DST"), "Correo": correo, "Area": "Acudientes",
+                "Nombre": ref, "Activo": "SI", "Creado": fmt_fh(), "Autor": autor or "Sistema",
+            })

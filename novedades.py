@@ -540,16 +540,24 @@ def panel_destinatarios(usuario="", rol=""):
         )
 
     df = _leer("destinatarios")
-    t1, t2 = st.tabs(["Destinatarios", "Correo de prueba"])
+    df_trab = df[df["Area"] != "Acudientes"] if not df.empty else df
+    df_fam = df[df["Area"] == "Acudientes"] if not df.empty else df
+    areas_trab = [a for a in AREAS_CORREO if a != "Acudientes"]
+
+    t1, t2, t3 = st.tabs([
+        f"👩‍⚕️ Equipo y Trabajadores ({len(df_trab)})",
+        f"👨‍👩‍👧 Familias y Acudientes ({len(df_fam)})",
+        "📨 Reporte semanal y prueba",
+    ])
 
     with t1:
-        with st.expander("➕ Agregar correo", expanded=df.empty):
+        with st.expander("➕ Agregar correo de trabajador / área", expanded=df_trab.empty):
             with st.form("nov_form_nuevo", clear_on_submit=True):
-                correo = st.text_input("Correo electrónico", placeholder="nombre@dominio.com")
-                area = st.selectbox("Rol o área", AREAS_CORREO)
-                nombre = st.text_input("Nombre o referencia (opcional)")
+                correo = st.text_input("Correo electrónico", placeholder="trabajador@dominio.com")
+                area = st.selectbox("Rol o área", areas_trab)
+                nombre = st.text_input("Nombre o cargo (opcional)")
                 activo = st.checkbox("Activo", value=True)
-                ok = st.form_submit_button("➕ Agregar", type="primary", **KW)
+                ok = st.form_submit_button("➕ Agregar trabajador", type="primary", **KW)
             if ok:
                 c = correo.strip().lower()
                 if not EMAIL_RE.match(c):
@@ -559,59 +567,118 @@ def panel_destinatarios(usuario="", rol=""):
                 else:
                     try:
                         n.agregar("destinatarios", {
-                            "ID": n.nueva_id("DST"),
-                            "Correo": c,
-                            "Area": area,
-                            "Nombre": nombre.strip(),
-                            "Activo": "SI" if activo else "NO",
-                            "Creado": n.fmt_fh(),
-                            "Autor": usuario,
+                            "ID": n.nueva_id("DST"), "Correo": c, "Area": area,
+                            "Nombre": nombre.strip(), "Activo": "SI" if activo else "NO",
+                            "Creado": n.fmt_fh(), "Autor": usuario,
                         })
                         n.log(usuario, "DESTINATARIO_AGREGA", f"{c} · {area}")
-                        _flash("Correo agregado.")
+                        _flash("Correo de trabajador agregado.")
                         st.rerun()
                     except Exception:
                         st.error("No se pudo guardar el correo. Intente de nuevo.")
 
-        if df.empty:
-            vacio("Aún no hay correos", "Agregue al menos uno con rol Administrador para recibir las copias.")
+        if df_trab.empty:
+            vacio("Aún no hay correos de equipo", "Agregue al menos uno con rol Administrador para recibir las copias.")
         else:
-            filtro = st.selectbox("Ver", ["Todos los roles"] + AREAS_CORREO, key="nov_filtro")
-            vista = df if filtro == "Todos los roles" else df[df["Area"] == filtro]
+            filtro = st.selectbox("Filtrar área", ["Todas las áreas"] + areas_trab, key="nov_filtro_trab")
+            vista = df_trab if filtro == "Todas las áreas" else df_trab[df_trab["Area"] == filtro]
             if vista.empty:
-                vacio("Sin correos en este rol", "Agregue uno desde «Agregar correo».")
+                vacio("Sin correos en esta área", "Agregue uno desde «Agregar correo».")
             for _, r in vista.sort_values(["Area", "Correo"]).iterrows():
                 _fila_destinatario(r, df, usuario)
 
     with t2:
-        act = df[df["Activo"].map(_activo)]
+        st.info("💡 Los correos de familiares se enlazan automáticamente al registrar o editar el correo del acudiente en la ficha de cada residente.")
+        if st.button("🔄 Sincronizar correos desde fichas de residentes", key="btn_sync_fam"):
+            res_all = _leer("residentes")
+            cnt_s = 0
+            for _, rr in res_all.iterrows():
+                if str(rr.get("Acudiente_Correo", "")).strip():
+                    n.sincronizar_acudiente(rr["Cedula"], rr["Nombre"], rr.get("Acudiente_Nombre", ""), rr["Acudiente_Correo"], usuario)
+                    cnt_s += 1
+            _flash(f"Sincronización completada ({cnt_s} residente(s) con correo vinculado).")
+            st.rerun()
+
+        if df_fam.empty:
+            vacio("Sin correos de familias vinculados", "Registre el correo del acudiente al ingresar o editar un residente.")
+        else:
+            for _, r in df_fam.sort_values(["Nombre", "Correo"]).iterrows():
+                _fila_destinatario(r, df, usuario)
+
+    with t3:
+        st.markdown("##### 📄 Enviar Resumen Semanal Clínico (PDF) a Familia")
+        res_act = _leer("residentes")
+        if not res_act.empty:
+            res_act = res_act[res_act["Estado"] != "Egresado"]
+        con_mail = res_act[res_act["Acudiente_Correo"].astype(str).str.contains("@", na=False)] if (not res_act.empty and "Acudiente_Correo" in res_act.columns) else pd.DataFrame()
+        if con_mail.empty:
+            st.caption("Cuando registre el correo del acudiente en la ficha de un residente, podrá enviarle su informe semanal en PDF desde aquí con 1 clic.")
+        else:
+            mapa_fam = {r["Cedula"]: r for r in con_mail.to_dict("records")}
+            sel_r = st.selectbox(
+                "Seleccione el residente",
+                list(mapa_fam.keys()),
+                format_func=lambda cc_: f"{mapa_fam[cc_]['Nombre']} → {mapa_fam[cc_]['Acudiente_Correo']}",
+                key="sel_rep_fam",
+            )
+            if st.button("📧 Enviar Resumen Semanal PDF a la familia", type="primary", key="btn_env_rep_fam", **KW):
+                import base64, urllib.request, json
+                from google.oauth2.credentials import Credentials
+                from google.auth.transport.requests import Request as GRequest
+                import documentos as D
+                fila_r = mapa_fam[sel_r]
+                mail_fam = str(fila_r["Acudiente_Correo"]).strip().lower()
+                nom_res = str(fila_r["Nombre"]).strip()
+                with st.spinner(f"Generando y enviando reporte semanal de {nom_res}…"):
+                    try:
+                        cli_info = st.session_state.get("_cli") or {"Nombre": "Geriatría OS"}
+                        pdf_rep = D.pdf_semanal(cli_info, sel_r)
+                        cfg_s = _cfg_smtp()
+                        smtp_s = dict(st.secrets).get("smtp", {})
+                        p_dot = chr(46)
+                        creds = Credentials(
+                            token=None,
+                            refresh_token=str(smtp_s["gmail_refresh_token"]).strip(),
+                            token_uri=f"https://oauth2{p_dot}googleapis{p_dot}com/token",
+                            client_id=str(smtp_s["gmail_client_id"]).strip(),
+                            client_secret=str(smtp_s["gmail_client_secret"]).strip(),
+                            scopes=[f"https://www{p_dot}googleapis{p_dot}com/auth/gmail{p_dot}send"],
+                        )
+                        creds.refresh(GRequest())
+                        m = EmailMessage()
+                        m["Subject"] = f"[Geriatría OS] Resumen Semanal de Bienestar · {nom_res}"
+                        m["From"] = formataddr((cfg_s["from_name"], cfg_s["from_email"]))
+                        m["To"] = mail_fam
+                        m.set_content(f"Cordial saludo.\n\nAdjuntamos el resumen semanal clínico y de bienestar de {nom_res}.\n\n— {cli_info.get('Nombre', 'Geriatría OS')}")
+                        m.add_attachment(pdf_rep, maintype="application", subtype="pdf", filename=f"Resumen_Semanal_{nom_res.replace(' ', '_')}.pdf")
+                        raw = base64.urlsafe_b64encode(m.as_bytes()).decode("ascii")
+                        req = urllib.request.Request(
+                            f"https://gmail{p_dot}googleapis{p_dot}com/gmail/v1/users/me/messages/send",
+                            data=json.dumps({"raw": raw}).encode("utf-8"),
+                            headers={"Authorization": f"Bearer {creds.token}", "Content-Type": "application/json"},
+                            method="POST",
+                        )
+                        with urllib.request.urlopen(req, timeout=20) as resp:
+                            if 200 <= resp.status < 300:
+                                n.log(usuario, "ENVIA_REPORTE_FAMILIA", f"{sel_r} -> {mail_fam}")
+                                st.success(f"✅ Resumen semanal PDF enviado correctamente a {mail_fam}")
+                    except Exception as e:
+                        st.error(f"No se pudo enviar el reporte PDF: {e}")
+
+        st.divider()
+        st.markdown("##### 🧪 Correo de prueba general")
+        act = df[df["Activo"].map(_activo)] if not df.empty else pd.DataFrame()
         if act.empty:
             st.info("Agregue al menos un correo activo para poder probar el envío.")
         else:
-            sel = st.selectbox(
-                "Enviar prueba a",
-                ["Todos los correos activos"] + list(act["Correo"]),
-                key="nov_prueba_sel",
-            )
-            if st.button("📨 Enviar correo de prueba", type="primary", key="nov_btn_prueba", **KW):
+            sel = st.selectbox("Enviar prueba a", ["Todos los correos activos"] + list(act["Correo"]), key="nov_prueba_sel")
+            if st.button("📨 Enviar correo de prueba", key="nov_btn_prueba", **KW):
                 filas_dest = act if sel == "Todos los correos activos" else act[act["Correo"] == sel]
-                destinos = [
-                    {"correo": str(r["Correo"]).strip().lower(), "area": r["Area"], "copia": False}
-                    for _, r in filas_dest.iterrows()
-                ]
-                filas = [
-                    ("Fecha (Colombia, UTC-5)", n.fmt_fh()),
-                    ("Enviada por", usuario),
-                    ("Mensaje", "Si recibe este correo, las notificaciones de Geriatría OS funcionan."),
-                ]
+                destinos = [{"correo": str(r["Correo"]).strip().lower(), "area": r["Area"], "copia": False} for _, r in filas_dest.iterrows()]
+                filas = [("Fecha (Colombia, UTC-5)", n.fmt_fh()), ("Enviada por", usuario), ("Mensaje", "Si recibe este correo, las notificaciones de Geriatría OS funcionan.")]
                 with st.spinner("Enviando prueba…"):
                     try:
-                        estado, ok_, fallos, det = _enviar(
-                            destinos,
-                            "[Geriatría OS] Correo de prueba",
-                            "Correo de prueba",
-                            filas,
-                        )
+                        estado, ok_, fallos, det = _enviar(destinos, "[Geriatría OS] Correo de prueba", "Correo de prueba", filas)
                     except Exception:
                         estado, ok_, fallos, det = ERROR, [], [], "Fallo inesperado al enviar."
                 _registrar_envio("", "Prueba", "—", [d["correo"] for d in destinos], estado, det, usuario)
