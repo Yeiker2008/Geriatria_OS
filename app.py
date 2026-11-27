@@ -500,6 +500,36 @@ def pagina_hub():
     else:
         st.success("🟢 Semáforo operativo en verde: sin dosis atrasadas, alertas críticas ni vencimientos pendientes.")
 
+    # ── Entrega de Turno Inteligente con 1 Clic (Enfermería / Admin)
+    if ver("Residentes") and rol in (N.R_ADMIN, N.R_ENF, N.R_AUX, N.R_MED):
+        with st.expander("🔄 Entrega de Turno Inteligente (resumen automático del turno)", expanded=False):
+            hoy_iso = N.hoy().isoformat()
+            dosis_t = N.dosis_hoy()
+            d_dadas = sum(1 for d in dosis_t if d["Estado"] == "Dado")
+            d_atr = [d for d in dosis_t if d["Estado"] == "Atrasado"]
+            vit_t = N.leer("signos_vitales")
+            vit_hoy_t = vit_t[vit_t["Fecha_Hora"].str.startswith(hoy_iso)]
+            vit_crit_t = vit_hoy_t[vit_hoy_t["Alertas"].str.contains("🔴", regex=False)]
+            sal_t = N.leer("salidas")
+            fuera_t = sal_t[sal_t["Estado"] == "En salida"]
+            nov_t = N.leer("novedades")
+            nov_hoy_t = nov_t[nov_t["Fecha_Hora"].str.startswith(hoy_iso)] if (not nov_t.empty and "Fecha_Hora" in nov_t.columns) else nov_t.iloc[0:0]
+
+            resumen_turno = (
+                f"📋 REPORTE DE ENTREGA DE TURNO · {N.fmt_fh()}\n"
+                f"• Medicación del día: {d_dadas}/{len(dosis_t)} dosis administradas ({len(d_atr)} atrasadas).\n"
+                f"• Signos vitales tomados hoy: {len(vit_hoy_t)} registros ({len(vit_crit_t)} con alerta crítica 🔴).\n"
+                f"• Residentes fuera de sede ahora: {len(fuera_t)}.\n"
+                f"• Novedades operativas reportadas hoy: {len(nov_hoy_t)}."
+            )
+            st.code(resumen_turno, language=None)
+            obs_rel = st.text_input("Observación adicional del relevo (opcional)", placeholder="Ej.: Todo tranquilo en piso 2, pendiente entrega de losartán hab. 4", key="obs_relevo_turno")
+            if st.button("✅ Sellar y registrar Entrega de Turno", type="primary", key="btn_sellar_turno", **KW):
+                detalle_fin = resumen_turno.replace("\n", " | ") + (f" | Obs: {obs_rel.strip()}" if obs_rel.strip() else "")
+                N.log(st.session_state.usuario, "ENTREGA_TURNO", detalle_fin, tipo="CLINICO")
+                st.toast("✅ Entrega de turno sellada en bitácora.")
+                st.success("✅ Entrega de turno registrada y sellada con marca de tiempo oficial.")
+
     # ── Cifras rápidas para quien ve enfermería
     if ver("Residentes") and rol != N.R_FAM:
         res = N.leer("residentes")

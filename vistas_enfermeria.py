@@ -478,74 +478,96 @@ def pagina_kardex():
     etq = {x.ID_Med: f"{x.Medicamento} {x.Dosis} · {x.Via} · {x.Frecuencia}" for x in act.itertuples()}
     puede_recetar = U.rol() in (N.R_ADMIN, N.R_ENF, N.R_MED)
 
-    t1, t2, t3, t4 = st.tabs(["💊 Medicinas que toma", "📦 Llegada y stock", "➕ Agregar / suspender", "🗂 Historial"])
+    t1, t3, t4 = st.tabs(["💊 Tarjetas de Medicación y Stock", "➕ Recetar / Suspender", "🗂 Historial"])
     with t1:
-        if act.empty:
-            st.info("Este residente no tiene medicinas activas. Agregue una en «Agregar / suspender».")
-        else:
-            U.tabla(act[["Medicamento", "Dosis", "Via", "Frecuencia", "Horarios", "Unidades_Dosis", "Indicaciones", "Prescrito_Por"]])
-            st.caption("Para dar las medicinas use **💊 Dar medicamentos** en el menú.")
-    with t2:
         stk = N.stock_meds(ced)
-        st.markdown("##### 📦 Medicinas guardadas de este residente")
-        if stk.empty:
-            st.caption("Todavía no se ha registrado la llegada de medicinas.")
-        else:
-            ic = {"ok": "🟢", "warn": "🟡", "crit": "🔴"}
-            U.tabla(pd.DataFrame({"": [ic[n] for n in stk["Nivel"]], "Medicina": stk["Medicamento"], "Quedan": stk["Stock"],
-                                  "Se gastan por día": stk["Dosis_Dia"], "Alcanzan (días)": stk["Dias"].fillna("—")}))
-            for x in stk[stk["Nivel"] != "ok"].to_dict("records"):
-                U.aviso(f"{'🔴 SE ACABA' if x['Nivel'] == 'crit' else '🟡 POCAS'}: {x['Medicamento']} — quedan {x['Stock']:g} (alcanzan {x['Dias'] if x['Dias'] is not None else '?'} días). Avise a la familia.", x["Nivel"])
+        stk_map = {str(x["Medicamento"]).strip().lower(): x for x in stk.to_dict("records")} if not stk.empty else {}
         if act.empty:
-            st.info("Primero agregue la medicina en «Agregar / suspender» y luego registre aquí cuántas llegaron.")
+            st.info("Este residente no tiene medicinas activas. Agregue una en «➕ Recetar / Suspender».")
         else:
-            st.markdown("##### ➕ Registrar lo que llegó")
-            U.ayuda(["En la tabla toque una fila y elija la medicina.", "Escriba cuántas unidades llegaron (pastillas, ampollas, frascos…).",
-                     "Si llegaron varias medicinas a la vez, agregue una fila por cada una (toque el + de la tabla).", "Toque **Guardar llegada**."])
-            v = U.ver("stk")
-            nombres = sorted(set(act["Medicamento"].str.strip()))
-            ed = st.data_editor(pd.DataFrame({"Medicina": [nombres[0]], "Cantidad": [0.0], "Nota": [""]}), num_rows="dynamic", key=f"ed_stk_{ced}_{v}",
-                                column_config={"Medicina": st.column_config.SelectboxColumn(options=nombres, required=True),
-                                               "Cantidad": st.column_config.NumberColumn(min_value=0.0, step=1.0, required=True),
-                                               "Nota": st.column_config.TextColumn("Nota (ej. caja x30, la trajo la hija)")}, **KW)
-            foto = None
-            with st.expander("📷 Foto de la caja o de la fórmula (opcional)"):
-                foto = U.capturar_foto(f"stk_{ced}_{v}", "Foto de la medicina")
-            if st.button("💾 GUARDAR LLEGADA", type="primary", key=f"gs_{ced}_{v}", **KW):
-                filas = [x for x in ed.to_dict("records") if x.get("Medicina") and N._num(x.get("Cantidad")) > 0]
-                if not filas:
-                    st.error("Escriba al menos una medicina con su cantidad.")
+            cols_cards = st.columns(2)
+            for idx_m, m_row in enumerate(act.to_dict("records")):
+                med_nom = str(m_row["Medicamento"]).strip()
+                info_s = stk_map.get(med_nom.lower())
+                if info_s:
+                    niv = info_s["Nivel"]
+                    b_col = "#DC2626" if niv == "crit" else ("#D97706" if niv == "warn" else "#059669")
+                    bg_pill = "#FEF2F2" if niv == "crit" else ("#FFFBEB" if niv == "warn" else "#ECFDF5")
+                    dias_txt = f"{info_s['Dias']:g} d" if info_s.get("Dias") is not None else "—"
+                    stock_badge = f"<span style='background:{bg_pill};color:{b_col};padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:800'>{'🔴' if niv=='crit' else ('🟡' if niv=='warn' else '🟢')} Stock: {info_s['Stock']:g} ({dias_txt})</span>"
                 else:
-                    for x in filas:
-                        N.agregar("mov_meds", {"ID": N.nueva_id("MV"), "Cedula": ced, "Medicamento": x["Medicina"], "Tipo": "Ingreso",
-                                               "Cantidad": N._num(x["Cantidad"]), "Fecha_Hora": N.fmt_fh(), "Autor": U.firma(), "Nota": x.get("Nota") or ""})
-                    resumen = "; ".join(f"{x['Medicina']} x{N._num(x['Cantidad']):g}" for x in filas)
-                    N.log(st.session_state.usuario, "LLEGADA_MEDICINA", f"{ced} · {resumen}")
-                    if foto:
-                        try:
-                            N.guardar_archivo(U.cfg(), ced, r["Nombre"], "Medicamentos", f"llegada_{N.hoy().isoformat()}.jpg",
-                                              D.procesar_imagen(foto), "image/jpeg", U.firma())
-                        except (ValueError, N.ErrorNube) as e:
-                            st.warning(f"Las medicinas se guardaron, pero la foto no: {e}")
-                    U.flash("ok", f"✅ Llegada registrada: {resumen}")
-                    U.nueva_version("stk")
-                    st.rerun()
-            with st.expander("🔧 Corregir existencias (se perdió, venció, se devolvió a la familia…)"):
-                with st.form(f"form_aj_{ced}"):
-                    idn = st.selectbox("Medicina", nombres, key=f"aj_m_{ced}")
-                    signo = st.radio("¿Qué pasó?", ["➖ Salió o se perdió", "➕ Se encontró / corrección a favor"], horizontal=True, key=f"aj_s_{ced}")
-                    cant = st.number_input("Cantidad", min_value=0.0, step=1.0, key=f"aj_c_{ced}")
-                    mot = st.text_input("Motivo (obligatorio)", key=f"aj_o_{ced}")
-                    if st.form_submit_button("Guardar corrección", **KW):
-                        if cant <= 0 or not mot.strip():
-                            st.error("Escriba la cantidad y el motivo.")
-                        else:
-                            N.agregar("mov_meds", {"ID": N.nueva_id("MV"), "Cedula": ced, "Medicamento": idn, "Tipo": "Ajuste",
-                                                   "Cantidad": cant if signo.startswith("➕") else -cant, "Fecha_Hora": N.fmt_fh(),
-                                                   "Autor": U.firma(), "Nota": mot.strip()})
-                            N.log(st.session_state.usuario, "AJUSTA_STOCK", f"{ced} · {idn} · {signo[:1]}{cant:g} · {mot.strip()}")
-                            U.flash("ok", "✅ Corrección guardada.")
-                            st.rerun()
+                    b_col = "#64748B"
+                    stock_badge = "<span style='background:#F1F5F9;color:#475569;padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:700'>⚪ Sin entrada en caja</span>"
+                with cols_cards[idx_m % 2]:
+                    st.markdown(
+                        f"<div style='background:#FFFFFF;border:1px solid #E2E8F0;border-left:5px solid {b_col};border-radius:12px;padding:11px 14px;margin-bottom:10px;box-shadow:0 2px 6px rgba(15,23,42,.04)'>"
+                        f"<div style='display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px'>"
+                        f"<b style='font-size:1rem;color:#0B1F3A'>💊 {med_nom} · {m_row['Dosis']}</b>{stock_badge}</div>"
+                        f"<div style='font-size:.84rem;color:#334155;margin-bottom:3px'><b>Vía:</b> {m_row['Via']} · <b>Frecuencia:</b> {m_row['Frecuencia']} · <b>Horarios:</b> <code>{m_row['Horarios']}</code></div>"
+                        f"<div style='font-size:.8rem;color:#64748B'><b>Indicaciones:</b> {m_row.get('Indicaciones') or 'Sin observaciones'} · <i>Prescrito: {m_row.get('Prescrito_Por') or '—'}</i></div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+        with st.expander("📦 Registrar entrada de medicinas a caja (llegada de farmacia / familia)", expanded=stk.empty and not act.empty):
+            st.markdown("##### 📦 Medicinas guardadas de este residente")
+            if stk.empty:
+                st.caption("Todavía no se ha registrado la llegada de medicinas.")
+            else:
+                ic = {"ok": "🟢", "warn": "🟡", "crit": "🔴"}
+                U.tabla(pd.DataFrame({"": [ic[n] for n in stk["Nivel"]], "Medicina": stk["Medicamento"], "Quedan": stk["Stock"],
+                                      "Se gastan por día": stk["Dosis_Dia"], "Alcanzan (días)": stk["Dias"].fillna("—")}))
+                for x in stk[stk["Nivel"] != "ok"].to_dict("records"):
+                    U.aviso(f"{'🔴 SE ACABA' if x['Nivel'] == 'crit' else '🟡 POCAS'}: {x['Medicamento']} — quedan {x['Stock']:g} (alcanzan {x['Dias'] if x['Dias'] is not None else '?'} días). Avise a la familia.", x["Nivel"])
+            if act.empty:
+                st.info("Primero agregue la medicina en «Agregar / suspender» y luego registre aquí cuántas llegaron.")
+            else:
+                st.markdown("##### ➕ Registrar lo que llegó")
+                U.ayuda(["En la tabla toque una fila y elija la medicina.", "Escriba cuántas unidades llegaron (pastillas, ampollas, frascos…).",
+                         "Si llegaron varias medicinas a la vez, agregue una fila por cada una (toque el + de la tabla).", "Toque **Guardar llegada**."])
+                v = U.ver("stk")
+                nombres = sorted(set(act["Medicamento"].str.strip()))
+                ed = st.data_editor(pd.DataFrame({"Medicina": [nombres[0]], "Cantidad": [0.0], "Nota": [""]}), num_rows="dynamic", key=f"ed_stk_{ced}_{v}",
+                                    column_config={"Medicina": st.column_config.SelectboxColumn(options=nombres, required=True),
+                                                   "Cantidad": st.column_config.NumberColumn(min_value=0.0, step=1.0, required=True),
+                                                   "Nota": st.column_config.TextColumn("Nota (ej. caja x30, la trajo la hija)")}, **KW)
+                foto = None
+                with st.expander("📷 Foto de la caja o de la fórmula (opcional)"):
+                    foto = U.capturar_foto(f"stk_{ced}_{v}", "Foto de la medicina")
+                if st.button("💾 GUARDAR LLEGADA", type="primary", key=f"gs_{ced}_{v}", **KW):
+                    filas = [x for x in ed.to_dict("records") if x.get("Medicina") and N._num(x.get("Cantidad")) > 0]
+                    if not filas:
+                        st.error("Escriba al menos una medicina con su cantidad.")
+                    else:
+                        for x in filas:
+                            N.agregar("mov_meds", {"ID": N.nueva_id("MV"), "Cedula": ced, "Medicamento": x["Medicina"], "Tipo": "Ingreso",
+                                                   "Cantidad": N._num(x["Cantidad"]), "Fecha_Hora": N.fmt_fh(), "Autor": U.firma(), "Nota": x.get("Nota") or ""})
+                        resumen = "; ".join(f"{x['Medicina']} x{N._num(x['Cantidad']):g}" for x in filas)
+                        N.log(st.session_state.usuario, "LLEGADA_MEDICINA", f"{ced} · {resumen}")
+                        if foto:
+                            try:
+                                N.guardar_archivo(U.cfg(), ced, r["Nombre"], "Medicamentos", f"llegada_{N.hoy().isoformat()}.jpg",
+                                                  D.procesar_imagen(foto), "image/jpeg", U.firma())
+                            except (ValueError, N.ErrorNube) as e:
+                                st.warning(f"Las medicinas se guardaron, pero la foto no: {e}")
+                        U.flash("ok", f"✅ Llegada registrada: {resumen}")
+                        U.nueva_version("stk")
+                        st.rerun()
+                with st.expander("🔧 Corregir existencias (se perdió, venció, se devolvió a la familia…)"):
+                    with st.form(f"form_aj_{ced}"):
+                        idn = st.selectbox("Medicina", nombres, key=f"aj_m_{ced}")
+                        signo = st.radio("¿Qué pasó?", ["➖ Salió o se perdió", "➕ Se encontró / corrección a favor"], horizontal=True, key=f"aj_s_{ced}")
+                        cant = st.number_input("Cantidad", min_value=0.0, step=1.0, key=f"aj_c_{ced}")
+                        mot = st.text_input("Motivo (obligatorio)", key=f"aj_o_{ced}")
+                        if st.form_submit_button("Guardar corrección", **KW):
+                            if cant <= 0 or not mot.strip():
+                                st.error("Escriba la cantidad y el motivo.")
+                            else:
+                                N.agregar("mov_meds", {"ID": N.nueva_id("MV"), "Cedula": ced, "Medicamento": idn, "Tipo": "Ajuste",
+                                                       "Cantidad": cant if signo.startswith("➕") else -cant, "Fecha_Hora": N.fmt_fh(),
+                                                       "Autor": U.firma(), "Nota": mot.strip()})
+                                N.log(st.session_state.usuario, "AJUSTA_STOCK", f"{ced} · {idn} · {signo[:1]}{cant:g} · {mot.strip()}")
+                                U.flash("ok", "✅ Corrección guardada.")
+                                st.rerun()
     with t3:
         if not puede_recetar:
             U.aviso("Solo médico, enfermería y administración pueden agregar o suspender medicinas.", "info")
