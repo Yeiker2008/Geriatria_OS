@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-GERIATRÍA OS · Arquitectura Visual SaaS Moderna (Sidebar Lateral Fija + Layout Amplio)
+GERIATRÍA OS · Navegación Superior Moderna (100% Mobile-Friendly, sin Sidebar nativo)
 """
 from datetime import datetime, timedelta, timezone
 from html import escape
@@ -16,85 +16,70 @@ ETIQUETA_SECCION = {
     "Aseo": "Servicios Generales",
     "Familias": "Familias y Cartera",
     "Admin": "Administración",
-    "Owner": "Control Propietario",
+    "Owner": "Panel Propietario",
 }
 ORDEN_SECCIONES = ["Hub", "Enfermeria", "Cocina", "Aseo", "Familias", "Admin", "Owner"]
 
 _CSS = """
-@import url('https://googleapis.com');
-:root{--ink:#090D16;--ink2:#64748B;--line:#E2E8F0;--card:#FFFFFF;--acc:#10B981;--navy:#090D16}
-html,body,.stApp,.stApp *{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif!important}
-header[data-testid="stHeader"]{background:transparent!important;height:2.2rem!important}
-[data-testid="stToolbar"],[data-testid="stDecoration"],footer{display:none!important}
+:root{--ink:#0F172A;--ink2:#64748B;--line:#E2E8F0;--card:#FFFFFF;--acc:#0F9D7A;--navy:#0B1F3A}
+html{color-scheme:light}
+[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"],
+[data-testid="stSidebarNav"],header[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"],footer{display:none!important}
 .stApp{background:#F8FAFC!important}
-[data-testid="stMainBlockContainer"],.block-container{padding:1.2rem 2.2rem 4rem!important;max-width:1480px!important}
+[data-testid="stMainBlockContainer"],.block-container{padding:.75rem 1.5rem 4rem!important;max-width:1380px!important}
 
-/* ── Sidebar Midnight Obsidian (#090D16) Siempre Visible ── */
-section[data-testid="stSidebar"]{
-  background:#090D16!important;border-right:1px solid #1E293B!important;min-width:265px!important;max-width:265px!important}
-section[data-testid="stSidebar"] *{color:#CBD5E1!important}
-section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.28rem!important}
-.sb-head{padding:.5rem .3rem .9rem;border-bottom:1px solid #1E293B;margin-bottom:.75rem}
-.sb-brand{font-size:1.18rem;font-weight:800;color:#FFFFFF!important;letter-spacing:-.03em;display:flex;align-items:center;gap:.55rem}
-.sb-logo-dot{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#10B981,#059669);
-display:inline-flex;align-items:center;justify-content:center;color:#fff!important;font-size:.95rem;font-weight:800}
-.sb-sede{font-size:.72rem;color:#34D399!important;font-weight:700;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
-.sb-card{background:#111827;border:1px solid #1F2937;border-radius:12px;padding:.65rem .85rem;margin-bottom:.75rem}
-.sb-user{font-size:.86rem;font-weight:700;color:#F8FAFC!important}
-.sb-role{font-size:.72rem;color:#94A3B8!important;margin-top:1px}
-.sb-sec{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#64748B!important;margin:.75rem 0 .25rem .3rem}
+/* ── Navbar Superior Moderna (estilo Linear / Stripe) ── */
+.st-key-barra_top{position:sticky;top:.5rem;z-index:1000;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);
+border:1px solid #E2E8F0;border-radius:16px;box-shadow:0 8px 24px -10px rgba(15,23,42,.12);padding:.45rem .85rem;margin-bottom:1.1rem}
+.st-key-barra_top [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;align-items:center;gap:.65rem}
+.st-key-barra_top [data-testid="stColumn"]:first-child{flex:0 0 auto!important;width:auto!important;min-width:0!important}
+.st-key-barra_top [data-testid="stColumn"]:last-child{flex:1 1 0!important;min-width:0!important}
+.st-key-barra_top button{min-height:42px!important;padding:0 1rem!important;border-radius:11px!important;font-weight:700!important;white-space:nowrap}
+.nav-flex{display:flex;justify-content:space-between;align-items:center;gap:.75rem;min-width:0}
+.nav-brand{display:flex;align-items:center;gap:.55rem;min-width:0}
+.nav-dot{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#0B1F3A,#0F9D7A);color:#fff;
+font-weight:800;font-size:.95rem;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.nav-title{font-weight:800;color:#0F172A;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-sub{font-size:.74rem;color:#64748B;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-pill{display:inline-flex;align-items:center;gap:.35rem;font-size:.74rem;font-weight:700;padding:.3rem .75rem;border-radius:999px;white-space:nowrap}
+.nav-pill.ok{background:#ECFDF5;color:#059669;border:1px solid #A7F3D0}
+.nav-pill.crit{background:#FEF2F2;color:#DC2626;border:1px solid #FECACA}
 
-section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]{
-  background:transparent!important;border:none!important;color:#94A3B8!important;
-  justify-content:flex-start!important;text-align:left!important;min-height:38px!important;padding:.38rem .75rem!important;
-  border-radius:9px!important;font-size:.85rem!important;font-weight:500!important;box-shadow:none!important}
-section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover{
-  background:#111827!important;color:#FFFFFF!important}
-section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"]{
-  background:rgba(16,185,129,.14)!important;border:1px solid rgba(16,185,129,.35)!important;color:#34D399!important;
-  justify-content:flex-start!important;text-align:left!important;min-height:40px!important;padding:.4rem .75rem!important;
-  border-radius:9px!important;font-size:.86rem!important;font-weight:700!important;box-shadow:none!important}
-section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p{color:#34D399!important}
+/* ── Cajón de Navegación Desplegable Limpio ── */
+.st-key-menu_panel{background:#FFFFFF;border:1px solid #E2E8F0;border-top:3px solid #0F9D7A;border-radius:18px;
+box-shadow:0 20px 40px -15px rgba(15,23,42,.15);padding:1rem 1.2rem 1.2rem;margin-bottom:1.1rem}
+.mn-sec{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0F9D7A;margin:.85rem 0 .4rem;
+padding-bottom:.25rem;border-bottom:1px solid #F1F5F9}
+.st-key-menu_panel button[data-testid="stBaseButton-secondary"]{
+  background:#F8FAFC!important;border:1px solid #E2E8F0!important;color:#0F172A!important;
+  justify-content:flex-start!important;min-height:46px!important;border-radius:12px!important;font-weight:600!important}
+.st-key-menu_panel button[data-testid="stBaseButton-secondary"]:hover{
+  background:#ECFDF5!important;border-color:#0F9D7A!important;color:#065F46!important}
 
-/* ── Topbar Editorial Limpia ── */
-.topbar-pro{display:flex;justify-content:space-between;align-items:center;padding:0 0 1rem;margin-bottom:1.25rem;border-bottom:1px solid #E2E8F0}
-.tb-title{font-size:1.55rem!important;font-weight:800!important;color:#090D16!important;letter-spacing:-.03em;margin:0;line-height:1.1}
-.tb-sub{font-size:.8rem;color:#64748B;margin-top:3px;font-weight:500}
-.tb-pill{display:inline-flex;align-items:center;gap:.45rem;font-size:.76rem;font-weight:700;padding:.38rem .85rem;border-radius:999px;background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.tb-pill.ok{color:#059669}.tb-pill.crit{color:#DC2626}
-
-/* ── Tarjetas KPI con Icono Circular ── */
-.kpi-pro{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.1rem 1.2rem;
-box-shadow:0 1px 3px rgba(15,23,42,.03),0 6px 16px -6px rgba(15,23,42,.04);display:flex;align-items:center;gap:14px}
-.kpi-ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:0 0 auto}
-.kpi-num{font-size:1.65rem;font-weight:800;color:#090D16;letter-spacing:-.03em;line-height:1.05}
-.kpi-lbl{font-size:.78rem;font-weight:600;color:#64748B;margin-top:3px}
-
-/* ── Tarjetas de Residentes y Botones de Acción ── */
-.res-card{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:.9rem 1.15rem;margin-bottom:.65rem;
-box-shadow:0 1px 2px rgba(15,23,42,.03);display:flex;justify-content:space-between;align-items:center;transition:all .15s ease}
-.res-card:hover{border-color:#CBD5E1;box-shadow:0 8px 20px -8px rgba(15,23,42,.08)}
-.res-av{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#090D16,#1E293B);color:#FFFFFF;font-weight:700;font-size:.92rem;
+/* ── Tarjetas KPI y Residentes ── */
+.kpi-pro{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:1rem 1.15rem;
+box-shadow:0 2px 8px rgba(15,23,42,.03);display:flex;align-items:center;gap:12px}
+.kpi-ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex:0 0 auto}
+.kpi-num{font-size:1.6rem;font-weight:800;color:#0F172A;line-height:1.05}
+.kpi-lbl{font-size:.78rem;font-weight:600;color:#64748B;margin-top:2px}
+.res-card{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:.85rem 1.1rem;margin-bottom:.6rem;
+box-shadow:0 1px 3px rgba(15,23,42,.03);display:flex;justify-content:space-between;align-items:center}
+.res-av{width:40px;height:40px;border-radius:10px;background:#0B1F3A;color:#FFFFFF;font-weight:700;font-size:.9rem;
 display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 
-[data-testid^="stBaseButton"]{min-height:42px;border-radius:10px;font-weight:600;font-size:.88rem}
-[data-testid="stBaseButton-secondary"]{background:#FFFFFF!important;border:1px solid #E2E8F0!important;color:#090D16!important;box-shadow:0 1px 2px rgba(0,0,0,.03)!important}
-[data-testid="stBaseButton-secondary"]:hover{background:#F8FAFC!important;border-color:#94A3B8!important}
-[data-testid="stBaseButton-primary"],[data-testid="stBaseButton-primaryFormSubmit"]{
-background:#090D16!important;color:#FFFFFF!important;border:none!important}
-[data-testid="stBaseButton-primary"] p,[data-testid="stBaseButton-primaryFormSubmit"] p{color:#FFFFFF!important}
-[data-testid="stForm"]{border:1px solid #E2E8F0!important;border-radius:16px!important;background:#FFFFFF;padding:1.35rem;box-shadow:0 4px 16px -4px rgba(15,23,42,.05)}
-div[data-baseweb="input"],div[data-baseweb="textarea"],div[data-baseweb="select"]>div{background:#FFFFFF!important;border:1px solid #CBD5E1!important;border-radius:10px!important}
-input,textarea{color:#090D16!important;-webkit-text-fill-color:#090D16!important}
-
-/* ── Login Split-Screen Editorial ── */
+/* ── Login Split-Screen ── */
 .login-hero{background:radial-gradient(circle at 85% 15%,#10B98133 0%,transparent 45%),linear-gradient(160deg,#090D16 0%,#111827 100%);
-color:#FFFFFF;border-radius:22px;padding:2.6rem 2.2rem;border:1px solid #1F2937;box-shadow:0 24px 48px -12px rgba(9,13,22,.4)}
-.login-panel{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:22px;padding:2.1rem 1.9rem;box-shadow:0 12px 32px -12px rgba(15,23,42,.08)}
-.vacio{text-align:center;padding:2rem 1rem;border:1.5px dashed #CBD5E1;border-radius:16px;background:#FFFFFF;color:#64748B}
-.vacio b{display:block;color:#090D16;font-size:1rem;margin-bottom:.25rem}
-"""
+color:#FFFFFF;border-radius:22px;padding:2.4rem 2rem;border:1px solid #1F2937}
+.login-panel{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:22px;padding:2rem 1.8rem;box-shadow:0 12px 32px -12px rgba(15,23,42,.08)}
+.vacio{text-align:center;padding:1.8rem 1rem;border:1.5px dashed #CBD5E1;border-radius:16px;background:#FFFFFF;color:#64748B}
+.vacio b{display:block;color:#0F172A;font-size:1rem;margin-bottom:.25rem}
 
+@media(max-width:640px){
+.st-key-menu_panel [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:.5rem!important}
+.st-key-menu_panel [data-testid="stColumn"]{flex:1 1 calc(50% - .5rem)!important;min-width:calc(50% - .5rem)!important}
+.nav-sub,.nav-pill span{display:none}
+[data-testid="stMainBlockContainer"],.block-container{padding:.5rem .75rem 4rem!important}}
+"""
 
 def ahora_utc5():
     return datetime.now(TZ_UTC5)
@@ -113,6 +98,9 @@ def ir(clave):
     st.session_state.pagina = clave
     st.session_state.menu_abierto = False
 
+def _alternar_menu():
+    st.session_state.menu_abierto = not st.session_state.get("menu_abierto", False)
+
 def rejilla(items, prefijo, actual=None, columnas=3):
     for i in range(0, len(items), columnas):
         cols = st.columns(columnas)
@@ -124,36 +112,33 @@ def vacio(titulo, texto):
     st.markdown(f"<div class='vacio'><b>{escape(titulo)}</b>{escape(texto)}</div>", unsafe_allow_html=True)
 
 def cabecera(pagina_txt, marca, alias, rol, conectado):
+    abierto = st.session_state.get("menu_abierto", False)
     est_cls = "ok" if conectado else "crit"
-    est_txt = "Sistema en línea" if conectado else "Modo local"
-    st.markdown(
-        f"<div class='topbar-pro'>"
-        f"<div><h1 class='tb-title'>{escape(pagina_txt or 'Inicio')}</h1>"
-        f"<div class='tb-sub'>{escape(marca)} · {ahora_utc5().strftime('%d/%m/%Y %H:%M')} UTC-5</div></div>"
-        f"<span class='tb-pill {est_cls}'>● {est_txt}</span></div>",
-        unsafe_allow_html=True,
-    )
+    est_txt = "En línea" if conectado else "Local"
+    with contenedor("barra_top"):
+        c1, c2 = st.columns([1, 6])
+        c1.button("✕ Cerrar" if abierto else "☰ Módulos", key="btn_menu", on_click=_alternar_menu,
+                  type="primary" if abierto else "secondary", **KW)
+        c2.markdown(
+            f"<div class='nav-flex'>"
+            f"<div class='nav-brand'><span class='nav-dot'>G</span>"
+            f"<div><div class='nav-title'>{escape(pagina_txt or 'Inicio')}</div>"
+            f"<div class='nav-sub'>{escape(marca)} · {escape(alias)} ({escape(rol)})</div></div></div>"
+            f"<span class='nav-pill {est_cls}'>● <span>{est_txt}</span></span></div>",
+            unsafe_allow_html=True,
+        )
 
 def panel_menu(paginas, actual, sec_de, es_owner):
+    if not st.session_state.get("menu_abierto", False):
+        return False
     grupos = {}
     for clave, icono, nombre in paginas:
         sec = "Owner" if es_owner else ("Hub" if clave == "Hub" else sec_de.get(clave, "Admin"))
         grupos.setdefault(sec, []).append((clave, icono, nombre))
-    salir = False
-    with st.sidebar:
-        st.markdown(
-            f"<div class='sb-head'><div class='sb-brand'><span class='sb-logo-dot'>G</span> Geriatría OS</div>"
-            f"<div class='sb-sede'>{escape(st.session_state.get('_cli', {}).get('Nombre', 'Panel Institucional'))}</div></div>"
-            f"<div class='sb-card'><div class='sb-user'>{escape(st.session_state.get('alias', ''))}</div>"
-            f"<div class='sb-role'>{escape(st.session_state.get('rol', ''))}</div></div>",
-            unsafe_allow_html=True,
-        )
+    with contenedor("menu_panel"):
         for sec in ORDEN_SECCIONES:
             if sec in grupos:
-                st.markdown(f"<div class='sb-sec'>{ETIQUETA_SECCION[sec]}</div>", unsafe_allow_html=True)
-                for clave, icono, nombre in grupos[sec]:
-                    st.button(f"{icono}  {nombre}", key=f"sb_{clave}", on_click=ir, args=(clave,),
-                              type="primary" if actual == clave else "secondary", **KW)
-        st.markdown("<div class='sb-sec'>Cuenta</div>", unsafe_allow_html=True)
-        salir = bool(st.button("🚪  Cerrar sesión", key="sb_salir", **KW))
-    return salir
+                st.markdown(f"<div class='mn-sec'>{ETIQUETA_SECCION[sec]}</div>", unsafe_allow_html=True)
+                rejilla(grupos[sec], "nav_", actual)
+        st.markdown("<div class='mn-sec'>Sesión</div>", unsafe_allow_html=True)
+        return bool(st.button("🚪 Cerrar sesión", key="nav_salir", **KW))

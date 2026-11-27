@@ -10,7 +10,7 @@ import streamlit as st
 
 import nucleo as N
 
-st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="collapsed")
 
 import novedades as NV  # noqa: E402
 import ui as U  # noqa: E402  (después de set_page_config)
