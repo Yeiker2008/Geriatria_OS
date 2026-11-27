@@ -39,10 +39,10 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap');
 :root{--navy:#0B1F3A;--navy2:#16325C;--acc:#0F9D7A;--acc2:#0A7A5E;--soft:#E3F6EF;--gold:#C9A227;
 --bg:#F3F6FA;--ink:#1B2A3F;--muted:#55657C;--line:#D6DEE9;--r:18px}
-html{font-size:17px}
+html{font-size:15.5px}
 .stApp, .stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp input, .stApp textarea,
 .stApp button, .stApp [data-baseweb="select"] {font-family:'Plus Jakarta Sans',sans-serif}
-.stApp{background:linear-gradient(180deg,#E8EFF7 0%,var(--bg) 260px);color:var(--ink)}
+.stApp{background:#F8FAFC;color:var(--ink)}
 .stApp h1,.stApp h2,.stApp h3{font-family:'Fraunces',serif;color:var(--navy);font-weight:700}
 .stApp h5{color:var(--navy);font-weight:800;font-size:1.15rem}
 .block-container{padding:1.6rem 2rem 4rem!important;max-width:1400px}

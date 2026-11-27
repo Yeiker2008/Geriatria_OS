@@ -21,71 +21,80 @@ ETIQUETA_SECCION = {
 ORDEN_SECCIONES = ["Hub", "Enfermeria", "Cocina", "Aseo", "Familias", "Admin", "Owner"]
 
 _CSS = """
-:root{--ink:#0F172A;--ink2:#64748B;--line:#E2E8F0;--card:#FFFFFF;--acc:#0F9D7A;--navy:#09182D;--r:16px}
-html{color-scheme:light}
-header[data-testid="stHeader"]{background:transparent!important}
+@import url('https://googleapis.com');
+:root{--ink:#090D16;--ink2:#64748B;--line:#E2E8F0;--card:#FFFFFF;--acc:#10B981;--navy:#090D16}
+html,body,.stApp,.stApp *{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif!important}
+header[data-testid="stHeader"]{background:transparent!important;height:2.2rem!important}
 [data-testid="stToolbar"],[data-testid="stDecoration"],footer{display:none!important}
-.stApp{background:#F1F5F9!important}
-[data-testid="stMainBlockContainer"],.block-container{padding:1.1rem 1.8rem 4rem!important;max-width:1460px!important}
+.stApp{background:#F8FAFC!important}
+[data-testid="stMainBlockContainer"],.block-container{padding:1.2rem 2.2rem 4rem!important;max-width:1480px!important}
 
-/* ── Barra Lateral Fija Moderna ── */
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#09182D 0%,#0F2544 100%)!important;border-right:1px solid rgba(255,255,255,.08)}
-[data-testid="stSidebar"] *{color:#E2E8F0}
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.35rem!important}
-.sb-head{padding:.4rem .2rem .8rem;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:.6rem}
-.sb-brand{font-size:1.25rem;font-weight:800;color:#FFFFFF!important;letter-spacing:-.02em;display:flex;align-items:center;gap:.5rem}
-.sb-sede{font-size:.78rem;color:#5EEAD4!important;font-weight:700;margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
-.sb-card{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:.65rem .8rem;margin-bottom:.6rem}
-.sb-user{font-size:.9rem;font-weight:800;color:#FFFFFF!important}
-.sb-role{font-size:.75rem;color:#94A3B8!important;font-weight:600}
-.sb-sec{font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#94A3B8!important;margin:.65rem 0 .2rem .2rem}
+/* ── Sidebar Midnight Obsidian (#090D16) Siempre Visible ── */
+section[data-testid="stSidebar"]{
+  background:#090D16!important;border-right:1px solid #1E293B!important;min-width:265px!important;max-width:265px!important}
+section[data-testid="stSidebar"] *{color:#CBD5E1!important}
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.28rem!important}
+.sb-head{padding:.5rem .3rem .9rem;border-bottom:1px solid #1E293B;margin-bottom:.75rem}
+.sb-brand{font-size:1.18rem;font-weight:800;color:#FFFFFF!important;letter-spacing:-.03em;display:flex;align-items:center;gap:.55rem}
+.sb-logo-dot{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#10B981,#059669);
+display:inline-flex;align-items:center;justify-content:center;color:#fff!important;font-size:.95rem;font-weight:800}
+.sb-sede{font-size:.72rem;color:#34D399!important;font-weight:700;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+.sb-card{background:#111827;border:1px solid #1F2937;border-radius:12px;padding:.65rem .85rem;margin-bottom:.75rem}
+.sb-user{font-size:.86rem;font-weight:700;color:#F8FAFC!important}
+.sb-role{font-size:.72rem;color:#94A3B8!important;margin-top:1px}
+.sb-sec{font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#64748B!important;margin:.75rem 0 .25rem .3rem}
 
-[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]{
-  background:transparent!important;border:1px solid transparent!important;color:#CBD5E1!important;
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]{
+  background:transparent!important;border:none!important;color:#94A3B8!important;
+  justify-content:flex-start!important;text-align:left!important;min-height:38px!important;padding:.38rem .75rem!important;
+  border-radius:9px!important;font-size:.85rem!important;font-weight:500!important;box-shadow:none!important}
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover{
+  background:#111827!important;color:#FFFFFF!important}
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"]{
+  background:rgba(16,185,129,.14)!important;border:1px solid rgba(16,185,129,.35)!important;color:#34D399!important;
   justify-content:flex-start!important;text-align:left!important;min-height:40px!important;padding:.4rem .75rem!important;
-  border-radius:10px!important;font-size:.88rem!important;font-weight:600!important;box-shadow:none!important}
-[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover{
-  background:rgba(255,255,255,.09)!important;color:#FFFFFF!important}
-[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"]{
-  background:linear-gradient(90deg,#0F9D7A 0%,#0D8A6B 100%)!important;border:none!important;color:#FFFFFF!important;
-  justify-content:flex-start!important;text-align:left!important;min-height:42px!important;padding:.45rem .75rem!important;
-  border-radius:10px!important;font-size:.9rem!important;font-weight:800!important;box-shadow:0 6px 16px -4px rgba(15,157,122,.45)!important}
-[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p{color:#FFFFFF!important}
+  border-radius:9px!important;font-size:.86rem!important;font-weight:700!important;box-shadow:none!important}
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] p{color:#34D399!important}
 
-/* ── Topbar contextual dentro del área principal ── */
-.topbar-pro{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:.85rem 1.25rem;margin-bottom:1.1rem;
-display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(15,23,42,.03)}
-.tb-title{font-size:1.35rem;font-weight:800;color:#0F172A;margin:0;line-height:1.15}
-.tb-sub{font-size:.82rem;color:#64748B;margin-top:2px}
-.tb-pill{display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:700;padding:.35rem .8rem;border-radius:999px}
-.tb-pill.ok{background:#ECFDF5;color:#047857;border:1px solid #A7F3D0}
-.tb-pill.crit{background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA}
+/* ── Topbar Editorial Limpia ── */
+.topbar-pro{display:flex;justify-content:space-between;align-items:center;padding:0 0 1rem;margin-bottom:1.25rem;border-bottom:1px solid #E2E8F0}
+.tb-title{font-size:1.55rem!important;font-weight:800!important;color:#090D16!important;letter-spacing:-.03em;margin:0;line-height:1.1}
+.tb-sub{font-size:.8rem;color:#64748B;margin-top:3px;font-weight:500}
+.tb-pill{display:inline-flex;align-items:center;gap:.45rem;font-size:.76rem;font-weight:700;padding:.38rem .85rem;border-radius:999px;background:#FFFFFF;border:1px solid #E2E8F0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.tb-pill.ok{color:#059669}.tb-pill.crit{color:#DC2626}
 
-/* ── Tarjetas de Residentes en Vivo & KPIs ── */
-.kpi-pro{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:1rem 1.15rem;box-shadow:0 2px 8px rgba(15,23,42,.03)}
-.kpi-num{font-size:1.85rem;font-weight:800;color:#0F172A;line-height:1.1}
-.kpi-lbl{font-size:.8rem;font-weight:700;color:#64748B;margin-top:4px}
-.res-card{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:1rem 1.15rem;margin-bottom:.75rem;
-box-shadow:0 2px 8px rgba(15,23,42,.03);display:flex;justify-content:space-between;align-items:center;gap:12px}
-.res-av{width:44px;height:44px;border-radius:12px;background:#EFF6FF;color:#1D4ED8;font-weight:800;font-size:1rem;
+/* ── Tarjetas KPI con Icono Circular ── */
+.kpi-pro{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:1.1rem 1.2rem;
+box-shadow:0 1px 3px rgba(15,23,42,.03),0 6px 16px -6px rgba(15,23,42,.04);display:flex;align-items:center;gap:14px}
+.kpi-ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:0 0 auto}
+.kpi-num{font-size:1.65rem;font-weight:800;color:#090D16;letter-spacing:-.03em;line-height:1.05}
+.kpi-lbl{font-size:.78rem;font-weight:600;color:#64748B;margin-top:3px}
+
+/* ── Tarjetas de Residentes y Botones de Acción ── */
+.res-card{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:.9rem 1.15rem;margin-bottom:.65rem;
+box-shadow:0 1px 2px rgba(15,23,42,.03);display:flex;justify-content:space-between;align-items:center;transition:all .15s ease}
+.res-card:hover{border-color:#CBD5E1;box-shadow:0 8px 20px -8px rgba(15,23,42,.08)}
+.res-av{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#090D16,#1E293B);color:#FFFFFF;font-weight:700;font-size:.92rem;
 display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 
-/* ── Botones e inputs limpios ── */
-[data-testid^="stBaseButton"]{min-height:44px;border-radius:11px;font-weight:700}
+[data-testid^="stBaseButton"]{min-height:42px;border-radius:10px;font-weight:600;font-size:.88rem}
+[data-testid="stBaseButton-secondary"]{background:#FFFFFF!important;border:1px solid #E2E8F0!important;color:#090D16!important;box-shadow:0 1px 2px rgba(0,0,0,.03)!important}
+[data-testid="stBaseButton-secondary"]:hover{background:#F8FAFC!important;border-color:#94A3B8!important}
 [data-testid="stBaseButton-primary"],[data-testid="stBaseButton-primaryFormSubmit"]{
-background:linear-gradient(135deg,#0B1F3A 0%,#0F9D7A 100%)!important;color:#FFFFFF!important;border:none!important}
+background:#090D16!important;color:#FFFFFF!important;border:none!important}
 [data-testid="stBaseButton-primary"] p,[data-testid="stBaseButton-primaryFormSubmit"] p{color:#FFFFFF!important}
-[data-testid="stForm"]{border:1px solid #E2E8F0!important;border-radius:18px!important;background:#FFFFFF;padding:1.3rem;box-shadow:0 4px 16px rgba(15,23,42,.04)}
-div[data-baseweb="input"],div[data-baseweb="textarea"],div[data-baseweb="select"]>div{background:#FFFFFF!important;border:1.5px solid #CBD5E1!important;border-radius:11px!important}
-input,textarea{color:#0F172A!important;-webkit-text-fill-color:#0F172A!important}
+[data-testid="stForm"]{border:1px solid #E2E8F0!important;border-radius:16px!important;background:#FFFFFF;padding:1.35rem;box-shadow:0 4px 16px -4px rgba(15,23,42,.05)}
+div[data-baseweb="input"],div[data-baseweb="textarea"],div[data-baseweb="select"]>div{background:#FFFFFF!important;border:1px solid #CBD5E1!important;border-radius:10px!important}
+input,textarea{color:#090D16!important;-webkit-text-fill-color:#090D16!important}
 
-/* ── Login Split-Screen ── */
-.login-hero{background:linear-gradient(145deg,#09182D 0%,#0F294A 55%,#0F9D7A 100%);color:#FFFFFF;border-radius:24px;
-padding:2.4rem 2rem;height:100%;box-shadow:0 20px 40px -15px rgba(9,24,45,.35)}
-.login-panel{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:24px;padding:2rem 1.8rem;box-shadow:0 12px 32px -10px rgba(15,23,42,.08)}
-.vacio{text-align:center;padding:1.8rem 1rem;border:1.5px dashed #CBD5E1;border-radius:16px;background:#FFFFFF;color:#64748B}
-.vacio b{display:block;color:#0F172A;font-size:1.05rem;margin-bottom:.25rem}
+/* ── Login Split-Screen Editorial ── */
+.login-hero{background:radial-gradient(circle at 85% 15%,#10B98133 0%,transparent 45%),linear-gradient(160deg,#090D16 0%,#111827 100%);
+color:#FFFFFF;border-radius:22px;padding:2.6rem 2.2rem;border:1px solid #1F2937;box-shadow:0 24px 48px -12px rgba(9,13,22,.4)}
+.login-panel{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:22px;padding:2.1rem 1.9rem;box-shadow:0 12px 32px -12px rgba(15,23,42,.08)}
+.vacio{text-align:center;padding:2rem 1rem;border:1.5px dashed #CBD5E1;border-radius:16px;background:#FFFFFF;color:#64748B}
+.vacio b{display:block;color:#090D16;font-size:1rem;margin-bottom:.25rem}
 """
+
 
 def ahora_utc5():
     return datetime.now(TZ_UTC5)
@@ -133,7 +142,7 @@ def panel_menu(paginas, actual, sec_de, es_owner):
     salir = False
     with st.sidebar:
         st.markdown(
-            f"<div class='sb-head'><div class='sb-brand'>🏥 Geriatría OS</div>"
+            f"<div class='sb-head'><div class='sb-brand'><span class='sb-logo-dot'>G</span> Geriatría OS</div>"
             f"<div class='sb-sede'>{escape(st.session_state.get('_cli', {}).get('Nombre', 'Panel Institucional'))}</div></div>"
             f"<div class='sb-card'><div class='sb-user'>{escape(st.session_state.get('alias', ''))}</div>"
             f"<div class='sb-role'>{escape(st.session_state.get('rol', ''))}</div></div>",

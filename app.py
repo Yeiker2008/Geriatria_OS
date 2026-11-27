@@ -10,7 +10,7 @@ import streamlit as st
 
 import nucleo as N
 
-st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="expanded")
 
 import novedades as NV  # noqa: E402
 import ui as U  # noqa: E402  (después de set_page_config)
@@ -456,10 +456,10 @@ def pagina_hub():
         d_dadas = sum(1 for d in dosis_h if d["Estado"] == "Dado")
 
         c1, c2, c3, c4 = st.columns(4)
-        c1.markdown(f"<div class='kpi-pro'><div class='kpi-num'>{len(act)}</div><div class='kpi-lbl'>👴 Residentes activos</div></div>", unsafe_allow_html=True)
-        c2.markdown(f"<div class='kpi-pro'><div class='kpi-num' style='color:#0F9D7A'>{d_dadas}/{len(dosis_h)}</div><div class='kpi-lbl'>💊 Dosis administradas hoy</div></div>", unsafe_allow_html=True)
-        c3.markdown(f"<div class='kpi-pro'><div class='kpi-num'>{len(v_hoy)}</div><div class='kpi-lbl'>🩺 Signos vitales hoy</div></div>", unsafe_allow_html=True)
-        c4.markdown(f"<div class='kpi-pro'><div class='kpi-num' style='color:{'#D97706' if len(pend) else '#0F9D7A'}'>{len(pend)}</div><div class='kpi-lbl'>⏳ Pendientes de signos</div></div>", unsafe_allow_html=True)
+        c1.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#EFF6FF;color:#2563EB'>👴</div><div><div class='kpi-num'>{len(act)}</div><div class='kpi-lbl'>Residentes activos</div></div></div>", unsafe_allow_html=True)
+        c2.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#ECFDF5;color:#059669'>💊</div><div><div class='kpi-num'>{d_dadas}/{len(dosis_h)}</div><div class='kpi-lbl'>Dosis dadas hoy</div></div></div>", unsafe_allow_html=True)
+        c3.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#F5F3FF;color:#7C3AED'>🩺</div><div><div class='kpi-num'>{len(v_hoy)}</div><div class='kpi-lbl'>Signos vitales hoy</div></div></div>", unsafe_allow_html=True)
+        c4.markdown(f"<div class='kpi-pro'><div class='kpi-ic' style='background:#FFFBEB;color:#D97706'>⏳</div><div><div class='kpi-num'>{len(pend)}</div><div class='kpi-lbl'>Pendientes de signos</div></div></div>", unsafe_allow_html=True)
         st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
 
     # ── Layout principal en 2 columnas: Izquierda (Radar Residentes + Accesos), Derecha (Alertas + Entrega Turno)
