@@ -278,7 +278,10 @@ def _render_estudio_vendedor():
                         st.error("El correo no coincide.")
                     else:
                         ok, cod = MP.enviar_codigo_recuperacion(cta_enc)
-                        st.success("📨 ¡Código enviado a tu correo!") if ok else st.warning(f"Código temporal: `{cod}`")
+                        if ok:
+                            st.success("📨 ¡Listo! Te enviamos un código de 6 dígitos a tu correo. Revisa también Spam.")
+                        else:
+                            st.error("No se pudo enviar el correo (verifica smtp_usuario y smtp_clave en Secrets de esta app).")
             otp_d = st.session_state.get("mk_otp_data")
             if otp_d:
                 with st.form("form_otp_reset"):

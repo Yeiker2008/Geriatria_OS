@@ -224,7 +224,7 @@ def pagina_directorio():
 def pagina_marketplace():
     _exigir_owner()
     U.banner("Owner", "Marketplace", f"Vendedores y compradores conectados. Comisión actual: {N.cop(X.COMISION_FIJA_COP)} por venta.")
-    t1, t2 = st.tabs(["🛍 Productos", "📦 Órdenes"])
+    t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
 
     with t1:
         pr = N.leer("productos")
@@ -289,6 +289,30 @@ def pagina_marketplace():
 # ══════════════════════════════════════════════════════════════
 # PROPIETARIO · Referidos
 # ══════════════════════════════════════════════════════════════
+    with t3:
+        st.markdown("##### 🏪 Vendedores registrados en VitalMarket")
+        vd = N.leer("vendedores")
+        if vd.empty:
+            st.info("Aún no hay vendedores registrados.")
+        else:
+            cols_ver = [c for c in ("ID", "Nombre_Tienda", "Titular", "Documento", "Pais", "Ciudad", "Correo", "WhatsApp", "Cuenta_Pago", "Nivel_Verificacion", "Activo") if c in vd.columns]
+            U.tabla(vd[cols_ver])
+            sel_v = st.selectbox("Gestionar vendedor", vd["ID"].tolist(), key="own_sel_vd")
+            c_a, c_b, c_c = st.columns(3)
+            if c_a.button("✅ Aprobar Sello Verificado", type="primary", key="own_ok_vd"):
+                i = next(iter(vd.index[vd["ID"] == sel_v].tolist()))
+                vd.at[i, "Nivel_Verificacion"] = "Verificado"
+                vd.at[i, "Activo"] = "SI"
+                N.guardar("vendedores", vd)
+                U.flash("ok", "✅ Vendedor verificado.")
+                st.rerun()
+            if c_b.button("⏸️ Pausar cuenta", key="own_off_vd"):
+                i = next(iter(vd.index[vd["ID"] == sel_v].tolist()))
+                vd.at[i, "Activo"] = "NO"
+                N.guardar("vendedores", vd)
+                U.flash("ok", "⏸️ Cuenta pausada.")
+                st.rerun()
+
 def pagina_referidos():
     _exigir_owner()
     U.banner("Owner", "Referidos", "Cada cliente tiene un código; quien lo use genera una recompensa a su dueño.")
