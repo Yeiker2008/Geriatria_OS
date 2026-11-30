@@ -213,10 +213,29 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
 
 def actualizar_orden_campo(oid, cambios):
     try:
+        N.asegurar_tablas(X.TABLAS_MARKETPLACE)
         N.actualizar("ordenes", "ID", oid, cambios)
         return True
     except Exception:
         return False
+
+
+def buscar_comprobante_orden(oid, url_guardada=""):
+    raw = obtener_bytes_drive(url_guardada)
+    if raw:
+        return raw
+    try:
+        auth = N._auth(U.cfg())
+        drive = auth["drive"]
+        h_drv = ".".join(["www", "googleapis", "com"])
+        q = f"name contains '{oid}' and trashed = false"
+        r = drive.get(f"https://{h_drv}/drive/v3/files", params={"q": q, "fields": "files(id,name)", "pageSize": 5}, timeout=12)
+        files = r.json().get("files", [])
+        if files:
+            return obtener_bytes_drive(f"drive://{files['id']}")
+    except Exception:
+        pass
+    return None
 
 
 def reportar_producto(id_producto, motivo):

@@ -283,10 +283,12 @@ def pagina_marketplace():
                 st.markdown(f"**👤 Comprador:** {o_sel.get('Comprador', '')} · **💳 Pago:** `{o_sel.get('Estado_Pago', '')}`")
                 st.markdown(f"**🚚 Envío (vendedor):** `{o_sel.get('Estado_Envio', '')}` · Guía: `{o_sel.get('Transportadora', '')} {o_sel.get('Guia', '')}`")
                 st.info(f"🏦 **Cuenta del vendedor ({o_sel.get('Vendedor', '')}):** `{cta_v}`")
-                if o_sel.get("Comprobante_URL"):
-                    raw_c = MP.obtener_bytes_drive(o_sel["Comprobante_URL"])
-                    if raw_c:
-                        st.image(raw_c, caption="Comprobante subido", width=300)
+                raw_c = MP.buscar_comprobante_orden(sel, o_sel.get("Comprobante_URL", ""))
+                if raw_c:
+                    st.markdown("**📸 Comprobante subido (verifica el monto y titular en tu banco):**")
+                    st.image(raw_c, caption=f"Comprobante orden {sel}", width=340)
+                else:
+                    st.caption("ℹ️ Aún no hay imagen de comprobante adjunta para esta orden.")
                 b1, b2 = st.columns(2)
                 if b1.button("✅ Confirmar pago en custodia", type="primary", use_container_width=True, key="own_ok_p"):
                     N.actualizar("ordenes", "ID", sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
