@@ -248,34 +248,46 @@ def _burbuja_html(texto):
 def _inyectar_estilos_gos():
     st.markdown("""
     <style>
-    /* Bolita flotante estilo Claro con colores Geriatría OS (#007AFF -> #0F9D7A) */
+    /* Bolita flotante estilo Claro con colores Geriatría OS, encima de Manage app */
     div[data-testid="stPopover"] {
         position: fixed !important;
-        bottom: 22px !important;
-        right: 22px !important;
-        z-index: 99999 !important;
-        width: auto !important;
+        bottom: 68px !important;
+        right: 24px !important;
+        z-index: 999999 !important;
+        width: 62px !important;
+        height: 62px !important;
     }
-    div[data-testid="stPopover"] > button {
-        width: 60px !important;
-        height: 60px !important;
+    div[data-testid="stPopover"] > button,
+    div[data-testid="stPopover"] button[data-testid="stPopoverButton"] {
+        width: 62px !important;
+        height: 62px !important;
+        min-height: 62px !important;
         border-radius: 50% !important;
         background: linear-gradient(135deg, #007AFF 0%, #0F9D7A 100%) !important;
         color: #FFFFFF !important;
-        border: 2px solid rgba(255,255,255,0.85) !important;
-        box-shadow: 0 8px 24px rgba(0, 122, 255, 0.38) !important;
-        font-size: 1.55rem !important;
+        border: 2.5px solid #FFFFFF !important;
+        box-shadow: 0 8px 24px rgba(0, 122, 255, 0.45) !important;
         padding: 0 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
+        cursor: pointer !important;
         transition: transform 0.18s ease, box-shadow 0.18s ease !important;
     }
-    div[data-testid="stPopover"] > button:hover {
-        transform: scale(1.07) !important;
-        box-shadow: 0 10px 28px rgba(15, 157, 122, 0.48) !important;
+    div[data-testid="stPopover"] > button p,
+    div[data-testid="stPopover"] button[data-testid="stPopoverButton"] p {
+        font-size: 1.65rem !important;
+        line-height: 1 !important;
+        margin: 0 !important;
+        color: #FFFFFF !important;
     }
-    div[data-testid="stPopover"] > button svg {
+    div[data-testid="stPopover"] > button:hover,
+    div[data-testid="stPopover"] button[data-testid="stPopoverButton"]:hover {
+        transform: scale(1.08) !important;
+        box-shadow: 0 10px 28px rgba(15, 157, 122, 0.55) !important;
+    }
+    div[data-testid="stPopover"] > button svg,
+    div[data-testid="stPopover"] button[data-testid="stPopoverButton"] svg {
         display: none !important;
     }
     div[data-testid="stPopoverBody"] {
@@ -283,11 +295,10 @@ def _inyectar_estilos_gos():
         max-width: 92vw !important;
         border-radius: 20px !important;
         background: #FFFFFF !important;
-        border: 1px solid rgba(60, 60, 67, 0.12) !important;
-        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18) !important;
+        border: 1px solid rgba(60, 60, 67, 0.14) !important;
+        box-shadow: 0 16px 42px rgba(0, 0, 0, 0.22) !important;
         padding: 0.7rem !important;
     }
-    /* Cabecera y chat estilo WhatsApp con identidad Geriatría OS */
     .gos-wa-hdr {
         background: linear-gradient(135deg, #16325C 0%, #007AFF 65%, #0F9D7A 100%);
         color: #FFFFFF;
@@ -302,7 +313,7 @@ def _inyectar_estilos_gos():
         height: 38px;
         border-radius: 50%;
         background: rgba(255,255,255,0.2);
-        border: 1.5px solid rgba(255,255,255,0.6);
+        border: 1.5px solid rgba(255,255,255,0.65);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -398,7 +409,7 @@ def _render_chat_whatsapp(clave, pagina, altura=295):
         burbujas = [
             "<div class='gos-wa-board'>"
             "<div class='gos-msg-in'>¡Hola! 👋 Soy el asistente de <b>Geriatría OS</b>. "
-            "Pregúntame sobre cualquier función de la app, protocolos o cuidados del adulto mayor."
+            "Pregúntame sobre cuidados del adulto mayor, prevención de caídas, bienestar o cuándo acudir a urgencias."
             "<span class='gos-time-in'>Hoy</span></div>"
         ]
         for m in hist:
@@ -419,7 +430,7 @@ def _render_chat_whatsapp(clave, pagina, altura=295):
         return
 
     with st.form(key=f"wa_form_{clave}", clear_on_submit=True):
-        c_in, c_btn = st.columns()
+        c_in, c_btn = st.columns([5, 1])
         q = c_in.text_input("Mensaje", placeholder="Escribe tu mensaje...", label_visibility="collapsed")
         enviado = c_btn.form_submit_button("➤", type="primary")
         if enviado and q and q.strip():
