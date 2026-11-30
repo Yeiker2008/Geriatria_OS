@@ -13,34 +13,25 @@ def _inyectar_tema_vitalmarket():
     LT, GT = chr(60), chr(62)
     css = """
     @import url('https://googleapis.com');
-    html, body, [class*="css"] { font-family: 'Plus Jakarta Sans', sans-serif !important; }
-    .vm-nav {
-        background: #FFFFFF; border-radius: 22px; padding: 14px 20px; margin-bottom: 16px;
-        border: 1px solid rgba(99, 102, 241, 0.14); box-shadow: 0 6px 24px rgba(15, 23, 42, 0.05);
-        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
-    }
-    .vm-brand { font-size: 1.45rem; font-weight: 800; background: linear-gradient(135deg, #FF385C 0%, #6366F1 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; }
-    .vm-sub { font-size: 0.72rem; font-weight: 700; color: #64748B; letter-spacing: 0.03em; }
-    .vm-hero {
-        background: linear-gradient(125deg, #1E1B4B 0%, #4338CA 52%, #FF385C 100%);
-        color: #FFFFFF; padding: 24px 26px; border-radius: 26px; margin-bottom: 18px;
-        box-shadow: 0 14px 36px rgba(99, 102, 241, 0.22);
-    }
-    .vm-card {
-        background: #FFFFFF; border-radius: 22px; overflow: hidden;
-        border: 1px solid rgba(15, 23, 42, 0.07); box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
-        transition: transform 0.22s ease, box-shadow 0.22s ease; margin-bottom: 10px;
-    }
-    .vm-card:hover { transform: translateY(-5px); box-shadow: 0 16px 32px rgba(255, 56, 92, 0.14); }
-    .vm-img { width: 100%; height: 215px; background: #F8FAFC; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .vm-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
-    .vm-card:hover .vm-img img { transform: scale(1.04); }
-    .vm-body { padding: 14px 16px; }
-    .vm-loc { font-size: 0.75rem; color: #64748B; font-weight: 600; }
-    .vm-verif { background: #ECFDF5; color: #059669; font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
-    .vm-title { font-size: 1.02rem; font-weight: 700; color: #0F172A; margin: 5px 0 4px; line-height: 1.25; }
-    .vm-price { font-size: 1.2rem; font-weight: 800; color: #FF385C; }
-    .vm-cmt { background: #F8FAFC; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; border: 1px solid #E2E8F0; }
+    html, body, .stApp { background-color: #FAF8F5 !important; font-family: 'Plus Jakarta Sans', sans-serif !important; color: #18181B !important; }
+    header[data-testid="stHeader"] { background: transparent !important; }
+    .stButton > button { border-radius: 999px !important; font-weight: 700 !important; transition: all 0.2s ease !important; border: 1px solid #E4E4E7 !important; }
+    .stButton > button[kind="primary"] { background: linear-gradient(135deg, #FF385C 0%, #E11D48 100%) !important; color: #FFFFFF !important; border: none !important; box-shadow: 0 6px 18px rgba(225, 29, 72, 0.28) !important; }
+    .stButton > button[kind="primary"]:hover { transform: translateY(-2px) !important; box-shadow: 0 10px 24px rgba(225, 29, 72, 0.38) !important; }
+    .vm-brand { font-family: 'Outfit', sans-serif !important; font-size: 1.75rem; font-weight: 800; background: linear-gradient(135deg, #FF385C 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.1; }
+    .vm-sub { font-size: 0.72rem; font-weight: 700; color: #71717A; letter-spacing: 0.05em; }
+    .vm-hero { background: linear-gradient(125deg, #18181B 0%, #27272A 48%, #BE123C 100%); color: #FFFFFF; padding: 28px 30px; border-radius: 28px; margin-bottom: 20px; box-shadow: 0 16px 40px rgba(24, 24, 27, 0.16); }
+    .vm-card { background: #FFFFFF; border-radius: 24px; overflow: hidden; border: 1px solid #F4F4F5; box-shadow: 0 6px 20px rgba(24, 24, 27, 0.05); transition: transform 0.22s ease, box-shadow 0.22s ease; margin-bottom: 10px; }
+    .vm-card:hover { transform: translateY(-6px); box-shadow: 0 18px 34px rgba(255, 56, 92, 0.15); }
+    .vm-img { width: 100%; height: 220px; background: #F4F4F5; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .vm-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
+    .vm-card:hover .vm-img img { transform: scale(1.05); }
+    .vm-body { padding: 15px 17px; }
+    .vm-loc { font-size: 0.75rem; color: #71717A; font-weight: 600; }
+    .vm-verif { background: #ECFDF5; color: #059669; font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+    .vm-title { font-family: 'Outfit', sans-serif !important; font-size: 1.06rem; font-weight: 700; color: #18181B; margin: 6px 0 4px; }
+    .vm-price { font-family: 'Outfit', sans-serif !important; font-size: 1.28rem; font-weight: 800; color: #E11D48; }
+    .vm-cmt { background: #F4F4F5; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
     """
     st.markdown(f"{LT}style{GT}{css}{LT}/style{GT}", unsafe_allow_html=True)
 
@@ -55,19 +46,16 @@ def _modal_producto(p, es_verif):
         if foto:
             st.image(foto, use_container_width=True)
         else:
-            st.markdown(f"{LT}div style='height:240px;background:#F1F5F9;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:4rem;'{GT}🩺{LT}/div{GT}", unsafe_allow_html=True)
+            st.markdown(f"{LT}div style='height:240px;background:#F4F4F5;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:4rem;'{GT}🩺{LT}/div{GT}", unsafe_allow_html=True)
         ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
-        badge = "✅ Comercio Verificado" if es_verif else "⭐ Vendedor Registrado"
-        st.caption(f"📍 **Ubicación:** {ubic} · **Tienda:** {p.get('Vendedor', '')} ({badge})")
-
+        st.caption(f"📍 **Ubicación:** {ubic} · **Tienda:** {p.get('Vendedor', '')} ({'✅ Verificado' if es_verif else '⭐ Nuevo'})")
     with c_info:
         st.markdown(f"### {p['Nombre']}")
         precio = N.cop(N._num(p.get("Precio", 0)))
         envio = N._num(p.get("Costo_Envio", 0)) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0
         st.markdown(f"## :red[{precio}]")
-        st.caption(f"Stock disponible: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {N.cop(envio)}" if envio else "Envío incluido / coordinado"))
-        st.write(p.get("Descripcion", "Producto certificado con compra protegida en custodia."))
-
+        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {N.cop(envio)}" if envio else "Envío incluido / coordinado"))
+        st.write(p.get("Descripcion", "Producto certificado con compra protegida."))
         with st.form(f"modal_buy_{pid}", clear_on_submit=True):
             st.markdown("##### 🛡️ Comprar con Custodia VitalMarket")
             cant = st.number_input("Cantidad", min_value=1, max_value=max(1, int(N._num(p.get("Stock", 1)))), step=1)
@@ -76,10 +64,10 @@ def _modal_producto(p, es_verif):
             a, b = st.columns(2)
             pais_c = a.text_input("País", value="Colombia")
             ciu_c = b.text_input("Ciudad")
-            dire_c = st.text_input("Dirección exacta de entrega")
+            dire_c = st.text_input("Dirección de entrega")
             if st.form_submit_button("GENERAR ORDEN PROTEGIDA", type="primary", use_container_width=True):
                 if not (nom.strip() and wa.strip() and ciu_c.strip() and dire_c.strip()):
-                    st.error("Completa todos los campos de envío.")
+                    st.error("Completa todos los campos.")
                 else:
                     try:
                         oid, tot, _, _ = MP.crear_orden_custodia(pid, nom, wa, pais_c, ciu_c, dire_c, cant)
@@ -87,112 +75,112 @@ def _modal_producto(p, es_verif):
                         st.rerun()
                     except Exception as ex:
                         st.error(str(ex))
-
     st.divider()
-    st.markdown("##### 💬 Preguntas y comentarios de la publicación")
+    st.markdown("##### 💬 Preguntas y comentarios")
     with st.form(f"modal_cmt_{pid}", clear_on_submit=True):
         ca, cb = st.columns([1, 2.5])
         c_aut = ca.text_input("Tu nombre", placeholder="Ej: Laura M.")
-        c_txt = cb.text_input("Escribe una pregunta sobre el producto...", placeholder="¿Tienen disponibilidad inmediata? (No incluir teléfonos)")
-        if st.form_submit_button("Publicar comentario"):
-            if c_aut.strip() and c_txt.strip():
-                try:
-                    MP.agregar_comentario_producto(pid, c_aut, c_txt)
-                    st.success("✅ Comentario publicado.")
-                except Exception as ex:
-                    st.error(str(ex))
+        c_txt = cb.text_input("Haz una pregunta sobre esta publicación...", placeholder="Sin teléfonos ni correos")
+        if st.form_submit_button("Comentar") and c_aut.strip() and c_txt.strip():
+            try:
+                MP.agregar_comentario_producto(pid, c_aut, c_txt)
+                st.success("✅ Comentario publicado.")
+            except Exception as ex:
+                st.error(str(ex))
     cmts = MP.obtener_comentarios_producto(pid)
     if not cmts:
-        st.caption("Aún no hay preguntas en esta publicación. ¡Sé el primero en comentar!")
-    else:
-        for cm in cmts[:8]:
-            st.markdown(f"{LT}div class='vm-cmt'{GT}{LT}b{GT}{escape(cm['Autor'])}{LT}/b{GT} · {LT}span style='font-size:0.72rem;color:#94A3B8;'{GT}{escape(cm['Fecha_Hora'])}{LT}/span{GT}{LT}br{GT}{escape(cm['Comentario'])}{LT}/div{GT}", unsafe_allow_html=True)
-    st_v1, st_v2, st_v3 = st.tabs(["➕ Publicar producto", "🖼️ Mis publicaciones", "📦 Órdenes y envíos"])
-    with st_v1:
-        p_fotos = st.file_uploader("1. Selecciona fotos (vista previa abajo)", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="vm_fotos_prev")
-        if p_fotos:
-            pcols = st.columns(min(4, len(p_fotos)))
-            for idx_f, f_up in enumerate(p_fotos[:4]):
-                pcols[idx_f].image(f_up, caption=f_up.name, use_container_width=True)
-        with st.form("vm_form_pub", clear_on_submit=True):
-            a, b = st.columns(2)
-            p_nom = a.text_input("Título de la publicación")
-            p_cat = b.selectbox("Categoría", ["Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"])
-            p_desc = st.text_area("Descripción detallada (sin teléfonos ni correos)", height=85)
-            c, d = st.columns(2)
-            p_pre = c.number_input("Precio (COP)", min_value=1000.0, step=1000.0)
-            p_stk = d.number_input("Stock disponible", min_value=1, step=1, value=10)
-            e, f_e = st.columns(2)
-            p_env = e.checkbox("Cobrar envío adicional")
-            p_cenv = f_e.number_input("Costo envío (COP)", min_value=0.0, step=1000.0)
-            if st.form_submit_button("PUBLICAR EN VITALMARKET", type="primary"):
-                if not (p_nom.strip() and p_desc.strip() and p_fotos):
-                    st.error("Título, descripción y al menos 1 foto son obligatorios.")
-                else:
-                    try:
-                        with st.spinner("Subiendo fotos a Drive..."):
-                            primera = next(iter(p_fotos))
-                            b_img, mime = MP.optimizar_imagen(primera)
-                            f_url = MP.subir_archivo_drive(b_img, f"PROD_{vend['ID']}_{primera.name}", mime, subcarpeta="Productos")
-                        pid = MP.publicar_producto_vendedor(vend, p_nom, p_cat, p_desc, p_pre, p_stk, f_url, p_env, p_cenv)
-                        st.success(f"🎉 ¡Publicación activa en VitalMarket ({pid})!")
-                    except Exception as ex:
-                        st.error(str(ex))
-    with st_v2:
-        pr = N.leer("productos")
-        mios = pr[pr["ID_Vendedor"] == vend["ID"]] if not pr.empty and "ID_Vendedor" in pr.columns else pr.iloc[0:0]
-        if mios.empty:
-            st.info("Aún no tienes publicaciones activas.")
-        else:
-            mcols = st.columns(3)
-            for idx_m, item in enumerate(mios.to_dict("records")):
-                with mcols[idx_m % 3]:
-                    if item.get("Foto_URL"):
-                        st.image(item["Foto_URL"], use_container_width=True)
-                    st.markdown(f"**{item['Nombre']}** · {N.cop(N._num(item['Precio']))} · Stock: {item['Stock']}")
-    with st_v3:
-        od = N.leer("ordenes")
-        mis_od = od[od["ID_Vendedor"] == vend["ID"]] if not od.empty and "ID_Vendedor" in od.columns else od.iloc[0:0]
-        if mis_od.empty:
-            st.info("Aún no tienes ventas registradas.")
-        else:
-            U.tabla(mis_od[["ID", "Cantidad", "Total", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Guia"]])
-            sel_o = st.selectbox("Orden a despachar", mis_od["ID"].tolist())
-            with st.form("vm_desp"):
-                tr = st.text_input("Transportadora")
-                gu = st.text_input("Número de guía")
-                if st.form_submit_button("GUARDAR GUÍA", type="primary") and tr.strip() and gu.strip():
-                    MP.actualizar_orden_campo(sel_o, {"Transportadora": tr.strip(), "Guia": gu.strip(), "Estado_Envio": "Despachado"})
-                    st.success("✅ Guía guardada.")
-                    st.rerun()
+        st.caption("Sé el primero en comentar esta publicación.")
+    for cm in cmts[:8]:
+        st.markdown(f"{LT}div class='vm-cmt'{GT}{LT}b{GT}{escape(cm['Autor'])}{LT}/b{GT} · {LT}span style='font-size:0.72rem;color:#71717A;'{GT}{escape(cm['Fecha_Hora'])}{LT}/span{GT}{LT}br{GT}{escape(cm['Comentario'])}{LT}/div{GT}", unsafe_allow_html=True)
 
 
-def render_marketplace_publico():
-    _inyectar_tema_vitalmarket()
+def _pintar_card_vm(p, es_verif, pref):
     LT, GT = chr(60), chr(62)
-    modo = st.session_state.setdefault("vm_modo", "comprar")
-    c_logo, c_b1, c_b2, c_b3 = st.columns([2.4, 1, 1, 1.1])
-    c_logo.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}{LT}div class='vm-sub'{GT}POWERED BY GERIATRÍA OS · COMPRA PROTEGIDA{LT}/div{GT}", unsafe_allow_html=True)
-    if c_b1.button("✨ Explorar", type="primary" if modo == "comprar" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "comprar"
-        st.rerun()
-    if c_b2.button("📦 Mis Órdenes", type="primary" if modo == "ordenes" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "ordenes"
-        st.rerun()
-    if c_b3.button("🏪 Soy Vendedor", type="primary" if modo == "vendedor" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "vendedor"
-        st.rerun()
-    st.markdown("---")
-    if modo == "comprar":
-        _render_vista_comprador()
-    elif modo == "ordenes":
-        _render_mis_ordenes()
+    foto = str(p.get("Foto_URL", "")).strip()
+    img_h = f"{LT}img src='{escape(foto)}'{GT}" if foto else f"{LT}span style='font-size:3rem;'{GT}🩺{LT}/span{GT}"
+    badge = f"{LT}span class='vm-verif'{GT}✅ Verificado{LT}/span{GT}" if es_verif else f"{LT}span class='vm-loc'{GT}⭐ Nuevo{LT}/span{GT}"
+    ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
+    precio = N.cop(N._num(p.get("Precio", 0)))
+    st.markdown(
+        f"{LT}div class='vm-card'{GT}{LT}div class='vm-img'{GT}{img_h}{LT}/div{GT}"
+        f"{LT}div class='vm-body'{GT}"
+        f"{LT}div style='display:flex;justify-content:space-between;align-items:center;'{GT}{LT}span class='vm-loc'{GT}📍 {escape(ubic)}{LT}/span{GT}{badge}{LT}/div{GT}"
+        f"{LT}div class='vm-title'{GT}{escape(p['Nombre'])}{LT}/div{GT}"
+        f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}",
+        unsafe_allow_html=True,
+    )
+    if st.button("Ver publicación y comprar", key=f"open_{pref}_{p['ID']}", use_container_width=True):
+        _modal_producto(p, es_verif)
+
+
+def _render_vista_comprador():
+    LT, GT = chr(60), chr(62)
+    if "orden_creada_mk" in st.session_state:
+        oc = st.session_state["orden_creada_mk"]
+        rec = MP.cuentas_recaudo()
+        st.success(f"✅ Orden **{oc['id']}** generada por **{N.cop(oc['total'])}** ({oc['producto']}).")
+        st.info(f"**Pago en Custodia VitalMarket:** Transfiere a Nequi: **{rec['colombia_nequi']}** · Banco: **{rec['colombia_banco']}** · Int: **{rec['internacional']}** y sube tu comprobante en **📦 Mis Órdenes** con el código **`{oc['id']}`**.")
+        if st.button("Seguir explorando VitalMarket", type="primary"):
+            st.session_state.pop("orden_creada_mk")
+            st.rerun()
+
+    st.markdown(
+        f"{LT}div class='vm-hero'{GT}"
+        f"{LT}div style='font-size:0.75rem;font-weight:800;letter-spacing:0.08em;opacity:0.9;margin-bottom:6px;'{GT}VITALMARKET · POWERED BY GERIATRÍA OS{LT}/div{GT}"
+        f"{LT}div style='font-size:1.65rem;font-weight:800;line-height:1.18;'{GT}Todo para el cuidado, movilidad y bienestar en un solo lugar{LT}/div{GT}"
+        f"{LT}div style='font-size:0.88rem;opacity:0.88;margin-top:6px;'{GT}Compra protegida en custodia: tu dinero está seguro hasta recibir tu pedido.{LT}/div{GT}"
+        f"{LT}/div{GT}",
+        unsafe_allow_html=True,
+    )
+
+    c1, c2, c3 = st.columns([2.3, 1.3, 1.2])
+    q_busq = c1.text_input("🔍 Buscar en VitalMarket", value=st.session_state.get("vm_q_val", ""), placeholder="Ej: Pañales, silla de ruedas, Ensure...", key="vm_q_in")
+    st.session_state["vm_q_val"] = q_busq
+    q_ubi = c2.text_input("📍 País o Ciudad", placeholder="Ej: Colombia, Bogotá...", key="vm_ubi")
+    q_cat = c3.selectbox("🏷️ Categoría", ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"], key="vm_cat")
+
+    sugs = MP.sugerencias_busqueda(q_busq)
+    if sugs:
+        scols = st.columns(len(sugs))
+        for i, sg in enumerate(sugs):
+            if scols[i].button(f"🔎 {sg}", key=f"vm_sg_{i}", use_container_width=True):
+                st.session_state["vm_q_val"] = sg
+                st.rerun()
+
+    pr = N.leer("productos")
+    pr = pr[(pr["Activo"].str.upper() != "NO") & (pr["Stock"].map(N._num) > 0)] if not pr.empty else pr
+    vdf = N.leer("vendedores")
+    vends_verif = set(vdf[vdf["Nivel_Verificacion"] == "Verificado"]["ID"].tolist()) if not vdf.empty and "Nivel_Verificacion" in vdf.columns else set()
+
+    if pr.empty:
+        st.info("Aún no hay productos publicados en VitalMarket. Si eres proveedor, entra en **🏪 Soy Vendedor** arriba a la derecha.")
+        return
+
+    df_f = pr.copy()
+    if q_cat != "Todas":
+        df_f = df_f[df_f["Categoria"] == q_cat]
+    if q_busq.strip():
+        b = q_busq.strip()
+        df_f = df_f[df_f["Nombre"].str.contains(b, case=False, na=False) | df_f.get("Descripcion", df_f["Nombre"]).str.contains(b, case=False, na=False)]
+    if q_ubi.strip():
+        u = q_ubi.strip()
+        df_f = df_f[df_f.get("Ciudad", df_f["Nombre"]).str.contains(u, case=False, na=False) | df_f.get("Pais", df_f["Nombre"]).str.contains(u, case=False, na=False)]
+
+    if not q_busq.strip() and not q_ubi.strip() and q_cat == "Todas":
+        st.markdown("#### ✨ Para ti · Recomendados y Verificados")
+        pt_cols = st.columns(3)
+        for idx, item in enumerate(df_f.head(3).to_dict("records")):
+            with pt_cols[idx % 3]:
+                _pintar_card_vm(item, item.get("ID_Vendedor") in vends_verif, "pt")
+        st.markdown("#### 🛍️ Explorar publicaciones")
+
+    if df_f.empty:
+        st.warning("No hay publicaciones con ese filtro.")
     else:
-        _render_estudio_vendedor()
+        cols = st.columns(3)
+        for idx, item in enumerate(df_f.to_dict("records")):
+            with cols[idx % 3]:
+                _pintar_card_vm(item, item.get("ID_Vendedor") in vends_verif, "all")
 
 
-if __name__ == "__main__":
-    st.set_page_config(page_title="VitalMarket · by Geriatría OS", page_icon="🛍️", layout="wide")
-    cfg = U.cfg()
-    N.conectar(cfg)
-    render_marketplace_publico()
+
