@@ -18,13 +18,13 @@ PROTOCOLOS_BASE = [
 ]
 
 EMERGENCIAS_BASE = [
-    {"Ciudad": "Nacional", "Servicio": "Línea Única de Emergencias (Policía, Ambulancia, Bomberos)", "Telefono": "123", "Nota": "24/7 en toda Colombia"},
-    {"Ciudad": "Nacional", "Servicio": "Bomberos", "Telefono": "119", "Nota": "Incendios y rescates"},
-    {"Ciudad": "Nacional", "Servicio": "Cruz Roja Colombiana", "Telefono": "132", "Nota": "Urgencias y ambulancias"},
-    {"Ciudad": "Nacional", "Servicio": "Defensa Civil", "Telefono": "144", "Nota": "Evacuación y riesgo"},
-    {"Ciudad": "Nacional", "Servicio": "Toxicología MinSalud", "Telefono": "018000 916012", "Nota": "Intoxicaciones 24/7"},
-    {"Ciudad": "Bogotá", "Servicio": "CRUE Bogotá (Ambulancias)", "Telefono": "123", "Nota": "Secretaría Distrital de Salud"},
-    {"Ciudad": "Bogotá", "Servicio": "Línea Púrpura Distrital", "Telefono": "018000 112137", "Nota": "Atención 24 horas"},
+    {"Ciudad": "Nacional", "Servicio": "Línea Única de Emergencias (Policía, Ambulancia, Bomberos)", "Telefono": "123", "Notas": "24/7 en toda Colombia"},
+    {"Ciudad": "Nacional", "Servicio": "Bomberos", "Telefono": "119", "Notas": "Incendios y rescates"},
+    {"Ciudad": "Nacional", "Servicio": "Cruz Roja Colombiana", "Telefono": "132", "Notas": "Urgencias y ambulancias"},
+    {"Ciudad": "Nacional", "Servicio": "Defensa Civil", "Telefono": "144", "Notas": "Evacuación y riesgo"},
+    {"Ciudad": "Nacional", "Servicio": "Toxicología MinSalud", "Telefono": "018000 916012", "Notas": "Intoxicaciones 24/7"},
+    {"Ciudad": "Bogotá", "Servicio": "CRUE Bogotá (Ambulancias)", "Telefono": "123", "Notas": "Secretaría Distrital de Salud"},
+    {"Ciudad": "Bogotá", "Servicio": "Línea Púrpura Distrital", "Telefono": "018000 112137", "Notas": "Atención 24 horas"},
 ]
 
 def protocolos_con_base(ciudad="", entidad="", categoria=""):
