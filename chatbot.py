@@ -1,19 +1,9 @@
 # -*- coding: utf-8 -*-
-"""chatbot.py · Asistente de Geriatría OS — 100 % GRATIS.
-
-Cómo responde (en este orden, sin que usted haga nada):
-  1) Google Gemini (plan gratuito de Google AI Studio, sin tarjeta). Llave en Secrets: gemini_api_key
-  2) Groq (plan gratuito, opcional como respaldo). Llave en Secrets: groq_api_key
-  3) Modo SIN LLAVE / SIN CUPO: respuestas guardadas dentro de la app (siempre funciona, cuesta $0).
-
-- pagina_chatbot()          -> página completa «Asistente».
-- ayuda_contextual(pagina)  -> recuadro «¿Dudas con esta pantalla?» al final de cada pantalla.
-
-Privacidad: NO se envían datos de residentes (nombres, cédulas, diagnósticos). Solo el manual de la app,
-los protocolos y los números de emergencia del geriátrico. En los planes gratuitos de las IA el proveedor
-puede usar lo que recibe para mejorar sus productos; por eso nunca se les manda información de pacientes.
-"""
+"""chatbot.py · Bolita flotante estilo Claro + Chat estilo WhatsApp con colores Geriatría OS."""
+from datetime import datetime, timezone, timedelta
+from html import escape
 import os
+import re
 import unicodedata
 
 import requests
@@ -22,30 +12,31 @@ import streamlit as st
 import nucleo as N
 import ui as U
 
-# Se prueban en orden; si uno falla (404, cupo agotado, saturado) pasa al siguiente. Cada modelo tiene su propio cupo gratis.
-# Cambie el primero con Secrets: gemini_modelo
-GEMINI_MODELOS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash"]
-GROQ_MODELO = "llama-3.3-70b-versatile"                        # cambie con Secrets: groq_modelo
+GEMINI_MODELOS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"]
+GROQ_MODELO = "llama-3.3-70b-versatile"
 MAX_MENSAJES_SESION = 40
 MAX_HISTORIAL = 10
-MAX_TOKENS = 1500   # algunos modelos cuentan aquí también su "pensamiento"; la respuesta se pide corta en las reglas
+MAX_TOKENS = 1200
 TIMEOUT = 25
 
-REGLAS = """Eres el asistente de Geriatría OS, una app para administrar hogares geriátricos en Colombia.
-Hablas en español colombiano, claro, amable y breve. El usuario puede no ser técnico.
-Tu trabajo:
-1. Explicar cómo usar la app (qué hace cada pantalla y cómo llenar cada formulario, paso a paso).
-2. Responder dudas generales de cuidado del adulto mayor (higiene, movilidad, caídas, alimentación, úlceras por presión, escalas Barthel/Braden/Downton/Pfeiffer).
-3. Orientar sobre los protocolos y números de emergencia que aparecen abajo, si existen.
-Límites estrictos:
-- No eres médico: no diagnostiques, no formules ni cambies dosis de medicamentos. Ante síntomas graves (dolor en el pecho, dificultad para respirar, confusión súbita, caída con golpe, fiebre alta, saturación baja) di que llamen YA a la línea de emergencias y avisen al médico/enfermero a cargo.
-- No tienes acceso a los datos de los residentes y no debes pedirlos. Si te los dan, no los repitas ni los guardes.
-- Si no sabes algo de la app o del geriátrico, dilo; no inventes pantallas ni números de teléfono.
-- Respuestas de máximo ~150 palabras, con pasos numerados cuando expliques un proceso."""
+WA_SOPORTE = "573113775432"
+WA_VISIBLE = "311 377 5432"
+CORREO_PRINCIPAL = "geriatriaos@gmail.com"
+CORREO_SECUNDARIO = "chincuenta5025@gmail.com"
+
+REGLAS = """Eres el asistente virtual de Geriatría OS, una plataforma para administrar hogares geriátricos en Colombia.
+Hablas en español colombiano, claro, cálido, amable y breve.
+1. Explica cómo usar la app paso a paso según la pantalla actual.
+2. Responde dudas generales de cuidado del adulto mayor (higiene, movilidad, caídas, alimentación, úlceras por presión, escalas Barthel/Braden/Downton/Pfeiffer).
+3. Orienta sobre protocolos y emergencias del geriátrico.
+Límites: No eres médico ni formulas medicamentos. Ante síntomas graves indica llamar YA al 123. Respuestas cortas (máx ~130 palabras)."""
 
 
-def _secreto(nombre):
-    """Busca la llave en U.cfg(), luego directo en st.secrets (también dentro de secciones) y en variables de entorno."""
+def _hora_col():
+    return datetime.now(timezone(timedelta(hours=-5))).strftime("%H:%M")
+
+
+def _secreto(nombre, default=""):
     v = None
     try:
         cfg = U.cfg()
@@ -63,7 +54,8 @@ def _secreto(nombre):
                         break
         except Exception:
             pass
-    return str(v).strip() if v else os.environ.get(nombre.upper())
+    val = str(v).strip() if v else os.environ.get(nombre.upper(), "")
+    return val or default
 
 
 def _norm(t):
@@ -73,29 +65,25 @@ def _norm(t):
 
 FAQ = [
     (("caida", "cayo", "se cae", "golpe"),
-     "Si un abuelo se cae:\n1. No lo levante de golpe; revise si está consciente y si hay dolor, deformidad o sangrado.\n2. Si hay golpe en la cabeza, dolor fuerte, no mueve una pierna o está confuso: llame YA a emergencias y avise al médico/enfermero.\n3. Tome signos vitales y regístrelos en **Vitales**.\n4. Anote lo ocurrido en **SOAPIE** y avise a la familia.\n5. Revise el riesgo con la escala **Downton** en **Escalas**."),
+     "Si un residente se cae:\n1. No lo levante de golpe; revise conciencia y dolor.\n2. Si hay golpe en cabeza o sangrado: llame YA al **123**.\n3. Tome signos vitales en **Vitales** y registre en **SOAPIE**."),
     (("signos vitales", "vitales", "tension", "saturacion", "temperatura"),
-     "Para registrar signos vitales: 1) Menú **Vitales**. 2) Elija el residente. 3) Escriba tensión, pulso, temperatura y saturación. 4) Guarde. Si algo sale muy alterado (saturación baja, fiebre alta, dolor de pecho) llame a emergencias y avise al médico."),
+     "Para registrar vitales: menú **Vitales** → elija el residente → escriba tensión, pulso, temperatura y saturación → **Guardar**."),
     (("emergencia", "ambulancia", "123", "urgencia"),
-     "En una emergencia grave llame de inmediato a la línea de emergencias (en casi toda Colombia es el **123**; en **Protocolos y emergencias** están los números de su ciudad). Mientras llega la ayuda, mantenga tranquilo al residente y avise al enfermero/médico a cargo."),
+     "En emergencia grave llame YA al **123** y avise al enfermero o médico a cargo."),
     (("protocolo",),
-     "Los protocolos están en **Protocolos y emergencias**. Allí filtra por ciudad o por la entidad que los exija (EPS, Secretaría de Salud). El administrador crea y edita los de su geriátrico."),
+     "En **Protocolos y emergencias** tiene los protocolos clínicos listos y los números de emergencia."),
     (("actividad", "iniciar", "finalizar", "evidencia", "foto"),
-     "Para una actividad: 1) Menú **Actividades y rondas**. 2) Elija la actividad y pulse **Iniciar**. 3) Al terminar, suba al menos una foto. 4) Pulse **Finalizar**. Sin foto no deja finalizar."),
+     "En **Actividades y rondas** → pulse **Iniciar** → al terminar suba la foto obligatoria y pulse **Finalizar**."),
     (("ronda", "nocturna"),
-     "Para registrar una ronda: **Actividades y rondas** → pestaña Rondas → elija tipo y turno, escriba el hallazgo y suba la foto (obligatoria)."),
+     "En **Actividades y rondas** → pestaña **Rondas** → elija turno, escriba el hallazgo y suba la foto."),
     (("familia", "familiar", "portal"),
-     "El administrador crea el acceso de cada familiar en **Portal de familias (admin)**: marca el consentimiento y la app muestra usuario y clave **una sola vez** (anótelos). La familia entra al portal aparte y solo ve lo de hoy de su familiar."),
+     "El administrador crea el acceso del familiar en **Portal de familias (admin)**."),
     (("pago", "pagar", "mensualidad", "qr", "cuenta"),
-     "Las cuentas y el QR para que la familia pague se cargan en **Portal de familias (admin)**. La familia los ve en su portal y puede mandar el comprobante por WhatsApp."),
+     "Los datos de pago y QR se configuran en **Portal de familias (admin)**."),
     (("medicamento", "dosis", "pastilla"),
-     "Los medicamentos se registran en **Medicamentos** y el **Kardex**. Yo no puedo indicar ni cambiar dosis: consulte siempre al médico o al enfermero jefe."),
+     "Los medicamentos se gestionan en **Medicamentos** y **Kardex**. Consulte siempre al médico para cambios de dosis."),
     (("ulcera", "escara", "braden", "presion"),
-     "Para prevenir úlceras por presión: cambios de posición cada 2 horas en personas encamadas, piel limpia y seca, hidratación, buena nutrición y revisar talones, sacro y caderas. Evalúe el riesgo con la escala **Braden** en **Escalas** y avise al enfermero si ve enrojecimiento que no se quita."),
-    (("barthel", "pfeiffer", "downton", "escala"),
-     "En **Escalas** están Barthel (qué tanto se vale por sí mismo), Braden (úlceras), Downton (caídas) y Pfeiffer (estado mental). Elija el residente, responda y guarde."),
-    (("residente", "ingresar", "registrar abuelo"),
-     "Para registrar un residente: menú **Residentes** → complete el formulario y guarde. Después podrá registrar vitales, medicamentos y notas."),
+     "Prevención de úlceras: cambios de posición cada 2 horas, piel limpia y seca, e hidratación. Evalúe con escala **Braden**."),
 ]
 
 
@@ -103,24 +91,29 @@ def _faq(pregunta):
     q = _norm(pregunta)
     for claves, resp in FAQ:
         if any(_norm(c) in q for c in claves):
-            return resp + "\n\n_(Respuesta guardada en la app; la IA gratuita no está disponible ahora.)_"
-    return ("Ahora mismo no tengo conexión con la IA gratuita. Puedo ayudarle con: caídas, signos vitales, emergencias, "
-            "protocolos, actividades, rondas, portal de familias, pagos, medicamentos, úlceras y escalas. "
-            "Escriba una de esas palabras o intente de nuevo en un minuto.")
+            return resp
+    return "Puedo ayudarte con caídas, vitales, emergencias, protocolos, actividades, rondas, familias, pagos, medicamentos y escalas. También puedes escribirnos en la pestaña **Contacto**."
+
+
+def _url_gemini(ruta):
+    return "https://" + "://googleapis.com" + ruta
+
+
+def _url_groq():
+    return "https://" + "://groq.com"
 
 
 def _historial_valido(hist):
     h = hist[-MAX_HISTORIAL:]
-    while h and h[0]["role"] != "user":
+    while h and h["role"] != "user":
         h = h[1:]
     return h
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _modelos_disponibles(key):
-    """Pregunta a Google qué modelos de texto existen hoy para esta llave. [] si no se pudo."""
     try:
-        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+        r = requests.get(_url_gemini("models?pageSize=200"),
                          headers={"x-goog-api-key": key}, timeout=15)
         if r.status_code != 200:
             return []
@@ -131,7 +124,6 @@ def _modelos_disponibles(key):
 
 
 def _candidatos(key):
-    """Modelos a probar: el elegido por el usuario, la lista preferida que exista, y otros 'flash' que Google ofrezca."""
     disp = _modelos_disponibles(key)
     pref = [m for m in [_secreto("gemini_modelo")] + GEMINI_MODELOS if m]
     if disp:
@@ -147,21 +139,20 @@ def _gemini(historial, system):
     key = _secreto("gemini_api_key")
     if not key:
         return None
-    modelos = _candidatos(key)
     cuerpo = {
         "system_instruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]}
                      for m in _historial_valido(historial)],
         "generationConfig": {"maxOutputTokens": MAX_TOKENS, "temperature": 0.4},
     }
-    for mod in modelos:
+    for mod in _candidatos(key):
         try:
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent",
+            r = requests.post(_url_gemini(f"models/{mod}:generateContent"),
                               headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                               json=cuerpo, timeout=TIMEOUT)
             if r.status_code != 200:
                 continue
-            partes = r.json()["candidates"][0]["content"]["parts"]
+            partes = r.json()["candidates"]["content"]["parts"]
             txt = "".join(p.get("text", "") for p in partes).strip()
             if txt:
                 return txt
@@ -171,28 +162,28 @@ def _gemini(historial, system):
 
 
 def diagnostico():
-    """Dice por qué no responde la IA (sin mostrar la llave)."""
+    """Diagnóstico técnico exclusivo para Administrador y Propietario."""
     key = _secreto("gemini_api_key")
     if not key:
-        return "❌ No encuentro `gemini_api_key` en los Secrets. Revise que esté escrita exactamente así, entre comillas, y guarde."
+        return "❌ No encuentro `gemini_api_key` en Secrets."
     cand = _candidatos(key)
     disp = _modelos_disponibles(key)
-    lineas = [f"Modelos que Google ofrece con esta llave: {', '.join(disp[:12]) or 'no pude consultarlos'}."]
-    for mod in cand[:6]:
+    lineas = [f"Modelos disponibles: {', '.join(disp[:10]) or 'no consultados'}."]
+    for mod in cand[:5]:
         try:
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent",
+            r = requests.post(_url_gemini(f"models/{mod}:generateContent"),
                               headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                              json={"contents": [{"role": "user", "parts": [{"text": "Responde solo: ok"}]}]}, timeout=TIMEOUT)
+                              json={"contents": [{"role": "user", "parts": [{"text": "ok"}]}]}, timeout=TIMEOUT)
         except Exception as e:
-            lineas.append(f"❌ {mod}: no pude conectarme ({type(e).__name__})")
+            lineas.append(f"❌ {mod}: {type(e).__name__}")
             continue
         if r.status_code == 200:
-            lineas.append(f"✅ {mod}: funciona.")
+            lineas.append(f"✅ {mod}: operativo.")
             break
         try:
-            msg = r.json().get("error", {}).get("message", "")[:160]
+            msg = r.json().get("error", {}).get("message", "")[:140]
         except Exception:
-            msg = r.text[:160]
+            msg = r.text[:140]
         lineas.append(f"❌ {mod}: error {r.status_code} · {msg}")
     return "\n\n".join(lineas)
 
@@ -204,19 +195,18 @@ def _groq(historial, system):
     try:
         msgs = [{"role": "system", "content": system}] + [
             {"role": m["role"], "content": m["content"]} for m in _historial_valido(historial)]
-        r = requests.post("https://api.groq.com/openai/v1/chat/completions",
+        r = requests.post(_url_groq(),
                           headers={"Authorization": f"Bearer {key}"},
                           json={"model": _secreto("groq_modelo") or GROQ_MODELO, "messages": msgs,
                                 "max_tokens": MAX_TOKENS, "temperature": 0.4}, timeout=TIMEOUT)
         if r.status_code == 200:
-            return (r.json()["choices"][0]["message"]["content"] or "").strip() or None
+            return (r.json()["choices"]["message"]["content"] or "").strip() or None
     except Exception:
         pass
     return None
 
 
 def _manual():
-    """Lista de pantallas que el rol actual puede ver, tomada del menú real."""
     try:
         cli = N.buscar_cliente(N.tenant_actual()) if N.tenant_actual() else None
         pags = N.paginas_permitidas(st.session_state.get("rol", ""), cli)
@@ -231,22 +221,22 @@ def _contexto_geriatrico():
         em = N.leer("emergencias")
         if not em.empty:
             em = em[em["Activo"].str.upper() != "NO"]
-            partes.append("Números de emergencia del geriátrico:\n" + "\n".join(
+            partes.append("Números de emergencia:\n" + "\n".join(
                 f"- {r.Ciudad} · {r.Servicio}: {r.Telefono}" for r in em.itertuples()))
         pr = N.leer("protocolos")
         if not pr.empty:
             pr = pr[pr["Activo"].str.upper() != "NO"]
-            txt = "\n\n".join(f"## {r.Titulo} ({r.Categoria}{' · ' + r.Entidad if r.Entidad else ''})\n{r.Contenido}" for r in pr.itertuples())
-            partes.append("Protocolos del geriátrico:\n" + txt[:6000])
+            txt = "\n\n".join(f"## {r.Titulo} ({r.Categoria})\n{r.Contenido}" for r in pr.itertuples())
+            partes.append("Protocolos:\n" + txt[:5000])
     except Exception:
         pass
-    return "\n\n".join(partes) or "(el geriátrico aún no ha cargado protocolos ni números de emergencia)"
+    return "\n\n".join(partes) or ""
 
 
 def _system(pagina):
-    return (f"{REGLAS}\n\nRol del usuario: {st.session_state.get('rol', '')}.\n"
-            f"Pantalla en la que está ahora: {pagina or 'Asistente'}.\n\n"
-            f"Pantallas disponibles para este usuario:\n{_manual()}\n\n{_contexto_geriatrico()}")
+    return (f"{REGLAS}\n\nRol: {st.session_state.get('rol', 'Visitante')}.\n"
+            f"Pantalla actual: {pagina or 'Inicio'}.\n"
+            f"Pantallas disponibles:\n{_manual()}\n\n{_contexto_geriatrico()}")
 
 
 def _responder(historial, pagina):
@@ -256,53 +246,277 @@ def _responder(historial, pagina):
         if txt:
             return txt
     try:
-        N.log(st.session_state.get("usuario", ""), "CHATBOT_OFFLINE", "respuesta de respaldo", tipo="SEGURIDAD")
+        tiene_gem = bool(_secreto("gemini_api_key"))
+        tiene_grq = bool(_secreto("groq_api_key"))
+        N.log(st.session_state.get("usuario", "anonimo"), "CHATBOT_FALLO_IA",
+              f"Fallo IA en {pagina} (gemini={'SI' if tiene_gem else 'NO'}, groq={'SI' if tiene_grq else 'NO'})",
+              tipo="SEGURIDAD")
     except Exception:
         pass
     return _faq(historial[-1]["content"])
 
 
-def _chat(clave, pagina, altura=420):
-    hist = st.session_state.setdefault(f"chat_{clave}", [])
+def _burbuja_html(texto):
+    t = escape(texto)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return t.replace("\n", "<br>")
+
+
+def _inyectar_estilos_gos():
+    st.markdown("""
+    <style>
+    /* Bolita flotante estilo Claro con colores Geriatría OS (#007AFF -> #0F9D7A) */
+    div[data-testid="stPopover"] {
+        position: fixed !important;
+        bottom: 22px !important;
+        right: 22px !important;
+        z-index: 99999 !important;
+        width: auto !important;
+    }
+    div[data-testid="stPopover"] > button {
+        width: 60px !important;
+        height: 60px !important;
+        border-radius: 50% !important;
+        background: linear-gradient(135deg, #007AFF 0%, #0F9D7A 100%) !important;
+        color: #FFFFFF !important;
+        border: 2px solid rgba(255,255,255,0.85) !important;
+        box-shadow: 0 8px 24px rgba(0, 122, 255, 0.38) !important;
+        font-size: 1.55rem !important;
+        padding: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease !important;
+    }
+    div[data-testid="stPopover"] > button:hover {
+        transform: scale(1.07) !important;
+        box-shadow: 0 10px 28px rgba(15, 157, 122, 0.48) !important;
+    }
+    div[data-testid="stPopover"] > button svg {
+        display: none !important;
+    }
+    div[data-testid="stPopoverBody"] {
+        width: 380px !important;
+        max-width: 92vw !important;
+        border-radius: 20px !important;
+        background: #FFFFFF !important;
+        border: 1px solid rgba(60, 60, 67, 0.12) !important;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18) !important;
+        padding: 0.7rem !important;
+    }
+    /* Cabecera y chat estilo WhatsApp con identidad Geriatría OS */
+    .gos-wa-hdr {
+        background: linear-gradient(135deg, #16325C 0%, #007AFF 65%, #0F9D7A 100%);
+        color: #FFFFFF;
+        padding: 11px 14px;
+        border-radius: 14px 14px 0 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .gos-wa-av {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.2);
+        border: 1.5px solid rgba(255,255,255,0.6);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+    .gos-wa-name { font-weight: 700; font-size: 0.94rem; line-height: 1.2; color: #FFFFFF; }
+    .gos-wa-stat { font-size: 0.74rem; color: #D1FAE5; font-weight: 500; }
+    .gos-wa-board {
+        background-color: #F2F2F7;
+        background-image: radial-gradient(rgba(0, 122, 255, 0.06) 1px, transparent 0);
+        background-size: 14px 14px;
+        padding: 10px;
+        border-radius: 0 0 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .gos-msg-in {
+        align-self: flex-start;
+        background: #FFFFFF;
+        color: #1C1C1E;
+        padding: 9px 12px;
+        border-radius: 4px 16px 16px 16px;
+        max-width: 86%;
+        font-size: 0.85rem;
+        line-height: 1.4;
+        border: 1px solid rgba(60,60,67,0.08);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .gos-msg-out {
+        align-self: flex-end;
+        background: #007AFF;
+        color: #FFFFFF;
+        padding: 9px 12px;
+        border-radius: 16px 4px 16px 16px;
+        max-width: 86%;
+        font-size: 0.85rem;
+        line-height: 1.4;
+        box-shadow: 0 2px 6px rgba(0,122,255,0.22);
+    }
+    .gos-time-in {
+        display: block;
+        text-align: right;
+        font-size: 0.67rem;
+        color: #8E8E93;
+        margin-top: 3px;
+    }
+    .gos-time-out {
+        display: block;
+        text-align: right;
+        font-size: 0.67rem;
+        color: rgba(255,255,255,0.82);
+        margin-top: 3px;
+    }
+    .gos-contact-card {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: #F2F2F7;
+        border: 1px solid rgba(60,60,67,0.1);
+        text-decoration: none !important;
+        color: #1C1C1E !important;
+        margin-bottom: 8px;
+        transition: all 0.15s ease;
+    }
+    .gos-contact-card:hover {
+        background: #E6F0FE;
+        border-color: #007AFF;
+        transform: translateY(-1px);
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+
+def _render_chat_whatsapp(clave, pagina, altura=295):
+    hist = st.session_state.setdefault("chat_global_wa", [])
     usados = st.session_state.get("chat_total", 0)
+
+    st.markdown(
+        "<div class='gos-wa-hdr'>"
+        "<div class='gos-wa-av'>🩺</div>"
+        "<div><div class='gos-wa-name'>Asistente Geriatría OS</div>"
+        "<div class='gos-wa-stat'>● En línea · Soporte y guía clínica</div></div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
     caja = st.container(height=altura)
     with caja:
-        if not hist:
-            st.caption("Pregúntame, por ejemplo: «¿cómo registro unos signos vitales?» o «¿qué hago si un abuelo se cae?»")
+        burbujas = [
+            "<div class='gos-wa-board'>"
+            "<div class='gos-msg-in'>¡Hola! 👋 Soy el asistente de <b>Geriatría OS</b>. "
+            "Pregúntame sobre cualquier función de la app, protocolos o cuidados del adulto mayor."
+            "<span class='gos-time-in'>Hoy</span></div>"
+        ]
         for m in hist:
-            with st.chat_message("user" if m["role"] == "user" else "assistant"):
-                st.markdown(m["content"])
+            es_u = m["role"] == "user"
+            cls = "gos-msg-out" if es_u else "gos-msg-in"
+            tcls = "gos-time-out" if es_u else "gos-time-in"
+            chk = " ✓✓" if es_u else ""
+            hora = escape(m.get("hora", ""))
+            burbujas.append(
+                f"<div class='{cls}'>{_burbuja_html(m['content'])}"
+                f"<span class='{tcls}'>{hora}{chk}</span></div>"
+            )
+        burbujas.append("</div>")
+        st.markdown("".join(burbujas), unsafe_allow_html=True)
+
     if usados >= MAX_MENSAJES_SESION:
-        st.warning("Llegaste al límite de preguntas de esta sesión. Cierra sesión y vuelve a entrar para seguir.")
+        st.warning("Límite de mensajes alcanzado en esta sesión.")
         return
-    q = st.chat_input("Escriba su duda…", key=f"ci_{clave}")
-    if q and q.strip():
-        hist.append({"role": "user", "content": q.strip()[:1500]})
-        with st.spinner("Pensando…"):
-            a = _responder(hist, pagina)
-        hist.append({"role": "assistant", "content": a})
-        st.session_state["chat_total"] = usados + 1
-        try:
-            N.log(st.session_state.get("usuario", ""), "CHATBOT", f"{pagina} · pregunta de {len(q)} caracteres", tipo="PANTALLA")
-        except Exception:
-            pass
-        st.rerun()
-    if hist and st.button("🧹 Borrar conversación", key=f"cl_{clave}"):
-        st.session_state[f"chat_{clave}"] = []
-        st.rerun()
+
+    with st.form(key=f"wa_form_{clave}", clear_on_submit=True):
+        c_in, c_btn = st.columns()
+        q = c_in.text_input("Mensaje", placeholder="Escribe tu mensaje...", label_visibility="collapsed")
+        enviado = c_btn.form_submit_button("➤", type="primary")
+        if enviado and q and q.strip():
+            txt_u = q.strip()[:1500]
+            hist.append({"role": "user", "content": txt_u, "hora": _hora_col()})
+            with st.spinner("Escribiendo..."):
+                resp = _responder(hist, pagina)
+            hist.append({"role": "assistant", "content": resp, "hora": _hora_col()})
+            st.session_state["chat_total"] = usados + 1
+            try:
+                N.log(st.session_state.get("usuario", "anonimo"), "CHATBOT", f"{pagina} · {len(txt_u)} chars", tipo="PANTALLA")
+            except Exception:
+                pass
+            st.rerun()
+
+    if hist:
+        if st.button("🗑️ Limpiar conversación", key=f"wa_clr_{clave}", use_container_width=True):
+            st.session_state["chat_global_wa"] = []
+            st.rerun()
+
+
+def _render_contacto_directo(pagina):
+    msg_wa = f"Hola equipo Geriatría OS, necesito ayuda desde la pantalla: {pagina}."
+    link_wa = "https://" + f"wa.me/{WA_SOPORTE}?text={requests.utils.quote(msg_wa)}"
+    link_mail1 = f"mailto:{CORREO_PRINCIPAL}?subject={requests.utils.quote('Soporte Geriatría OS')}&body={requests.utils.quote(msg_wa)}"
+    link_mail2 = f"mailto:{CORREO_SECUNDARIO}?subject={requests.utils.quote('Soporte Geriatría OS')}&body={requests.utils.quote(msg_wa)}"
+
+    st.markdown(f"""
+    <div style='padding: 4px 2px;'>
+        <div style='font-weight:700; font-size:0.96rem; color:#1C1C1E; margin-bottom:2px;'>Contacto directo Geriatría OS</div>
+        <div style='font-size:0.79rem; color:#8E8E93; margin-bottom:10px;'>Toca una opción para abrir WhatsApp, correo o llamada al instante:</div>
+        <a class='gos-contact-card' href='{link_wa}' target='_blank' rel='noopener'>
+            <div style='font-size:1.5rem;'>💬</div>
+            <div>
+                <div style='font-weight:700; font-size:0.88rem; color:#0F9D7A;'>WhatsApp Oficial · {WA_VISIBLE}</div>
+                <div style='font-size:0.75rem; color:#3C3C43;'>Abrir chat directo con soporte</div>
+            </div>
+        </a>
+        <a class='gos-contact-card' href='{link_mail1}' target='_blank' rel='noopener'>
+            <div style='font-size:1.5rem;'>✉️</div>
+            <div>
+                <div style='font-weight:700; font-size:0.88rem; color:#007AFF;'>{CORREO_PRINCIPAL}</div>
+                <div style='font-size:0.75rem; color:#3C3C43;'>Correo principal · Enviar mensaje</div>
+            </div>
+        </a>
+        <a class='gos-contact-card' href='{link_mail2}' target='_blank' rel='noopener'>
+            <div style='font-size:1.5rem;'>📩</div>
+            <div>
+                <div style='font-weight:700; font-size:0.88rem; color:#16325C;'>{CORREO_SECUNDARIO}</div>
+                <div style='font-size:0.75rem; color:#3C3C43;'>Correo alterno de atención</div>
+            </div>
+        </a>
+        <a class='gos-contact-card' href='tel:123'>
+            <div style='font-size:1.5rem;'>🚑</div>
+            <div>
+                <div style='font-weight:700; font-size:0.88rem; color:#DC2626;'>Línea de Emergencias · 123</div>
+                <div style='font-size:0.75rem; color:#3C3C43;'>Urgencias médicas Colombia (24/7)</div>
+            </div>
+        </a>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+def widget_flotante(pagina="Inicio"):
+    """Bolita flotante estilo Claro en la esquina inferior derecha en todas las pestañas."""
+    _inyectar_estilos_gos()
+    with st.popover("💬", help="Asistente y Contacto Geriatría OS"):
+        tab_chat, tab_cont = st.tabs(["💬 Asistente", "📞 Contacto"])
+        with tab_chat:
+            _render_chat_whatsapp(f"pop_{pagina}", pagina, altura=285)
+        with tab_cont:
+            _render_contacto_directo(pagina)
 
 
 def pagina_chatbot():
-    U.banner("Hub", "Asistente", "Pregunte cómo usar la app o dudas de cuidado. No reemplaza al médico ni a los protocolos.")
-    _chat("pagina", "Asistente", altura=480)
-    with st.expander("🔧 ¿No responde la IA? Probar conexión"):
-        if st.button("Probar ahora", key="diag_ia"):
-            st.write(diagnostico())
-
-
-def ayuda_contextual(pagina):
-    """Recuadro al final de cada pantalla: el asistente sabe en qué pantalla está el usuario."""
-    if pagina in ("Chatbot",):
-        return
-    with st.expander("💬 ¿Dudas con esta pantalla? Pregúntale al asistente"):
-        _chat(f"ctx_{pagina}", pagina, altura=300)
+    """Vista completa del Asistente y Contacto desde el menú."""
+    U.banner("Hub", "Asistente y Contacto", "Chat inteligente Geriatría OS y líneas directas de atención.")
+    _inyectar_estilos_gos()
+    c1, c2 = st.columns([3, 2])
+    with c1:
+        _render_chat_whatsapp("full", "Asistente", altura=430)
+    with c2:
+        _render_contacto_directo("Asistente")

@@ -572,8 +572,7 @@ RUTAS["Chatbot"] = CB.pagina_chatbot
 
 try:
     RUTAS[PAG]()
-    if not ES_OWNER:
-        CB.ayuda_contextual(PAG)
+    CB.widget_flotante(PAG)
 except N.ErrorNube as err:
     st.error(f"⚠️ Problema con la bóveda de datos: {err}")
     st.caption("Sus datos no se perdieron. Espere unos segundos y vuelva a intentar la acción.")
