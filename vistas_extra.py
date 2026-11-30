@@ -222,6 +222,7 @@ def pagina_directorio():
 # PROPIETARIO · Marketplace (productos, órdenes, comisión)
 # ══════════════════════════════════════════════════════════════
 def pagina_marketplace():
+    import marketplace_pro as MP
     _exigir_owner()
     U.banner("Owner", "Marketplace", f"Vendedores y compradores conectados. Comisión actual: {N.cop(X.COMISION_FIJA_COP)} por venta.")
     t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
@@ -318,10 +319,16 @@ def pagina_marketplace():
 
                     if "Liquidado" not in str(o_sel.get("Estado_Pago", "")):
                         b1, b2 = st.columns(2)
-                        if b1.button("✅ Confirmar pago recibido en custodia", type="primary", use_container_width=True, key="own_ok_p"):
-                            MP.actualizar_orden_campo(sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
-                            U.flash("ok", "✅ Pago confirmado.")
-                            st.rerun()
+                        if "Pendiente" in str(o_sel.get("Estado_Pago", "")) or "verificacion" in str(o_sel.get("Estado_Pago", "")).lower():
+                            if b1.button("✅ Confirmar pago recibido", type="primary", use_container_width=True, key="own_ok_p"):
+                                MP.actualizar_orden_campo(sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
+                                U.flash("ok", "✅ Pago confirmado.")
+                                st.rerun()
+                        elif "Entregado" not in str(o_sel.get("Estado_Envio", "")):
+                            if b1.button("📦 Marcar entregado (por rastreo de guía)", type="primary", use_container_width=True, key="own_ent_guia"):
+                                MP.actualizar_orden_campo(sel, {"Estado_Envio": "Entregado (Verificado por guía)"})
+                                U.flash("ok", "📦 Orden marcada como entregada y lista para pagar al vendedor.")
+                                st.rerun()
                         with b2.expander("💸 Adjudicar pago al vendedor y subir soporte"):
                             sop_v = st.file_uploader("Captura de transferencia al vendedor", type=["png", "jpg", "jpeg", "webp"], key="own_sop_v2")
                             if st.button("📤 Adjudicar pago y enviar factura al vendedor", type="primary", key="own_liq_v2"):
@@ -413,6 +420,7 @@ def pagina_directorio():
 # PROPIETARIO · Marketplace (productos, órdenes, comisión)
 # ══════════════════════════════════════════════════════════════
 def pagina_marketplace():
+    import marketplace_pro as MP
     _exigir_owner()
     U.banner("Owner", "Marketplace", f"Vendedores y compradores conectados. Comisión actual: {N.cop(X.COMISION_FIJA_COP)} por venta.")
     t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
@@ -604,6 +612,7 @@ def pagina_directorio():
 # PROPIETARIO · Marketplace (productos, órdenes, comisión)
 # ══════════════════════════════════════════════════════════════
 def pagina_marketplace():
+    import marketplace_pro as MP
     _exigir_owner()
     U.banner("Owner", "Marketplace", f"Vendedores y compradores conectados. Comisión actual: {N.cop(X.COMISION_FIJA_COP)} por venta.")
     t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])

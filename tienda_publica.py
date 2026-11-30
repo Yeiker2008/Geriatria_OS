@@ -315,15 +315,17 @@ def _render_mis_ordenes():
                         url_c = MP.subir_archivo_drive(b_img, f"COMP_{o['ID']}.jpg", mime, subcarpeta="Comprobantes")
                         info_pago = f"En verificacion | {b_sel} | Titular:{tit_pago.strip()} | Cta:{cta_orig.strip()}"
                         MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": info_pago, "Comprobante_URL": url_c})
-                    st.success("✅ ¡Comprobante recibido! En breve confirmamos tu pago para que el vendedor despache.")
+                    MP.limpiar_cache_mk()
+                    st.success("✅ ¡Comprobante recibido! En breve confirmamos tu pago.")
                     st.rerun()
 
     if "Despachado" in ee:
         st.markdown("##### ⭐ ¿Ya recibiste tu pedido en buen estado?")
         est = st.select_slider("Califica tu experiencia", options=["⭐ 1", "⭐⭐ 2", "⭐⭐⭐ 3", "⭐⭐⭐⭐ 4", "⭐⭐⭐⭐⭐ 5"], value="⭐⭐⭐⭐⭐ 5", key=f"star_{o['ID']}")
-        if st.button("✅ Confirmar entrega y liberar pago al vendedor", type="primary", use_container_width=True):
+        if st.button("✅ Confirmar que recibí mi paquete", type="primary", use_container_width=True):
             MP.actualizar_orden_campo(o["ID"], {"Estado_Envio": f"Entregado ({est})"})
-            st.success("🎉 ¡Entrega confirmada! Gracias por comprar con protección VitalMarket.")
+            MP.limpiar_cache_mk()
+            st.success("🎉 ¡Entrega confirmada! Muchas gracias por tu compra en VitalMarket.")
             st.rerun()
 
 
