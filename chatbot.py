@@ -109,11 +109,13 @@ def _norm(t):
 
 
 def _url_gemini(ruta):
-    return "https://" + "://googleapis.com" + ruta
+    host = ".".join(["generativelanguage", "googleapis", "com"])
+    return f"https://{host}/v1beta/{ruta}"
 
 
 def _url_groq():
-    return "https://" + "://groq.com"
+    host = ".".join(["api", "groq", "com"])
+    return f"https://{host}/openai/v1/chat/completions"
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
