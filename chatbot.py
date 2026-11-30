@@ -141,42 +141,41 @@ def _historial_limpio(hist):
     return rec
 
 
+def _llamar_gemini_api(mod, payload, key):
+    url = _url_gemini(f"models/{mod}:generateContent")
+    # Intento 1: header x-goog-api-key
+    r = requests.post(url, headers={"x-goog-api-key": key, "Content-Type": "application/json"}, json=payload, timeout=TIMEOUT)
+    if r.status_code == 200:
+        return r
+    # Intento 2: query param ?key=
+    r2 = requests.post(f"{url}?key={key}", headers={"Content-Type": "application/json"}, json=payload, timeout=TIMEOUT)
+    return r2 if r2.status_code == 200 else r
+
+
 def _gemini(historial, system):
     key = _secreto("gemini_api_key")
     if not key:
         return None
     disp = _modelos_gemini(key)
-    pref = [m for m in [_secreto("gemini_modelo"), "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"] if m]
+    pref = [m for m in [_secreto("gemini_modelo"), "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview"] if m]
     modelos = [m for m in pref if not disp or m in disp] + [m for m in disp if m not in pref][:4]
     if not modelos:
-        modelos = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]
-
+        modelos = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]
     cuerpo = {
         "system_instruction": {"parts": [{"text": system}]},
-        "contents": [
-            {"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]}
-            for m in _historial_limpio(historial)
-        ],
+        "contents": [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]} for m in _historial_limpio(historial)],
         "generationConfig": {"maxOutputTokens": MAX_TOKENS, "temperature": 0.65},
     }
     for mod in modelos:
         try:
-            r = requests.post(
-                _url_gemini(f"models/{mod}:generateContent"),
-                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                json=cuerpo,
-                timeout=TIMEOUT,
-            )
-            if r.status_code != 200:
-                continue
-            cands = r.json().get("candidates") or []
-            if not cands:
-                continue
-            primero = next(iter(cands))
-            partes = primero.get("content", {}).get("parts", [])
-            txt_out = "".join(p.get("text", "") for p in partes).strip()
-            if txt_out:
-                return txt_out
+            r = _llamar_gemini_api(mod, cuerpo, key)
+            if r.status_code == 200:
+                cands = r.json().get("candidates") or []
+                if cands:
+                    partes = next(iter(cands)).get("content", {}).get("parts", [])
+                    txt_out = "".join(p.get("text", "") for p in partes).strip()
+                    if txt_out:
+                        return txt_out
         except Exception:
             continue
     return None
@@ -187,25 +186,12 @@ def _groq(historial, system):
     if not key:
         return None
     try:
-        msgs = [{"role": "system", "content": system}] + [
-            {"role": m["role"], "content": m["content"]} for m in _historial_limpio(historial)
-        ]
-        r = requests.post(
-            _url_groq(),
-            headers={"Authorization": f"Bearer {key}"},
-            json={
-                "model": _secreto("groq_modelo") or GROQ_MODELO,
-                "messages": msgs,
-                "max_tokens": MAX_TOKENS,
-                "temperature": 0.65,
-            },
-            timeout=TIMEOUT,
-        )
+        msgs = [{"role": "system", "content": system}] + [{"role": m["role"], "content": m["content"]} for m in _historial_limpio(historial)]
+        r = requests.post(_url_groq(), headers={"Authorization": f"Bearer {key}"}, json={"model": _secreto("groq_modelo") or GROQ_MODELO, "messages": msgs, "max_tokens": MAX_TOKENS, "temperature": 0.65}, timeout=TIMEOUT)
         if r.status_code == 200:
             choices = r.json().get("choices") or []
             if choices:
-                primero = next(iter(choices))
-                return (primero.get("message", {}).get("content") or "").strip() or None
+                return (next(iter(choices)).get("message", {}).get("content") or "").strip() or None
     except Exception:
         pass
     return None
@@ -214,21 +200,22 @@ def _groq(historial, system):
 def diagnostico():
     key = _secreto("gemini_api_key")
     if not key:
-        return "❌ Falta gemini_api_key en Secrets de Streamlit."
-    disp = _modelos_gemini(key)
-    for mod in (disp[:4] or ["gemini-2.0-flash", "gemini-2.5-flash"]):
+        return "❌ No se encontró gemini_api_key en Secrets."
+    prefijo = key[:8] + "..."
+    detalles = [f"Llave detectada: **{prefijo}** (longitud {len(key)})"]
+    for mod in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"):
         try:
-            r = requests.post(
-                _url_gemini(f"models/{mod}:generateContent"),
-                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                json={"contents": [{"role": "user", "parts": [{"text": "ok"}]}]},
-                timeout=TIMEOUT,
-            )
+            r = _llamar_gemini_api(mod, {"contents": [{"role": "user", "parts": [{"text": "Di ok"}]}]}, key)
             if r.status_code == 200:
-                return f"✅ IA activa con {mod} ({len(disp)} modelos disponibles)."
-        except Exception:
-            continue
-    return "❌ La llave gemini_api_key no respondió (revisa cuota o validez en Google AI Studio)."
+                return f"✅ **Conectado con {mod}** ({prefijo}). La IA está operativa."
+            try:
+                err_msg = r.json().get("error", {}).get("message", "")[:180]
+            except Exception:
+                err_msg = r.text[:180]
+            detalles.append(f"❌ {mod}: HTTP {r.status_code} · {err_msg}")
+        except Exception as e:
+            detalles.append(f"❌ {mod}: {type(e).__name__}")
+    return "\n\n".join(detalles)
 
 
 def _responder(historial, pagina):

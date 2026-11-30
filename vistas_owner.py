@@ -372,7 +372,7 @@ def pagina_pagos():
 def pagina_owner_sistema():
     _exigir_owner()
     U.banner("Owner", "Sistema", "Conexión con Google, configuración y auditoría del panel.")
-    t1, t2 = st.tabs(["🔌 Conexión", "🧾 Auditoría"])
+    t1, t2, t3 = st.tabs(["🔌 Conexión", "🧾 Auditoría", "🤖 Asistente IA"])
     with t1:
         e = N.estado_control()
         if e["conectado"]:
@@ -400,3 +400,21 @@ def pagina_owner_sistema():
                 st.code(f'password_hash = "{N.hash_pw(pw)}"', language="toml")
     with t2:
         U.tabla(N.leer("logs_control").sort_values("Fecha_Hora", ascending=False).head(300))
+
+
+    with t3:
+        st.markdown("##### 🤖 Diagnóstico y alertas del Asistente IA")
+        st.caption("Verifica aquí la conexión con Google Gemini / Groq y revisa alertas técnicas privadas.")
+        if st.button("🔧 Probar conexión con Gemini ahora", type="primary", key="owner_diag_ia"):
+            import chatbot as CB
+            st.markdown(CB.diagnostico())
+        try:
+            lg = N.leer("logs")
+            if not lg.empty and "Accion" in lg.columns:
+                fl = lg[lg["Accion"].str.contains("CHATBOT", na=False)].tail(25)
+                if fl.empty:
+                    st.success("✅ Sin alertas recientes del asistente.")
+                else:
+                    U.tabla(fl.iloc[::-1])
+        except Exception:
+            pass
