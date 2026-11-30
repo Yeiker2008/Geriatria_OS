@@ -274,7 +274,7 @@ def pagina_marketplace():
             if not vd_all.empty:
                 fv = vd_all[(vd_all.get("ID", "") == o_sel.get("ID_Vendedor", "")) | (vd_all.get("Nombre_Tienda", "") == o_sel.get("Vendedor", ""))]
                 if not fv.empty:
-                    cta_v = str(next(iter(fv.to_dict("records"))).get("Cuenta_Pago", cta_v)).split("|").strip()
+                    cta_v = str(next(iter(fv.to_dict("records"))).get("Cuenta_Pago", cta_v)).split("|")[0].strip()
             with st.container(border=True):
                 c1, c2, c3 = st.columns(3)
                 c1.metric("💵 Pagó el comprador", N.cop(N._num(o_sel.get("Total", 0))))
