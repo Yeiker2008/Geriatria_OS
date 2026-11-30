@@ -227,7 +227,7 @@ def _render_mis_ordenes():
         rec = MP.cuentas_recaudo()
         st.markdown(f"##### 🏦 Elige tu banco / billetera en **{pais_p}** para pagar en custodia:")
         bcols = st.columns(len(bancos))
-        b_sel = st.session_state.setdefault("vm_banco_pay", bancos["nombre"])
+        b_sel = st.session_state.setdefault("vm_banco_pay", next(iter(bancos))["nombre"])
         for idx_b, b_it in enumerate(bancos):
             if bcols[idx_b].button(f"{b_it['icon']} {b_it['nombre']}", type="primary" if b_sel == b_it["nombre"] else "secondary", use_container_width=True, key=f"bpay_{idx_b}"):
                 st.session_state["vm_banco_pay"] = b_it["nombre"]
@@ -288,7 +288,7 @@ def _render_acceso_cuenta():
         p_sel = st.selectbox("País (configura automáticamente tu moneda y bancos disponibles)", list(MP.GEOGRAFIA_MONEDA.keys()), key="reg_pais_sel")
         info_p = MP.GEOGRAFIA_MONEDA[p_sel]
         bancos_p = MP.bancos_de_pais(p_sel)
-        b_reg = st.session_state.setdefault("reg_banco_sel", bancos_p["nombre"])
+        b_reg = st.session_state.setdefault("reg_banco_sel", next(iter(bancos_p))["nombre"])
         st.markdown(f"**Selecciona tu banco o billetera principal en {p_sel}** *(Moneda: {info_p['moneda']})*:")
         bcols = st.columns(len(bancos_p))
         for ib, bit in enumerate(bancos_p):
