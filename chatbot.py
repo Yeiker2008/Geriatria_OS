@@ -245,9 +245,7 @@ def _responder(historial, pagina):
     dentro_app = bool(st.session_state.get("auth"))
     alias = st.session_state.get("alias", "") if dentro_app else ""
     saludo_ctx = f"Usuario actual: {alias}." if alias else "Usuario visitante."
-    system = f"{REGLAS_APP if dentro_app else REGLAS_PUBLICO}
-
-{saludo_ctx} Pantalla actual: {pagina or 'Inicio'}."
+    system = f"{REGLAS_APP if dentro_app else REGLAS_PUBLICO}\n\n{saludo_ctx} Pantalla actual: {pagina or 'Inicio'}."
 
     for fn in (_gemini, _groq):
         txt_r = fn(historial, system)
