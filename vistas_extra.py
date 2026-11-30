@@ -29,33 +29,69 @@ def _es_admin():
 # GERIÁTRICO · Protocolos y emergencias
 # ══════════════════════════════════════════════════════════════
 def pagina_protocolos():
-    U.banner("Admin", "Protocolos y emergencias", "Protocolos según su ciudad o la entidad de salud que los exija, y números de emergencia.")
+    LT, GT = chr(60), chr(62)
+    U.banner("Admin", "Protocolos y emergencias", "Guías clínicas estandarizadas y líneas de respuesta inmediata.")
     a, b = st.columns(2)
     ciudad = a.text_input("Ciudad", value=st.session_state.get("ciudad_geri", "Bogotá"), key="pe_ciudad")
-    entidad = b.text_input("Entidad que lo exige (EPS, Secretaría de Salud…) — opcional", key="pe_entidad")
+    entidad = b.text_input("Entidad reguladora (EPS, Secretaría de Salud…) — opcional", key="pe_entidad")
     st.session_state["ciudad_geri"] = ciudad.strip()
-    t1, t2 = st.tabs(["📋 Protocolos", "🚨 Números de emergencia"])
+    t1, t2 = st.tabs(["📋 Protocolos Clínicos", "🚨 Líneas de Emergencia"])
+
+    colores_cat = {
+        "Emergencia médica": ("#DC2626", "#FEE2E2", "🚑"),
+        "Caídas": ("#EA580C", "#FFEDD5", "⚠️"),
+        "Úlceras por presión": ("#007AFF", "#E6F0FE", "🩹"),
+        "Medicamentos": ("#0F9D7A", "#E3F6EF", "💊"),
+        "Evacuación": ("#D97706", "#FEF3C7", "🧯"),
+        "Infecciones": ("#7C3AED", "#EDE9FE", "🛡️"),
+        "General": ("#16325C", "#E8EEF7", "📘"),
+    }
 
     with t1:
         cats = ["General", "Caídas", "Úlceras por presión", "Emergencia médica", "Evacuación", "Medicamentos", "Infecciones", "Otro"]
-        cat = st.selectbox("Categoría", ["Todas"] + cats, key="pe_cat")
+        cat = st.selectbox("Filtrar por especialidad o área", ["Todas"] + cats, key="pe_cat")
         lista = PB.protocolos_con_base(ciudad.strip(), entidad.strip(), "" if cat == "Todas" else cat)
+
+        if any(p.get("_es_plantilla") for p in lista):
+            c_info, c_btn = st.columns([3, 1.4])
+            c_info.info("📚 Visualizando los **protocolos base estándar** de Geriatría OS.")
+            if _es_admin() and c_btn.button("📥 Adoptar en mi sede", type="primary", key="pe_seed_proto", **KW):
+                n_creados = PB.sembrar_protocolos_base(st.session_state.usuario, ciudad.strip())
+                U.flash("ok", f"✅ Se guardaron {n_creados} protocolos en su sede.")
+                st.rerun()
+
         if not lista:
-            U.vacio("Sin protocolos", "Aún no hay protocolos para esta ciudad/entidad.") if hasattr(U, "vacio") else st.info("Sin protocolos para este filtro.")
-        for p in lista:
-            with st.expander(f"{p['Titulo']} · {p['Categoria']}" + (f" · {p['Entidad']}" if p["Entidad"] else "")):
+            st.info("No hay protocolos registrados para este filtro.")
+        else:
+            for p in lista:
+                col_p, bg_p, ico_p = colores_cat.get(p.get("Categoria", "General"), ("#007AFF", "#E6F0FE", "📋"))
+                ent_txt = f" · {h(p['Entidad'])}" if p.get("Entidad") else ""
+                base_badge = " · Estándar OS" if p.get("_es_plantilla") else f" · v{h(str(p.get('Version', '1')))}"
+                card_hdr = (
+                    f"{LT}div style='background:#FFFFFF;border-radius:18px;padding:16px 18px;margin-bottom:10px;"
+                    f"border-left:5px solid {col_p};box-shadow:0 3px 14px rgba(0,0,0,0.04);'{GT}"
+                    f"{LT}div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;'{GT}"
+                    f"{LT}span style='background:{bg_p};color:{col_p};font-weight:700;font-size:0.75rem;padding:4px 10px;border-radius:999px;'{GT}"
+                    f"{ico_p} {h(p.get('Categoria', 'General'))}{ent_txt}{LT}/span{GT}"
+                    f"{LT}span style='font-size:0.74rem;color:#8E8E93;font-weight:600;'{GT}{h(p.get('Ciudad', 'Todas'))}{base_badge}{LT}/span{GT}"
+                    f"{LT}/div{GT}"
+                    f"{LT}div style='font-size:1.05rem;font-weight:700;color:#1C1C1E;letter-spacing:-0.01em;'{GT}{h(p['Titulo'])}{LT}/div{GT}"
+                    f"{LT}/div{GT}"
+                )
+                st.markdown(card_hdr, unsafe_allow_html=True)
                 st.markdown(p["Contenido"])
-                st.caption(f"Versión {p['Version']} · {p['Autor']} · {p['Fecha_Hora']}")
+                st.markdown(f"{LT}hr style='border:none;border-top:1px solid rgba(60,60,67,0.08);margin:8px 0 16px;'{GT}", unsafe_allow_html=True)
+
         if _es_admin():
             v = U.ver("pe_proto")
             with st.form(f"form_proto_{v}"):
-                st.markdown("##### ➕ Añadir protocolo")
-                tit = st.text_input("Título", key=f"pp_t_{v}")
+                st.markdown("##### ➕ Crear nuevo protocolo institucional")
+                tit = st.text_input("Título del protocolo", key=f"pp_t_{v}")
                 c1, c2, c3 = st.columns(3)
                 cat_n = c1.selectbox("Categoría", cats, key=f"pp_c_{v}")
                 ciu_n = c2.text_input("Ciudad (vacío = todas)", value=ciudad.strip(), key=f"pp_ci_{v}")
                 ent_n = c3.text_input("Entidad (vacío = todas)", value=entidad.strip(), key=f"pp_e_{v}")
-                txt = st.text_area("Contenido (admite Markdown)", height=220, key=f"pp_x_{v}")
+                txt = st.text_area("Pasos y contenido clínico", height=180, key=f"pp_x_{v}")
                 if st.form_submit_button("GUARDAR PROTOCOLO", type="primary", **KW):
                     if not tit.strip() or not txt.strip():
                         st.error("Título y contenido son obligatorios.")
@@ -70,28 +106,48 @@ def pagina_protocolos():
         em = PB.emergencias_con_base(ciudad.strip())
         if not em:
             st.info("No hay números cargados para esta ciudad.")
-            if _es_admin() and st.button("Cargar números base", key="pe_seed"):
-                X.sembrar_emergencias(ciudad.strip())
-                st.rerun()
-        for e in em:
-            st.markdown(f"🚨 **{h(e['Servicio'])}** — [{h(e['Telefono'])}](tel:{h(e['Telefono'])})" + (f" · {h(e['Notas'])}" if e["Notas"] else ""),
-                        unsafe_allow_html=True)
-        st.caption("Verifique siempre los números vigentes con su Secretaría de Salud local.")
+        else:
+            for i in range(0, len(em), 2):
+                cols = st.columns(2)
+                for col, e in zip(cols, em[i:i+2]):
+                    tel_clean = "".join(c for c in str(e["Telefono"]) if c.isdigit() or c == "+")
+                    es_crit = str(e["Telefono"]).strip() in ("123", "119", "132")
+                    accent = "#DC2626" if es_crit else "#007AFF"
+                    badge_bg = "#FEE2E2" if es_crit else "#E6F0FE"
+                    nota = h(e.get("Notas", "")) or "Atención inmediata"
+                    card_em = (
+                        f"{LT}div style='background:#FFFFFF;border-radius:18px;padding:16px;margin-bottom:12px;"
+                        f"border:1px solid rgba(60,60,67,0.1);box-shadow:0 3px 12px rgba(0,0,0,0.04);'{GT}"
+                        f"{LT}div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;'{GT}"
+                        f"{LT}span style='background:{badge_bg};color:{accent};font-size:0.72rem;font-weight:700;padding:3px 9px;border-radius:999px;'{GT}"
+                        f"📍 {h(e.get('Ciudad', 'Nacional'))}{LT}/span{GT}"
+                        f"{LT}span style='font-size:1.35rem;font-weight:800;color:{accent};'{GT}{h(e['Telefono'])}{LT}/span{GT}"
+                        f"{LT}/div{GT}"
+                        f"{LT}div style='font-weight:700;font-size:0.96rem;color:#1C1C1E;margin-bottom:3px;'{GT}{h(e['Servicio'])}{LT}/div{GT}"
+                        f"{LT}div style='font-size:0.78rem;color:#8E8E93;margin-bottom:12px;'{GT}{nota}{LT}/div{GT}"
+                        f"{LT}a href='tel:{tel_clean}' style='display:block;text-align:center;background:{accent};color:#FFFFFF;"
+                        f"font-weight:700;font-size:0.88rem;padding:10px 12px;border-radius:12px;text-decoration:none;'{GT}"
+                        f"📞 Llamar ahora · {h(e['Telefono'])}{LT}/a{GT}"
+                        f"{LT}/div{GT}"
+                    )
+                    col.markdown(card_em, unsafe_allow_html=True)
+
+        st.caption("Verifique siempre las líneas locales vigentes con su Secretaría de Salud.")
         if _es_admin():
             v = U.ver("pe_em")
             with st.form(f"form_em_{v}"):
-                st.markdown("##### ➕ Añadir número")
+                st.markdown("##### ➕ Añadir línea de emergencia")
                 a, b = st.columns(2)
-                sv = a.text_input("Servicio (ej: Ambulancia clínica X)", key=f"em_s_{v}")
+                sv = a.text_input("Entidad o servicio (ej: Ambulancia EPS)", key=f"em_s_{v}")
                 tl = b.text_input("Teléfono", key=f"em_t_{v}")
-                nt = st.text_input("Notas (opcional)", key=f"em_n_{v}")
-                if st.form_submit_button("GUARDAR NÚMERO", type="primary", **KW):
+                nt = st.text_input("Detalle o cobertura (opcional)", key=f"em_n_{v}")
+                if st.form_submit_button("GUARDAR LÍNEA", type="primary", **KW):
                     if not sv.strip() or not tl.strip():
                         st.error("Servicio y teléfono son obligatorios.")
                     else:
                         N.agregar("emergencias", {"ID": N.nueva_id("EM"), "Ciudad": ciudad.strip(), "Servicio": sv.strip(), "Telefono": tl.strip(),
                                                   "Notas": nt.strip(), "Orden": len(em), "Activo": "SI"})
-                        U.flash("ok", "✅ Número añadido.")
+                        U.flash("ok", "✅ Línea añadida.")
                         U.nueva_version("pe_em")
                         st.rerun()
 
