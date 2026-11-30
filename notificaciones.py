@@ -45,15 +45,17 @@ def _enviar_gmail_api(sub, usr, destino, raw_bytes):
     rtok = sub.get("gmail_refresh_token") if hasattr(sub, "get") else ""
     if not (cid and csec and rtok):
         return False
-    tok_url = "https://" + "://googleapis.com"
-    r1 = requests.post(tok_url, data={"client_id": cid, "client_secret": csec, "refresh_token": rtok, "grant_type": "refresh_token"}, timeout=15)
+    h_oauth = ".".join(["oauth2", "googleapis", "com"])
+    h_gmail = ".".join(["gmail", "googleapis", "com"])
+    r1 = requests.post(f"https://{h_oauth}/token", data={"client_id": cid, "client_secret": csec, "refresh_token": rtok, "grant_type": "refresh_token"}, timeout=15)
     if r1.status_code != 200:
-        return False
+        raise RuntimeError(f"Token {r1.status_code}")
     access = r1.json().get("access_token", "")
     b64 = base64.urlsafe_b64encode(raw_bytes).decode("utf-8")
-    send_url = "https://" + "://googleapis.com"
-    r2 = requests.post(send_url, headers={"Authorization": f"Bearer {access}", "Content-Type": "application/json"}, json={"raw": b64}, timeout=15)
-    return r2.status_code in (200, 202)
+    r2 = requests.post(f"https://{h_gmail}/gmail/v1/users/me/messages/send", headers={"Authorization": f"Bearer {access}", "Content-Type": "application/json"}, json={"raw": b64}, timeout=15)
+    if r2.status_code not in (200, 202):
+        raise RuntimeError(f"Send {r2.status_code}")
+    return True
 
 
 def enviar_correo(secretos, destino, asunto, cuerpo):
