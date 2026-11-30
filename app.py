@@ -170,43 +170,38 @@ def _login():
 def pantalla_login():
     U.inyectar_css("Admin")
     S.inyectar_tema()
-    _, col_l, col_r, _ = st.columns([0.25, 1.15, 1.05, 0.25], gap="large")
-    with col_l:
+    LT, GT = chr(60), chr(62)
+
+    # Barra superior limpia con accesos directos independientes
+    _, top_c, _ = st.columns([0.5, 1.4, 0.5])
+    with top_c:
+        nav_html = (
+            f"{LT}div style='display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 18px;'{GT}"
+            f"{LT}a href='?vista=tienda' target='_self' style='background:#FFFFFF;border:1px solid rgba(0,122,255,0.2);border-radius:16px;padding:12px 8px;text-align:center;text-decoration:none;color:#007AFF;font-weight:700;font-size:0.84rem;box-shadow:0 3px 12px rgba(0,0,0,0.04);'{GT}🛍️ Marketplace{LT}br{GT}{LT}span style='font-weight:500;font-size:0.7rem;color:#64748B;'{GT}Comprar o vender{LT}/span{GT}{LT}/a{GT}"
+            f"{LT}a href='?vista=directorio' target='_self' style='background:#FFFFFF;border:1px solid rgba(15,157,122,0.22);border-radius:16px;padding:12px 8px;text-align:center;text-decoration:none;color:#0F9D7A;font-weight:700;font-size:0.84rem;box-shadow:0 3px 12px rgba(0,0,0,0.04);'{GT}🏥 Directorio{LT}br{GT}{LT}span style='font-weight:500;font-size:0.7rem;color:#64748B;'{GT}Hogares geriátricos{LT}/span{GT}{LT}/a{GT}"
+            f"{LT}a href='?vista=familia' target='_self' style='background:#FFFFFF;border:1px solid rgba(142,91,217,0.22);border-radius:16px;padding:12px 8px;text-align:center;text-decoration:none;color:#7C3AED;font-weight:700;font-size:0.84rem;box-shadow:0 3px 12px rgba(0,0,0,0.04);'{GT}👨‍👩‍👧 Familias{LT}br{GT}{LT}span style='font-weight:500;font-size:0.7rem;color:#64748B;'{GT}Portal acudientes{LT}/span{GT}{LT}/a{GT}"
+            f"{LT}/div{GT}"
+        )
+        st.markdown(nav_html, unsafe_allow_html=True)
+
+    # Tarjeta de Login 100% centrada y limpia
+    _, col_c, _ = st.columns([0.65, 1.1, 0.65])
+    with col_c:
         st.markdown(
-            "<div class='login-hero'>"
-            "<div style='display:inline-block;background:rgba(255,255,255,.14);padding:5px 12px;border-radius:999px;font-size:.75rem;font-weight:800;letter-spacing:.06em;margin-bottom:16px'>CLINICAL CLOUD SAAS · COLOMBIA</div>"
-            "<h1 style='color:#FFFFFF;font-size:2.2rem;margin:0 0 12px;line-height:1.15'>Gestión clínica y operativa para hogares geriátricos</h1>"
-            "<p style='color:#CBD5E1;font-size:.98rem;line-height:1.55;margin-bottom:22px'>Control integral de residentes, Kardex de medicación, signos vitales, notas SOAPIE inalterables y comunicación automática con familias.</p>"
-            "<div style='display:grid;gap:10px;font-size:.88rem;color:#E2E8F0'>"
-            "<div>✓ <b>Historia clínica inmutable</b> con firma HMAC-SHA256</div>"
-            "<div>✓ <b>Aislamiento multi-sede</b> y respaldo legal Ley 1581 / Res. 1995</div>"
-            "<div>✓ <b>Alertas en tiempo real</b> y reportes semanales a acudientes</div>"
-            "</div></div>",
+            f"{LT}div class='login-panel'{GT}"
+            f"{LT}h2 style='margin:0 0 4px;color:#0F172A;font-size:1.5rem;text-align:center;'{GT}Geriatría OS{LT}/h2{GT}"
+            f"{LT}p style='color:#64748B;font-size:0.88rem;margin:0 0 16px;text-align:center;'{GT}Acceso institucional para sedes y equipo clínico{LT}/p{GT}",
             unsafe_allow_html=True,
         )
-    with col_r:
-        st.markdown("<div class='login-panel'><h2 style='margin:0 0 4px;color:#0F172A;font-size:1.5rem'>Iniciar sesión</h2>"
-                    "<p style='color:#64748B;font-size:.88rem;margin:0 0 14px'>Ingrese sus credenciales institucionales</p>", unsafe_allow_html=True)
         aviso = st.session_state.pop("_aviso_login", None)
         if aviso:
             st.error(aviso)
         _login()
-        st.markdown("<div style='margin-top:14px;text-align:center;font-size:.85rem;line-height:2'>"
-                    "<a href='?vista=familia' target='_self'>👨‍👩‍👧 Portal de familias</a> &nbsp;·&nbsp; "
-                    "<a href='?vista=directorio' target='_self'>🏘 Buscar un hogar</a> &nbsp;·&nbsp; "
-                    "<a href='?vista=tienda' target='_self'>🛍 Marketplace</a></div>", unsafe_allow_html=True)
-        LT, GT = chr(60), chr(62)
-        cards_pub = (
-            f"{LT}div style='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;'{GT}"
-            f"{LT}a href='?vista=tienda' target='_self' style='background:#EFF6FF;border:1px solid #BFDBFE;border-radius:14px;padding:10px 6px;text-align:center;text-decoration:none;color:#1D4ED8;font-weight:700;font-size:0.78rem;'{GT}🛍️ Marketplace{LT}br{GT}{LT}span style='font-weight:500;font-size:0.68rem;color:#475569;'{GT}Comprar / Vender{LT}/span{GT}{LT}/a{GT}"
-            f"{LT}a href='?vista=directorio' target='_self' style='background:#ECFDF5;border:1px solid #A7F3D0;border-radius:14px;padding:10px 6px;text-align:center;text-decoration:none;color:#047857;font-weight:700;font-size:0.78rem;'{GT}🏥 Directorio{LT}br{GT}{LT}span style='font-weight:500;font-size:0.68rem;color:#475569;'{GT}Buscar hogares{LT}/span{GT}{LT}/a{GT}"
-            f"{LT}a href='?vista=familia' target='_self' style='background:#F5F3FF;border:1px solid #DDD6FE;border-radius:14px;padding:10px 6px;text-align:center;text-decoration:none;color:#6D28D9;font-weight:700;font-size:0.78rem;'{GT}👨‍👩‍👧 Familias{LT}br{GT}{LT}span style='font-weight:500;font-size:0.68rem;color:#475569;'{GT}Portal acudientes{LT}/span{GT}{LT}/a{GT}"
-            f"{LT}/div{GT}"
+        st.markdown(
+            f"{LT}div style='margin-top:14px;font-size:0.74rem;color:#94A3B8;text-align:center;'{GT}"
+            f"🔒 Conexión cifrada · Ley 1581 / Res. 1995{LT}/div{GT}{LT}/div{GT}",
+            unsafe_allow_html=True,
         )
-        st.markdown(cards_pub, unsafe_allow_html=True)
-        with st.expander("🔗 Copiar enlaces directos para compartir"):
-            st.code("Marketplace: https://streamlit.app\nDirectorio:  https://streamlit.app\nFamilias:    https://streamlit.app")
-        st.markdown("<div style='margin-top:12px;font-size:.75rem;color:#64748B;text-align:center'>🔒 Conexión cifrada · Auditoría DICT-GOS-2026</div></div>", unsafe_allow_html=True)
 
 
 if not st.session_state.auth:
