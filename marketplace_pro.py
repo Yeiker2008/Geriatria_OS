@@ -232,7 +232,7 @@ def buscar_comprobante_orden(oid, url_guardada=""):
         r = drive.get(f"https://{h_drv}/drive/v3/files", params={"q": q, "fields": "files(id,name)", "pageSize": 5}, timeout=12)
         files = r.json().get("files", [])
         if files:
-            return obtener_bytes_drive(f"drive://{files['id']}")
+            return obtener_bytes_drive(f"drive://{next(iter(files))['id']}")
     except Exception:
         pass
     return None
@@ -564,3 +564,20 @@ def validar_mayoria_edad(fecha_nac, pais="Colombia"):
     hoy = _date.today()
     edad = hoy.year - fecha_nac.year - ((hoy.month, hoy.day) < (fecha_nac.month, fecha_nac.day))
     return edad >= min_edad, edad, min_edad
+
+
+def resumen_factura_liquidacion(orden_row, pais="Colombia"):
+    tot = N._num(orden_row.get("Total", 0))
+    env = N._num(orden_row.get("Envio", 0))
+    com = N._num(orden_row.get("Comision", 0))
+    neto = N._num(orden_row.get("Neto_Vendedor", 0))
+    sub = max(0.0, tot - env)
+    return {
+        "orden": orden_row.get("ID", ""),
+        "vendedor": orden_row.get("Vendedor", ""),
+        "subtotal": formatear_precio_pais(sub, pais),
+        "envio": formatear_precio_pais(env, pais),
+        "total_cobrado": formatear_precio_pais(tot, pais),
+        "comision": formatear_precio_pais(com, pais),
+        "neto_pagado": formatear_precio_pais(neto, pais),
+    }

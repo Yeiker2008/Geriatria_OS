@@ -462,7 +462,7 @@ def _render_estudio_vendedor():
         _render_acceso_cuenta()
         return
     st.markdown(f"#### 🏪 Mi Tienda: **{vend['Nombre_Tienda']}** · 📍 {vend.get('Ciudad', '')}, {vend.get('Pais', '')}")
-    st_v1, st_v2, st_v3 = st.tabs(["➕ Publicar producto", "🖼️ Mis publicaciones (Editar / Borrar)", "📦 Mis ventas y envíos"])
+    st_v1, st_v2, st_v3, st_v4 = st.tabs(["➕ Publicar producto", "🖼️ Mis publicaciones", "📦 Mis ventas y envíos", "💳 Pagos y Facturas"])
     with st_v1:
         p_fotos = st.file_uploader("1. Selecciona fotos (vista previa compacta)", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="vm_fotos_prev")
         if p_fotos:
@@ -551,6 +551,31 @@ def _render_estudio_vendedor():
                             raw_liq = MP.obtener_bytes_drive(o_l["Comprobante_URL"])
                             if raw_liq:
                                 st.image(raw_liq, caption="Soporte de transferencia", width=260)
+
+
+    with st_v4:
+        st.markdown("##### 💳 Pagos Transferidos a tu Cuenta y Facturas de Liquidación")
+        od_v = N.leer("ordenes")
+        mis_v = od_v[(od_v.get("ID_Vendedor", "") == vend["ID"]) | (od_v.get("Vendedor", "") == vend["Nombre_Tienda"])] if not od_v.empty else od_v.iloc[0:0]
+        liq_v = mis_v[mis_v["Estado_Pago"].astype(str).str.contains("Liquidado", case=False, na=False)] if not mis_v.empty else mis_v
+        if liq_v.empty:
+            st.info("Aún no tienes transferencias liquidadas. Cuando VitalMarket te transfiera tu ganancia, aquí verás tu factura y el comprobante.")
+        else:
+            tot_ganado = sum(N._num(x) for x in liq_v["Neto_Vendedor"])
+            st.success(f"🎉 Tienes **{len(liq_v)}** pago(s) transferido(s) a tu cuenta por un total neto de **{MP.formatear_precio_pais(tot_ganado, vend.get('Pais', 'Colombia'))}**.")
+            for o_l in liq_v.iloc[::-1].to_dict("records"):
+                fac = MP.resumen_factura_liquidacion(o_l, vend.get("Pais", "Colombia"))
+                with st.container(border=True):
+                    st.markdown(f"**🧾 FACTURA DE PAGO · PEDIDO `{fac['orden']}`** · 🟢 **Transferido a tu cuenta**")
+                    f1, f2, f3, f4 = st.columns(4)
+                    f1.metric("Subtotal venta", fac["subtotal"])
+                    f2.metric("Envío", fac["envio"])
+                    f3.metric("Comisión VitalMarket", f"- {fac['comision']}")
+                    f4.metric("💵 Neto pagado a ti", fac["neto_pagado"])
+                    raw_liq = MP.buscar_comprobante_orden(f"LIQ_{fac['orden']}", o_l.get("Comprobante_URL", ""))
+                    if raw_liq:
+                        st.markdown("**📸 Comprobante oficial de transferencia emitido por Geriatría OS:**")
+                        st.image(raw_liq, width=320)
 
 
 def render_marketplace_publico():
