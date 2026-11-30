@@ -520,57 +520,64 @@ def _render_estudio_vendedor():
     with st_v3:
         od = MP.leer_tabla_cache("ordenes")
         mis_od = od[(od.get("ID_Vendedor", "") == vend["ID"]) | (od.get("Vendedor", "") == vend["Nombre_Tienda"])] if not od.empty else od.iloc[0:0]
-        if not mis_od.empty:
+        if mis_od.empty:
+            st.info("Todavía no tienes ventas registradas.")
+        else:
             df_ve = MP.enriquecer_fechas_df(mis_od.iloc[::-1])
             fc1, fc2, fc3, fc4 = st.columns(4)
-            va = fc1.selectbox("📅 Año", ["Todos"] + sorted(df_ve["_Anio"].unique().tolist(), reverse=True), key="v_fa")
+            va = fc1.selectbox("📅 Año", ["Todos"] + sorted(df_ve["_Anio"].unique().tolist(), reverse=True), key="v_fa2")
             d1 = df_ve if va == "Todos" else df_ve[df_ve["_Anio"] == va]
-            vm = fc2.selectbox("🗓️ Mes", ["Todos"] + sorted(d1["_Mes"].unique().tolist(), reverse=True), key="v_fm")
+            vm = fc2.selectbox("🗓️ Mes", ["Todos"] + sorted(d1["_Mes"].unique().tolist(), reverse=True), key="v_fm2")
             d2 = d1 if vm == "Todos" else d1[d1["_Mes"] == vm]
-            vs = fc3.selectbox("📆 Semana", ["Todas"] + sorted(d2["_Semana"].unique().tolist(), reverse=True), key="v_fs")
+            vs = fc3.selectbox("📆 Semana", ["Todas"] + sorted(d2["_Semana"].unique().tolist(), reverse=True), key="v_fs2")
             d3 = d2 if vs == "Todas" else d2[d2["_Semana"] == vs]
-            vd_f = fc4.selectbox("🕒 Día", ["Todos"] + sorted(d3["_Dia"].unique().tolist(), reverse=True), key="v_fd")
-            mis_od = (d3 if vd_f == "Todos" else d3[d3["_Dia"] == vd_f]).iloc[::-1]
-        if mis_od.empty:
-            st.info("Todavía no tienes ventas. Cuando alguien compre tus productos aparecerán aquí.")
-        else:
-            for r_o in mis_od.iloc[::-1].to_dict("records"):
-                ep_raw = str(r_o.get("Estado_Pago", ""))
-                ee_raw = str(r_o.get("Estado_Envio", ""))
-                ep_txt = "🟡 Esperando pago del cliente" if "Pendiente" in ep_raw else ("🔵 Pago verificado · Listo para enviar" if "custodia" in ep_raw.lower() else ("🟢 Dinero transferido a tu cuenta" if "Liquidado" in ep_raw else f"⏳ {ep_raw}"))
-                ee_txt = "📦 Falta enviar" if ("Esperando" in ee_raw or "Listo" in ee_raw or "Por" in ee_raw) else ("🚚 En camino" if "Despachado" in ee_raw else f"✅ {ee_raw}")
-                ganancia = MP.formatear_precio_pais(N._num(r_o.get("Neto_Vendedor", 0)), vend.get("Pais", "Colombia"))
-                with st.container(border=True):
-                    c1, c2 = st.columns([2.2, 1])
-                    c1.markdown(f"**Pedido `{r_o['ID']}`** · {ep_txt} · {ee_txt}")
-                    c2.markdown(f"<div style='text-align:right;font-weight:800;color:#059669;'>Tu ganancia: {ganancia}</div>", unsafe_allow_html=True)
-                    st.caption(f"👤 **Enviar a:** {r_o.get('Comprador', '')}")
-                    if r_o.get("Guia"):
-                        st.caption(f"🚚 **Guía:** {r_o.get('Transportadora', '')} · `{r_o.get('Guia', '')}`")
-                    elif "custodia" in ep_raw.lower() or "verificacion" in ep_raw.lower():
-                        with st.expander("🚚 Registrar guía de envío para este pedido"):
-                            with st.form(f"desp_{r_o['ID']}"):
-                                tr = st.selectbox("Empresa transportadora", list(MP.TRANSPORTADORAS_RASTREO.keys()))
-                                gu = st.text_input("Número de guía")
-                                if st.form_submit_button("Guardar guía y avisar al cliente", type="primary") and gu.strip():
-                                    MP.actualizar_orden_campo(r_o["ID"], {"Transportadora": tr, "Guia": gu.strip(), "Estado_Envio": "Despachado"})
-                                    st.success("✅ Guía guardada.")
-                                    st.rerun()
+            vd_f = fc4.selectbox("🕒 Día", ["Todos"] + sorted(d3["_Dia"].unique().tolist(), reverse=True), key="v_fd2")
+            df_p = d3 if vd_f == "Todos" else d3[d3["_Dia"] == vd_f]
 
-            liq_od = mis_od[mis_od["Estado_Pago"] == "Liquidado al vendedor"]
-            if not liq_od.empty:
-                st.markdown("##### 🧾 Comprobantes de pago que te envió VitalMarket")
-                for o_l in liq_od.to_dict("records"):
-                    fac = MP.resumen_factura_liquidacion(o_l, vend.get("Pais", "Colombia"))
+            ep_s = df_p["Estado_Pago"].astype(str)
+            ee_s = df_p["Estado_Envio"].astype(str)
+            v_esp = df_p[ep_s.str.contains("Pendiente", case=False, na=False)]
+            v_env = df_p[(~ep_s.str.contains("Pendiente", case=False, na=False)) & (~ee_s.str.contains("Despachado|Entregado", case=False, na=False)) & (~ep_s.str.contains("Liquidado", case=False, na=False))]
+            v_cam = df_p[ee_s.str.contains("Despachado", case=False, na=False)]
+            v_fin = df_p[ee_s.str.contains("Entregado", case=False, na=False) | ep_s.str.contains("Liquidado", case=False, na=False)]
+
+            sec_v = st.radio(
+                "Estado del pedido",
+                [
+                    f"🔵 Por enviar ({len(v_env)})",
+                    f"🚚 En camino ({len(v_cam)})",
+                    f"🟡 Esperando pago ({len(v_esp)})",
+                    f"🟢 Completados ({len(v_fin)})",
+                ],
+                horizontal=True,
+                key="v_sec_rad",
+            )
+            df_show = v_env if sec_v.startswith("🔵") else (v_cam if sec_v.startswith("🚚") else (v_esp if sec_v.startswith("🟡") else v_fin))
+
+            if df_show.empty:
+                st.info("No hay pedidos en esta sección para el período elegido.")
+            else:
+                for r_o in df_show.to_dict("records"):
+                    ep_raw = str(r_o.get("Estado_Pago", ""))
+                    ee_raw = str(r_o.get("Estado_Envio", ""))
+                    ganancia = MP.formatear_precio_pais(N._num(r_o.get("Neto_Vendedor", 0)), vend.get("Pais", "Colombia"))
                     with st.container(border=True):
-                        st.markdown(f"**Factura Pedido `{fac['orden']}`** · Vendido: {fac['subtotal']} · Comisión: -{fac['comision']} · **Pagado a ti: {fac['neto_pagado']}**")
-                        pdf_v = MP.generar_factura_liquidacion_vendedor_pdf(o_l, vend, vend.get("Pais", "Colombia"))
-                        st.download_button("📄 Descargar Factura de Liquidación (PDF)", data=pdf_v, file_name=f"Liquidacion_{fac['orden']}.pdf", mime="application/pdf", key=f"pdfv_{fac['orden']}")
-                        if o_l.get("Comprobante_URL"):
-                            raw_liq = MP.buscar_comprobante_orden(fac["orden"], o_l.get("Comprobante_URL", ""))
-                            if raw_liq:
-                                st.image(raw_liq, caption="Soporte de transferencia", width=260)
-
+                        c1, c2 = st.columns([2.2, 1])
+                        c1.markdown(f"**Pedido `{r_o['ID']}`** · `{ep_raw}` · `{ee_raw}`")
+                        c2.markdown(f"<div style='text-align:right;font-weight:800;color:#059669;'>Tu ganancia: {ganancia}</div>", unsafe_allow_html=True)
+                        st.caption(f"👤 **Enviar a:** {r_o.get('Comprador', '')} · 🕒 {r_o.get('Fecha_Hora', '')}")
+                        if r_o.get("Guia"):
+                            st.caption(f"🚚 **Guía:** {r_o.get('Transportadora', '')} · `{r_o.get('Guia', '')}`")
+                        elif "custodia" in ep_raw.lower() or "verificacion" in ep_raw.lower():
+                            with st.expander("🚚 Registrar guía de envío"):
+                                with st.form(f"desp_{r_o['ID']}"):
+                                    tr = st.selectbox("Empresa transportadora", list(MP.TRANSPORTADORAS_RASTREO.keys()))
+                                    gu = st.text_input("Número de guía")
+                                    if st.form_submit_button("Guardar guía y avisar al cliente", type="primary") and gu.strip():
+                                        MP.actualizar_orden_campo(r_o["ID"], {"Transportadora": tr, "Guia": gu.strip(), "Estado_Envio": "Despachado"})
+                                        MP.limpiar_cache_mk()
+                                        st.success("✅ Guía guardada.")
+                                        st.rerun()
 
     with st_v4:
         st.markdown("##### 💳 Pagos Transferidos a tu Cuenta y Facturas de Liquidación")
