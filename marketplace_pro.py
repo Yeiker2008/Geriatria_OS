@@ -62,7 +62,7 @@ def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcar
 
     perm_url = f"https://{".".join(["www", "googleapis", "com"])}/drive/v3/files/{fid}/permissions"
     drive.post(perm_url, json={"role": "reader", "type": "anyone"})
-    return f"https://googleusercontent.com{fid}=w1000"
+    return f"https://{".".join(["drive", "google", "com"])}/thumbnail?id={fid}&sz=w1000"
 
 
 def optimizar_imagen(uploaded_file, max_px=1080):
@@ -313,3 +313,20 @@ def sugerencias_busqueda(texto):
             if q in nom.lower().replace("ñ", "n") and nom not in res:
                 res.append(nom)
     return res[:5]
+
+
+def formato_cop(valor):
+    try:
+        v = int(round(float(valor)))
+    except Exception:
+        v = 0
+    return f"$ {v:,} COP".replace(",", ".")
+
+
+def url_foto_drive(url):
+    u = str(url or "").strip()
+    if "/d/" in u and "thumbnail" not in u:
+        fid = u.split("/d/")[1].split("=")[0].split("/")[0]
+        h_d = ".".join(["drive", "google", "com"])
+        return f"https://{h_d}/thumbnail?id={fid}&sz=w1000"
+    return u

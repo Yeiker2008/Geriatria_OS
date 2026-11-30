@@ -42,7 +42,7 @@ def _modal_producto(p, es_verif):
     pid = p["ID"]
     c_img, c_info = st.columns([1.15, 1])
     with c_img:
-        foto = str(p.get("Foto_URL", "")).strip()
+        foto = MP.url_foto_drive(p.get("Foto_URL", ""))
         if foto:
             st.image(foto, use_container_width=True)
         else:
@@ -51,10 +51,10 @@ def _modal_producto(p, es_verif):
         st.caption(f"📍 **Ubicación:** {ubic} · **Tienda:** {p.get('Vendedor', '')} ({'✅ Verificado' if es_verif else '⭐ Nuevo'})")
     with c_info:
         st.markdown(f"### {p['Nombre']}")
-        precio = N.cop(N._num(p.get("Precio", 0)))
+        precio = MP.formato_cop(N._num(p.get("Precio", 0)))
         envio = N._num(p.get("Costo_Envio", 0)) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0
         st.markdown(f"## :red[{precio}]")
-        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {N.cop(envio)}" if envio else "Envío incluido / coordinado"))
+        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {MP.formato_cop(envio)}" if envio else "Envío incluido / coordinado"))
         st.write(p.get("Descripcion", "Producto certificado con compra protegida."))
         with st.form(f"modal_buy_{pid}", clear_on_submit=True):
             st.markdown("##### 🛡️ Comprar con Custodia VitalMarket")
@@ -96,11 +96,11 @@ def _modal_producto(p, es_verif):
 
 def _pintar_card_vm(p, es_verif, pref):
     LT, GT = chr(60), chr(62)
-    foto = str(p.get("Foto_URL", "")).strip()
+    foto = MP.url_foto_drive(p.get("Foto_URL", ""))
     img_h = f"{LT}img src='{escape(foto)}'{GT}" if foto else f"{LT}span style='font-size:3rem;'{GT}🩺{LT}/span{GT}"
     badge = f"{LT}span class='vm-verif'{GT}✅ Verificado{LT}/span{GT}" if es_verif else f"{LT}span class='vm-loc'{GT}⭐ Nuevo{LT}/span{GT}"
     ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
-    precio = N.cop(N._num(p.get("Precio", 0)))
+    precio = MP.formato_cop(N._num(p.get("Precio", 0)))
     st.markdown(
         f"{LT}div class='vm-card'{GT}{LT}div class='vm-img'{GT}{img_h}{LT}/div{GT}"
         f"{LT}div class='vm-body'{GT}"
@@ -118,7 +118,7 @@ def _render_vista_comprador():
     if "orden_creada_mk" in st.session_state:
         oc = st.session_state["orden_creada_mk"]
         rec = MP.cuentas_recaudo()
-        st.success(f"✅ Orden **{oc['id']}** generada por **{N.cop(oc['total'])}** ({oc['producto']}).")
+        st.success(f"✅ Orden **{oc['id']}** generada por **{MP.formato_cop(oc['total'])}** ({oc['producto']}).")
         st.info(f"**Pago en Custodia VitalMarket:** Transfiere a Nequi: **{rec['colombia_nequi']}** · Banco: **{rec['colombia_banco']}** · Int: **{rec['internacional']}** y sube tu comprobante en **📦 Mis Órdenes** con el código **`{oc['id']}`**.")
         if st.button("Seguir explorando VitalMarket", type="primary"):
             st.session_state.pop("orden_creada_mk")
@@ -197,7 +197,7 @@ def _render_mis_ordenes():
         st.error("No encontramos ninguna orden con ese código.")
         return
     o = next(iter(f.to_dict("records")))
-    st.info(f"**Orden:** `{o['ID']}` · **Tienda:** {o['Vendedor']} · **Total:** {N.cop(N._num(o['Total']))} · **Pago:** `{o['Estado_Pago']}` · **Envío:** `{o['Estado_Envio']}`")
+    st.info(f"**Orden:** `{o['ID']}` · **Tienda:** {o['Vendedor']} · **Total:** {MP.formato_cop(N._num(o['Total']))} · **Pago:** `{o['Estado_Pago']}` · **Envío:** `{o['Estado_Envio']}`")
     if o.get("Guia"):
         st.success(f"🚚 **Transportadora:** {o.get('Transportadora', '')} · **Guía:** `{o['Guia']}`")
     if o["Estado_Pago"] == "Pendiente comprobante":
@@ -333,7 +333,7 @@ def _render_estudio_vendedor():
         if p_fotos:
             pcols = st.columns(min(4, len(p_fotos)))
             for idx_f, f_up in enumerate(p_fotos[:4]):
-                pcols[idx_f].image(f_up, caption=f_up.name, use_container_width=True)
+                pcols[idx_f].image(f_up, width=150)
         with st.form("vm_form_pub", clear_on_submit=True):
             a, b = st.columns(2)
             p_nom = a.text_input("Título de la publicación")
@@ -360,7 +360,7 @@ def _render_estudio_vendedor():
                         st.error(str(ex))
     with st_v2:
         pr = N.leer("productos")
-        mios = pr[pr["ID_Vendedor"] == vend["ID"]] if not pr.empty and "ID_Vendedor" in pr.columns else pr.iloc[0:0]
+        mios = pr[(pr.get("ID_Vendedor", "") == vend["ID"]) | (pr.get("Vendedor", "") == vend["Nombre_Tienda"])] if not pr.empty else pr.iloc[0:0]
         if mios.empty:
             st.info("Aún no tienes publicaciones activas.")
         else:
@@ -368,8 +368,8 @@ def _render_estudio_vendedor():
             for idx_m, item in enumerate(mios.to_dict("records")):
                 with mcols[idx_m % 3]:
                     if item.get("Foto_URL"):
-                        st.image(item["Foto_URL"], use_container_width=True)
-                    st.markdown(f"**{item['Nombre']}** · {N.cop(N._num(item['Precio']))} · Stock: {item['Stock']}")
+                        st.image(MP.url_foto_drive(item["Foto_URL"]), use_container_width=True)
+                    st.markdown(f"**{item['Nombre']}** · {MP.formato_cop(N._num(item['Precio']))} · Stock: {item['Stock']}")
     with st_v3:
         od = N.leer("ordenes")
         mis_od = od[od["ID_Vendedor"] == vend["ID"]] if not od.empty and "ID_Vendedor" in od.columns else od.iloc[0:0]
