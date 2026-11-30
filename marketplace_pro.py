@@ -213,7 +213,7 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
 
 def _asegurar_columnas_hoja(tabla, columnas_req):
     try:
-        sh = N._abrir_hoja()
+        sh = N._hoja_control()
         ws = sh.worksheet(tabla)
         headers = ws.row_values(1)
         faltan = [c for c in columnas_req if c not in headers]

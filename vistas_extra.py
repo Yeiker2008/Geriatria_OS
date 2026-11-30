@@ -314,6 +314,197 @@ def pagina_marketplace():
                         st.markdown("**📸 Soporte / Comprobante adjunto:**")
                         st.image(raw_c, caption=f"Comprobante orden {sel}", width=340)
                     else:
+                        st.caption("ℹ️ Aún no hay imagen de comprobante adjunta.")
+
+                    if "Liquidado" not in str(o_sel.get("Estado_Pago", "")):
+                        b1, b2 = st.columns(2)
+                        if b1.button("✅ Confirmar pago recibido en custodia", type="primary", use_container_width=True, key="own_ok_p"):
+                            MP.actualizar_orden_campo(sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
+                            U.flash("ok", "✅ Pago confirmado.")
+                            st.rerun()
+                        with b2.expander("💸 Adjudicar pago al vendedor y subir soporte"):
+                            sop_v = st.file_uploader("Captura de transferencia al vendedor", type=["png", "jpg", "jpeg", "webp"], key="own_sop_v2")
+                            if st.button("📤 Adjudicar pago y enviar factura al vendedor", type="primary", key="own_liq_v2"):
+                                url_sop = ""
+                                if sop_v:
+                                    bi, mm = MP.optimizar_imagen(sop_v)
+                                    url_sop = MP.subir_archivo_drive(bi, f"LIQ_{sel}.jpg", mm, subcarpeta="Liquidaciones")
+                                MP.actualizar_orden_campo(sel, {"Estado_Pago": "Liquidado al vendedor", "Comprobante_URL": url_sop or o_sel.get("Comprobante_URL", "")})
+                                U.flash("ok", "💸 Pago adjudicado al vendedor.")
+                                st.rerun()
+
+    with t3:
+        vd = N.leer("vendedores")
+        if vd.empty:
+            st.info("Sin vendedores aún.")
+        else:
+            U.tabla(vd[[c for c in ("ID", "Nombre_Tienda", "Titular", "Pais", "Ciudad", "Correo", "Cuenta_Pago", "Nivel_Verificacion", "Activo") if c in vd.columns]])
+            sel_v = st.selectbox("Gestionar vendedor", vd["ID"].tolist(), key="own_sel_vd")
+            if st.button("✅ Aprobar Sello Verificado", type="primary", key="own_ok_vd"):
+                N.actualizar("vendedores", "ID", sel_v, {"Nivel_Verificacion": "Verificado", "Activo": "SI"})
+                U.flash("ok", "✅ Vendedor verificado.")
+                st.rerun()
+
+
+def pagina_directorio():
+    _exigir_owner()
+    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo propio con recomendación según lo que necesita cada familia.")
+    t1, t2 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares"])
+
+    with t1:
+        a, b = st.columns(2)
+        ciudad = a.text_input("Ciudad", key="dir_ciudad")
+        presup = b.number_input("Presupuesto mensual máximo (COP, 0 = sin límite)", min_value=0.0, step=100000.0, key="dir_pres")
+        servs = st.text_input("Servicios que necesita (separados por coma: Alzheimer, fisioterapia, 24 horas)", key="dir_serv")
+        req = [x.strip() for x in servs.split(",") if x.strip()]
+        res = X.recomendar_hogares(ciudad.strip(), presup or None, req, top=10)
+        if not res:
+            st.info("No hay hogares para estos filtros. Añádalos en **Gestionar hogares**.")
+        for i, r in enumerate(res, 1):
+            wa = U.wa_link(r["WhatsApp"] or r["Telefono"], f"Hola, vi {r['Nombre']} en Geriatría OS y quiero información.")
+            dest = chip("Destacado", "ok") if str(r["Destacado"]).upper() == "SI" else ""
+            st.markdown(U.bloque(f"<div class='ficha'><div class='avatar'>{i}</div><div><div class='nom'>{h(r['Nombre'])} {dest}</div>"
+                                 f"<div class='sub2'>{h(r['Ciudad'])} · {h(r['Barrio'])} · desde {N.cop(r['Tarifa_Desde'])}/mes · cupos: {h(r['Cupos'])}</div>"
+                                 f"<div class='sub2'>{h(r['Servicios'])}</div></div></div>"), unsafe_allow_html=True)
+            if wa:
+                st.markdown(f"[💬 Contactar por WhatsApp]({wa})")
+        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia (presupuesto, servicios, cupos).")
+
+    with t2:
+        df = N.leer("directorio_hogares")
+        if not df.empty:
+            U.tabla(df.drop(columns=["Foto_URL"]))
+        v = U.ver("dir_new")
+        with st.form(f"form_dir_{v}"):
+            st.markdown("##### ➕ Añadir hogar")
+            a, b, c = st.columns(3)
+            nom = a.text_input("Nombre", key=f"d_n_{v}")
+            ciu = b.text_input("Ciudad", key=f"d_c_{v}")
+            bar = c.text_input("Barrio", key=f"d_b_{v}")
+            a, b, c = st.columns(3)
+            tar = a.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
+            cup = b.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
+            pun = c.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=50.0, key=f"d_p_{v}")
+            sv = st.text_input("Servicios (separados por coma)", key=f"d_s_{v}")
+            a, b, c = st.columns(3)
+            tel = a.text_input("Teléfono", key=f"d_tl_{v}")
+            wa = b.text_input("WhatsApp", key=f"d_w_{v}")
+            dest = c.checkbox("Destacado (pagó por aparecer primero)", key=f"d_d_{v}")
+            if st.form_submit_button("GUARDAR HOGAR", type="primary", **KW):
+                if not nom.strip():
+                    st.error("El nombre es obligatorio.")
+                else:
+                    N.agregar("directorio_hogares", {"Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
+                                                     "Tarifa_Desde": tar, "Servicios": sv.strip(), "Cupos": cup, "Destacado": "SI" if dest else "NO",
+                                                     "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(), "Foto_URL": "", "Activo": "SI"})
+                    N.log_control(st.session_state.usuario, "DIRECTORIO_ALTA", nom.strip())
+                    U.flash("ok", "✅ Hogar añadido.")
+                    U.nueva_version("dir_new")
+                    st.rerun()
+        if not df.empty:
+            sel = st.selectbox("Activar / desactivar un hogar", df["Codigo"].tolist(), format_func=lambda c: df[df["Codigo"] == c].iloc[0]["Nombre"], key="dir_tog")
+            fila = df[df["Codigo"] == sel].iloc[0]
+            if st.button("Desactivar" if fila["Activo"] != "NO" else "Activar", key="dir_tog_b"):
+                N.actualizar("directorio_hogares", "Codigo", sel, {"Activo": "NO" if fila["Activo"] != "NO" else "SI"})
+                st.rerun()
+
+
+# ══════════════════════════════════════════════════════════════
+# PROPIETARIO · Marketplace (productos, órdenes, comisión)
+# ══════════════════════════════════════════════════════════════
+def pagina_marketplace():
+    _exigir_owner()
+    U.banner("Owner", "Marketplace", f"Vendedores y compradores conectados. Comisión actual: {N.cop(X.COMISION_FIJA_COP)} por venta.")
+    t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
+
+    with t1:
+        pr = N.leer("productos")
+        if not pr.empty:
+            U.tabla(pr.drop(columns=["Foto_URL"]))
+            st.caption("Cualquier persona puede comprar en la tienda: agregue /?vista=tienda a la dirección de su app.")
+        v = U.ver("mk_new")
+        with st.form(f"form_prod_{v}"):
+            st.markdown("##### ➕ Publicar producto")
+            a, b = st.columns(2)
+            ven = a.text_input("Vendedor", key=f"mk_v_{v}")
+            nom = b.text_input("Producto", key=f"mk_n_{v}")
+            a, b, c = st.columns(3)
+            cat = a.selectbox("Categoría", ["Pañales", "Aseo", "Movilidad", "Salud", "Alimentación", "Otro"], key=f"mk_c_{v}")
+            pre = b.number_input("Precio (COP)", min_value=0.0, step=1000.0, key=f"mk_p_{v}")
+            stk = c.number_input("Stock", min_value=0, step=1, key=f"mk_s_{v}")
+            foto = st.text_input("Enlace de la foto del producto (opcional, pegue un link de imagen)", key=f"mk_f_{v}")
+            env = st.checkbox("El vendedor cobra envío", key=f"mk_e_{v}")
+            cen = st.number_input("Costo de envío (COP)", min_value=0.0, step=1000.0, key=f"mk_ce_{v}")
+            if st.form_submit_button("PUBLICAR", type="primary", **KW):
+                if not ven.strip() or not nom.strip() or pre <= 0:
+                    st.error("Vendedor, producto y precio son obligatorios.")
+                else:
+                    com, neto = X.calcular_comision(pre)
+                    N.agregar("productos", {"ID": N.nueva_id("PD"), "Vendedor": ven.strip(), "Nombre": nom.strip(), "Categoria": cat, "Precio": pre,
+                                            "Stock": stk, "Foto_URL": foto.strip(), "Cobra_Envio": "SI" if env else "NO", "Costo_Envio": cen, "Activo": "SI"})
+                    U.flash("ok", f"✅ Publicado. Si se vende a {N.cop(pre)}, el vendedor recibe {N.cop(neto)} y la plataforma {N.cop(com)}.")
+                    U.nueva_version("mk_new")
+                    st.rerun()
+
+    with t2:
+        import marketplace_pro as MP
+        od = N.leer("ordenes")
+        if od.empty:
+            st.info("Aún no hay órdenes en VitalMarket.")
+        else:
+            od = od.iloc[::-1]
+            k1, k2, k3 = st.columns(3)
+            k1.metric("📦 Órdenes totales", len(od))
+            k2.metric("💰 Volumen total", N.cop(sum(N._num(x) for x in od["Total"])))
+            k3.metric("🏆 Comisiones socios", N.cop(sum(N._num(x) for x in od["Comision"])))
+
+            ep_s = od["Estado_Pago"].astype(str)
+            ee_s = od["Estado_Envio"].astype(str)
+            df_verif = od[ep_s.str.contains("Pendiente|verificacion", case=False, na=False)]
+            df_liq_ok = od[ep_s.str.contains("Liquidado", case=False, na=False)]
+            df_por_pagar = od[(~ep_s.str.contains("Pendiente|verificacion|Liquidado", case=False, na=False)) & (ee_s.str.contains("Entregado", case=False, na=False))]
+            df_camino = od[(~ep_s.str.contains("Pendiente|verificacion|Liquidado", case=False, na=False)) & (~ee_s.str.contains("Entregado", case=False, na=False))]
+
+            sec = st.radio(
+                "Sección",
+                [
+                    f"🟡 Por verificar pago ({len(df_verif)})",
+                    f"🔵 En camino / Por entregar ({len(df_camino)})",
+                    f"🟠 Listas para pagar al vendedor ({len(df_por_pagar)})",
+                    f"🟢 Historial ya pagado ({len(df_liq_ok)})",
+                ],
+                horizontal=True,
+                key="own_sec_ord",
+            )
+            df_act = df_verif if sec.startswith("🟡") else (df_camino if sec.startswith("🔵") else (df_por_pagar if sec.startswith("🟠") else df_liq_ok))
+
+            if df_act.empty:
+                st.info("No hay órdenes en esta sección.")
+            else:
+                etq_o = {r["ID"]: f"{r['ID']} · {r['Vendedor']} · {N.cop(N._num(r['Total']))} ({r['Estado_Pago']})" for r in df_act.to_dict("records")}
+                sel = st.selectbox("Selecciona una orden", list(etq_o.keys()), format_func=lambda x: etq_o.get(x, x), key="mk_ord_sec")
+                o_sel = next(iter(df_act[df_act["ID"] == sel].to_dict("records")))
+                vd_all = N.leer("vendedores")
+                cta_v = "Ver pestaña Vendedores"
+                if not vd_all.empty:
+                    fv = vd_all[(vd_all.get("ID", "") == o_sel.get("ID_Vendedor", "")) | (vd_all.get("Nombre_Tienda", "") == o_sel.get("Vendedor", ""))]
+                    if not fv.empty:
+                        cta_v = str(next(iter(fv.to_dict("records"))).get("Cuenta_Pago", cta_v)).split("|").strip()
+
+                with st.container(border=True):
+                    c1, c2, c3 = st.columns(3)
+                    c1.metric("💵 Pagó el comprador", N.cop(N._num(o_sel.get("Total", 0))))
+                    c2.metric("💸 Dar al vendedor", N.cop(N._num(o_sel.get("Neto_Vendedor", 0))))
+                    c3.metric("🏆 Ganancia socios", N.cop(N._num(o_sel.get("Comision", 0))))
+                    st.markdown(f"**👤 Comprador:** {o_sel.get('Comprador', '')} · **💳 Pago:** `{o_sel.get('Estado_Pago', '')}`")
+                    st.markdown(f"**🚚 Envío:** `{o_sel.get('Estado_Envio', '')}` · Guía: `{o_sel.get('Transportadora', '')} {o_sel.get('Guia', '')}`")
+                    st.info(f"🏦 **Cuenta del vendedor ({o_sel.get('Vendedor', '')}):** `{cta_v}`")
+
+                    raw_c = MP.buscar_comprobante_orden(sel, o_sel.get("Comprobante_URL", ""))
+                    if raw_c:
+                        st.markdown("**📸 Soporte / Comprobante adjunto:**")
+                        st.image(raw_c, caption=f"Comprobante orden {sel}", width=340)
+                    else:
                         st.caption("ℹ️ Aún no hay imagen de comprobante adjunta para esta orden.")
 
                     if "Liquidado" not in str(o_sel.get("Estado_Pago", "")):
