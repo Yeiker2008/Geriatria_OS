@@ -39,9 +39,11 @@ def msg_pago_recibido(residente, monto, mes):
 
 
 def enviar_correo(secretos, destino, asunto, cuerpo):
-    """Envía un correo con Gmail. `secretos` es el dict de configuración (U.cfg()). Devuelve True/False."""
-    usr = (secretos or {}).get("smtp_usuario")
-    clave = (secretos or {}).get("smtp_clave")
+    """Envía un correo con Gmail (admite smtp_usuario/smtp_clave o bloque [smtp])."""
+    sec = secretos or {}
+    sub_smtp = sec.get("smtp") if isinstance(sec.get("smtp"), dict) else {}
+    usr = sec.get("smtp_usuario") or sub_smtp.get("user") or sub_smtp.get("smtp_usuario")
+    clave = sec.get("smtp_clave") or sub_smtp.get("password") or sub_smtp.get("smtp_clave")
     if not (usr and clave and destino):
         return False
     try:
