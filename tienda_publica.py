@@ -198,9 +198,9 @@ def _render_vista_comprador():
                 st.session_state["vm_q_val"] = sg
                 st.rerun()
 
-    pr = N.leer("productos")
+    pr = MP.leer_tabla_cache("productos")
     pr = pr[(pr["Activo"].str.upper() != "NO") & (pr["Stock"].map(N._num) > 0)] if not pr.empty else pr
-    vdf = N.leer("vendedores")
+    vdf = MP.leer_tabla_cache("vendedores")
     vends_verif = set(vdf[vdf["Nivel_Verificacion"] == "Verificado"]["ID"].tolist()) if not vdf.empty and "Nivel_Verificacion" in vdf.columns else set()
     if pr.empty:
         st.info("Aún no hay productos publicados en VitalMarket.")
@@ -234,7 +234,7 @@ def _render_mis_ordenes():
     LT, GT = chr(60), chr(62)
     usr = st.session_state.get("vendedor_auth")
     st.markdown("#### 📦 Mis Compras y Seguimiento en Vivo")
-    od = N.leer("ordenes")
+    od = MP.leer_tabla_cache("ordenes")
     mis_od = od.iloc[0:0]
     if usr and not od.empty:
         mail_u = usr.get("Correo", "").strip().lower()
@@ -495,7 +495,7 @@ def _render_estudio_vendedor():
                     except Exception as ex:
                         st.error(str(ex))
     with st_v2:
-        pr = N.leer("productos")
+        pr = MP.leer_tabla_cache("productos")
         mios = pr[(pr["Activo"].str.upper() != "NO") & ((pr.get("ID_Vendedor", "") == vend["ID"]) | (pr.get("Vendedor", "") == vend["Nombre_Tienda"]))] if not pr.empty else pr.iloc[0:0]
         if mios.empty:
             st.info("No tienes publicaciones activas.")
@@ -512,7 +512,7 @@ def _render_estudio_vendedor():
                             st.success("Publicación eliminada.")
                             st.rerun()
     with st_v3:
-        od = N.leer("ordenes")
+        od = MP.leer_tabla_cache("ordenes")
         mis_od = od[(od.get("ID_Vendedor", "") == vend["ID"]) | (od.get("Vendedor", "") == vend["Nombre_Tienda"])] if not od.empty else od.iloc[0:0]
         if mis_od.empty:
             st.info("Todavía no tienes ventas. Cuando alguien compre tus productos aparecerán aquí.")
@@ -555,7 +555,7 @@ def _render_estudio_vendedor():
 
     with st_v4:
         st.markdown("##### 💳 Pagos Transferidos a tu Cuenta y Facturas de Liquidación")
-        od_v = N.leer("ordenes")
+        od_v = MP.leer_tabla_cache("ordenes")
         mis_v = od_v[(od_v.get("ID_Vendedor", "") == vend["ID"]) | (od_v.get("Vendedor", "") == vend["Nombre_Tienda"])] if not od_v.empty else od_v.iloc[0:0]
         liq_v = mis_v[mis_v["Estado_Pago"].astype(str).str.contains("Liquidado", case=False, na=False)] if not mis_v.empty else mis_v
         if liq_v.empty:

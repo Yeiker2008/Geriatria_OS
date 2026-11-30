@@ -229,6 +229,7 @@ def actualizar_orden_campo(oid, cambios):
     try:
         _asegurar_columnas_hoja("ordenes", ["ID", "ID_Vendedor", "Vendedor", "ID_Producto", "Cantidad", "Total", "Envio", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Transportadora", "Guia", "Comprobante_URL", "Comprador", "Fecha_Hora"])
         N.actualizar("ordenes", "ID", oid, cambios)
+        limpiar_cache_mk()
         return True
     except Exception:
         return False
@@ -264,6 +265,7 @@ def reportar_producto(id_producto, motivo):
                 i = next(iter(pr.index[pr["ID"] == id_producto].tolist()))
                 pr.at[i, "Activo"] = "NO"
                 N.actualizar("productos", "ID", pid, {"Activo": "NO"})
+        limpiar_cache_mk()
 
 
 
@@ -535,6 +537,7 @@ def eliminar_producto_vendedor(pid, vend_row):
     if str(row.get("ID_Vendedor", "")) == str(vend_row.get("ID", "")) or str(row.get("Vendedor", "")) == str(vend_row.get("Nombre_Tienda", "")):
         pr.at[idx, "Activo"] = "NO"
         N.actualizar("productos", "ID", pid, {"Activo": "NO"})
+        limpiar_cache_mk()
         return True
     return False
 
@@ -595,3 +598,12 @@ def resumen_factura_liquidacion(orden_row, pais="Colombia"):
         "comision": formatear_precio_pais(com, pais),
         "neto_pagado": formatear_precio_pais(neto, pais),
     }
+
+
+@st.cache_data(ttl=25, show_spinner=False)
+def leer_tabla_cache(tabla):
+    return N.leer(tabla)
+
+
+def limpiar_cache_mk():
+    leer_tabla_cache.clear()

@@ -227,7 +227,7 @@ def pagina_marketplace():
     t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
 
     with t1:
-        pr = N.leer("productos")
+        pr = MP.leer_tabla_cache("productos")
         if not pr.empty:
             U.tabla(pr.drop(columns=["Foto_URL"]))
             st.caption("Cualquier persona puede comprar en la tienda: agregue /?vista=tienda a la dirección de su app.")
@@ -257,7 +257,7 @@ def pagina_marketplace():
 
     with t2:
         import marketplace_pro as MP
-        od = N.leer("ordenes")
+        od = MP.leer_tabla_cache("ordenes")
         if od.empty:
             st.info("Aún no hay órdenes en VitalMarket.")
         else:
@@ -293,7 +293,7 @@ def pagina_marketplace():
                 etq_o = {r["ID"]: f"{r['ID']} · {r['Vendedor']} · {N.cop(N._num(r['Total']))} ({r['Estado_Pago']})" for r in df_act.to_dict("records")}
                 sel = st.selectbox("Selecciona una orden", list(etq_o.keys()), format_func=lambda x: etq_o.get(x, x), key="mk_ord_sec")
                 o_sel = next(iter(df_act[df_act["ID"] == sel].to_dict("records")))
-                vd_all = N.leer("vendedores")
+                vd_all = MP.leer_tabla_cache("vendedores")
                 cta_v = "Ver pestaña Vendedores"
                 if not vd_all.empty:
                     fv = vd_all[(vd_all.get("ID", "") == o_sel.get("ID_Vendedor", "")) | (vd_all.get("Nombre_Tienda", "") == o_sel.get("Vendedor", ""))]
@@ -334,7 +334,7 @@ def pagina_marketplace():
                                 st.rerun()
 
     with t3:
-        vd = N.leer("vendedores")
+        vd = MP.leer_tabla_cache("vendedores")
         if vd.empty:
             st.info("Sin vendedores aún.")
         else:
@@ -418,7 +418,7 @@ def pagina_marketplace():
     t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
 
     with t1:
-        pr = N.leer("productos")
+        pr = MP.leer_tabla_cache("productos")
         if not pr.empty:
             U.tabla(pr.drop(columns=["Foto_URL"]))
             st.caption("Cualquier persona puede comprar en la tienda: agregue /?vista=tienda a la dirección de su app.")
@@ -448,7 +448,7 @@ def pagina_marketplace():
 
     with t2:
         import marketplace_pro as MP
-        od = N.leer("ordenes")
+        od = MP.leer_tabla_cache("ordenes")
         if od.empty:
             st.info("Aún no hay órdenes en VitalMarket.")
         else:
@@ -484,7 +484,7 @@ def pagina_marketplace():
                 etq_o = {r["ID"]: f"{r['ID']} · {r['Vendedor']} · {N.cop(N._num(r['Total']))} ({r['Estado_Pago']})" for r in df_act.to_dict("records")}
                 sel = st.selectbox("Selecciona una orden", list(etq_o.keys()), format_func=lambda x: etq_o.get(x, x), key="mk_ord_sec")
                 o_sel = next(iter(df_act[df_act["ID"] == sel].to_dict("records")))
-                vd_all = N.leer("vendedores")
+                vd_all = MP.leer_tabla_cache("vendedores")
                 cta_v = "Ver pestaña Vendedores"
                 if not vd_all.empty:
                     fv = vd_all[(vd_all.get("ID", "") == o_sel.get("ID_Vendedor", "")) | (vd_all.get("Nombre_Tienda", "") == o_sel.get("Vendedor", ""))]
@@ -525,7 +525,7 @@ def pagina_marketplace():
                                 st.rerun()
 
     with t3:
-        vd = N.leer("vendedores")
+        vd = MP.leer_tabla_cache("vendedores")
         if vd.empty:
             st.info("Sin vendedores aún.")
         else:
@@ -609,7 +609,7 @@ def pagina_marketplace():
     t1, t2, t3 = st.tabs(["🛍 Productos", "📦 Órdenes y Custodia", "🏪 Vendedores"])
 
     with t1:
-        pr = N.leer("productos")
+        pr = MP.leer_tabla_cache("productos")
         if not pr.empty:
             U.tabla(pr.drop(columns=["Foto_URL"]))
             st.caption("Cualquier persona puede comprar en la tienda: agregue /?vista=tienda a la dirección de su app.")
@@ -638,7 +638,7 @@ def pagina_marketplace():
                     st.rerun()
 
     with t2:
-        od = N.leer("ordenes").sort_values("Fecha_Hora", ascending=False)
+        od = MP.leer_tabla_cache("ordenes").sort_values("Fecha_Hora", ascending=False)
         if od.empty:
             st.info("Aún no hay órdenes.")
             return
@@ -673,7 +673,7 @@ def pagina_marketplace():
 # ══════════════════════════════════════════════════════════════
     with t3:
         st.markdown("##### 🏪 Vendedores registrados en VitalMarket")
-        vd = N.leer("vendedores")
+        vd = MP.leer_tabla_cache("vendedores")
         if vd.empty:
             st.info("Aún no hay vendedores registrados.")
         else:
