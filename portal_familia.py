@@ -42,6 +42,7 @@ N.conectar(U.cfg())
 cli = N.buscar_cliente(fam["tid"])
 N.abrir_tenant(U.cfg(), cli)
 N.usar_tenant(fam["tid"])
+X.purga_diaria_si_toca()
 res = N.leer("residentes")
 r = res[res["Cedula"] == fam["cedula"]]
 nombre = r.iloc[0]["Nombre"] if not r.empty else "su familiar"

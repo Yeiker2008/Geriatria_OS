@@ -46,6 +46,10 @@ ESQUEMA_EXTRA_TENANT = {
     # Evidencias que ve la familia hoy; se purgan a medianoche
     "evidencia_familia": ["ID", "Cedula", "Fecha", "Tipo", "Descripcion", "Archivo_ID",
                           "Autor", "Fecha_Hora"],
+    # Fotos comprimidas guardadas en la propia hoja (gratis y no se pierden al reiniciar la app)
+    "fotos": ["ID", "Parte", "Datos"],
+    # Marca de la última purga diaria
+    "purgas": ["Fecha", "Borradas"],
 }
 
 ESQUEMA_EXTRA_CONTROL = {
@@ -166,26 +170,33 @@ def registrar_ronda(tipo, turno, responsable, cedula, hallazgo, evidencia_id):
 
 
 def rondas_pendientes(intervalo_horas=2, desde="22:00", hasta="06:00"):
-    """Devuelve las horas de ronda de hoy que aún no tienen registro (para alertar al turno)."""
-    ahora = N.ahora()
+    """Horas de ronda de la ventana nocturna actual que aún no tienen registro.
+    Ventana: de `desde` a `hasta` (cruza la medianoche). Fuera de la ventana devuelve []."""
+    from datetime import datetime
+    ahora = N.ahora().replace(tzinfo=None)
+    hd, hh = int(desde[:2]), int(hasta[:2])
+    if ahora.hour >= hd:
+        ini = ahora.replace(hour=hd, minute=0, second=0, microsecond=0)
+    elif ahora.hour < hh:
+        ini = (ahora - timedelta(days=1)).replace(hour=hd, minute=0, second=0, microsecond=0)
+    else:
+        return []
+    largo = ((hh - hd) % 24) or 24
+    fin_ventana = ini + timedelta(hours=largo)
     df = N.leer("rondas")
-    hechas = [N.parsear_fecha(f) and f for f in df["Fecha_Hora"]] if not df.empty else []
-    horas = []
-    h = int(desde[:2])
-    for _ in range(24):
-        horas.append(h % 24)
-        h += intervalo_horas
-        if h % 24 == int(hasta[:2]) or len(horas) * intervalo_horas >= 24:
-            break
-    pendientes = []
-    for hh in horas:
-        slot = ahora.replace(hour=hh, minute=0, second=0, microsecond=0)
-        if slot > ahora:
-            continue
-        ini, fin = slot, slot + timedelta(hours=intervalo_horas)
-        cumplida = any(ini.strftime("%Y-%m-%d %H") <= f[:13] < fin.strftime("%Y-%m-%d %H") for f in hechas if f)
-        if not cumplida:
+    marcas = []
+    if not df.empty:
+        for f in df["Fecha_Hora"]:
+            try:
+                marcas.append(datetime.strptime(str(f)[:16], "%Y-%m-%d %H:%M"))
+            except ValueError:
+                continue
+    pendientes, slot = [], ini
+    while slot <= ahora and slot < fin_ventana:
+        sig = slot + timedelta(hours=intervalo_horas)
+        if sig <= ahora and not any(slot <= m < sig for m in marcas):
             pendientes.append(slot.strftime("%H:%M"))
+        slot = sig
     return pendientes
 
 
@@ -230,6 +241,8 @@ def purgar_evidencia_familia(borrar_archivo=None):
         for aid in viejas["Archivo_ID"]:
             if aid:
                 borrar_archivo(aid)
+    else:
+        borrar_fotos(viejas["Archivo_ID"].tolist())
     if not hasattr(N, "reescribir_tabla"):
         raise RuntimeError("Falta añadir reescribir_tabla() a nucleo.py (ver GUIA.md, paso 3).")
     N.reescribir_tabla("evidencia_familia", df[df["Fecha"] >= N.hoy().isoformat()])
@@ -382,42 +395,304 @@ for _p in _PAG_NUEVAS:
 
 
 # ──────────────────────────────────────────────────────────────
-# Evidencias (fotos). Se guardan en una carpeta del servidor y se indexan en `archivos`.
-# OJO: en Streamlit Cloud el disco se borra al reiniciar; para producción sube a Drive.
+# Evidencias (fotos) — GRATIS y persistentes.
+# La foto se comprime (~30 KB), se convierte a texto y se guarda en la pestaña `fotos` de la hoja
+# de Google del geriátrico. Así NO se pierde cuando Streamlit Cloud reinicia y no cuesta nada.
+# (Si no se puede comprimir, usa el disco local como antes.)
 # ──────────────────────────────────────────────────────────────
+import base64
+import io
+
+_TROZO = 40_000          # límite seguro por celda de Google Sheets (50.000 caracteres)
+_MAX_B64 = 120_000       # máx. ~3 celdas por foto
+
+
+def _comprimir(contenido):
+    """Devuelve JPEG pequeño (bytes) o None si no se pudo."""
+    try:
+        from PIL import Image, ImageOps
+        im = Image.open(io.BytesIO(contenido))
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        for lado, calidad in ((720, 70), (600, 62), (480, 55), (360, 50)):
+            c = im.copy()
+            c.thumbnail((lado, lado))
+            buf = io.BytesIO()
+            c.save(buf, "JPEG", quality=calidad, optimize=True)
+            if len(base64.b64encode(buf.getvalue())) <= _MAX_B64:
+                return buf.getvalue()
+    except Exception:
+        return None
+    return None
+
+
 def guardar_evidencia(contenido, nombre, cedula="", categoria="Evidencia", autor=""):
-    tid = N.tenant_actual() or "demo"
-    carpeta = os.path.join(N.DATA_DIR, "".join(c if c.isalnum() or c in "-_" else "_" for c in tid), "evidencias")
-    os.makedirs(carpeta, exist_ok=True)
     aid = N.nueva_id("EV")
-    ruta = os.path.join(carpeta, f"{aid}_{os.path.basename(nombre)}")
-    with open(ruta, "wb") as f:
-        f.write(contenido)
+    jpg = _comprimir(contenido)
+    ruta, drive, tam = "", "", len(contenido)
+    if jpg is not None:
+        b64 = base64.b64encode(jpg).decode("ascii")
+        for k in range(0, len(b64), _TROZO):
+            N.agregar("fotos", {"ID": aid, "Parte": k // _TROZO, "Datos": b64[k:k + _TROZO]})
+        drive, tam, nombre = "hoja", len(jpg), os.path.splitext(os.path.basename(nombre))[0] + ".jpg"
+    else:
+        tid = N.tenant_actual() or "demo"
+        carpeta = os.path.join(N.DATA_DIR, "".join(c if c.isalnum() or c in "-_" else "_" for c in tid), "evidencias")
+        os.makedirs(carpeta, exist_ok=True)
+        ruta = os.path.join(carpeta, f"{aid}_{os.path.basename(nombre)}")
+        with open(ruta, "wb") as f:
+            f.write(contenido)
     N.agregar("archivos", {"ID": aid, "Cedula": cedula, "Categoria": categoria, "Nombre": os.path.basename(nombre),
-                           "Drive_ID": "", "Ruta_Local": ruta, "Fecha_Hora": N.fmt_fh(), "Autor": autor,
-                           "Tamano": len(contenido)})
+                           "Drive_ID": drive, "Ruta_Local": ruta, "Fecha_Hora": N.fmt_fh(), "Autor": autor,
+                           "Tamano": tam})
     return aid
 
 
 def bytes_evidencia(aid):
+    if not aid:
+        return None
     df = N.leer("archivos")
     f = df[df["ID"] == aid]
-    if f.empty or not os.path.exists(f.iloc[0]["Ruta_Local"]):
+    if f.empty:
         return None
-    with open(f.iloc[0]["Ruta_Local"], "rb") as fh:
-        return fh.read()
+    reg = f.iloc[0]
+    if reg["Drive_ID"] == "hoja":
+        ft = N.leer("fotos")
+        ft = ft[ft["ID"] == aid]
+        if ft.empty:
+            return None
+        ft = ft.assign(_p=ft["Parte"].map(lambda x: int(N._num(x)))).sort_values("_p")
+        try:
+            return base64.b64decode("".join(ft["Datos"].tolist()))
+        except Exception:
+            return None
+    if reg["Ruta_Local"] and os.path.exists(reg["Ruta_Local"]):
+        with open(reg["Ruta_Local"], "rb") as fh:
+            return fh.read()
+    return None
 
 
 def borrar_archivo_local(aid):
-    df = N.leer("archivos")
-    f = df[df["ID"] == aid]
-    if not f.empty:
-        try:
-            os.remove(f.iloc[0]["Ruta_Local"])
-        except OSError:
-            pass
+    """Borra la foto (hoja o disco). Para purgas puntuales."""
+    borrar_fotos([aid])
+
+
+def borrar_fotos(ids):
+    ids = {i for i in ids if i}
+    if not ids:
+        return
+    ar = N.leer("archivos", fresco=True)
+    for r in ar[ar["ID"].isin(ids)].to_dict("records"):
+        if r["Ruta_Local"]:
+            try:
+                os.remove(r["Ruta_Local"])
+            except OSError:
+                pass
+    ft = N.leer("fotos", fresco=True)
+    if not ft.empty and ft["ID"].isin(ids).any():
+        N.reescribir_tabla("fotos", ft[~ft["ID"].isin(ids)])
+    # `archivos` puede ser protegida (auditoría); si lo es, se deja el índice y solo se borra el contenido
+    try:
+        if ar["ID"].isin(ids).any():
+            N.reescribir_tabla("archivos", ar[~ar["ID"].isin(ids)])
+    except PermissionError:
+        pass
+
+
+def purga_diaria_si_toca():
+    """BORRADO DE LAS 12 DE LA NOCHE, GRATIS y sin programador de tareas.
+    Se llama cada vez que alguien entra a la app o al portal: si todavía no se ha hecho la purga de HOY,
+    borra las evidencias de familias de días anteriores (fotos incluidas). No toca notas clínicas."""
+    try:
+        hoy = N.hoy().isoformat()
+        pg = N.leer("purgas")
+        if not pg.empty and (pg["Fecha"] == hoy).any():
+            return 0
+        n = purgar_evidencia_familia(borrar_archivo=None)
+        N.agregar("purgas", {"Fecha": hoy, "Borradas": n})
+        return n
+    except Exception:
+        return 0
 
 
 def publicar_a_familia(cedula, tipo, descripcion, aid, autor):
     N.agregar("evidencia_familia", {"ID": N.nueva_id("EF"), "Cedula": cedula, "Fecha": N.hoy().isoformat(), "Tipo": tipo,
                                     "Descripcion": descripcion, "Archivo_ID": aid, "Autor": autor, "Fecha_Hora": N.fmt_fh()})
+
+
+# ──────────────────────────────────────────────────────────────
+# NUEVO · Cambio de turno, pagos de familia + certificado, paquetes de actividades,
+#         descuento de referidos y textos legales
+# ──────────────────────────────────────────────────────────────
+N.ESQUEMA.update({
+    "turnos_entrega": ["ID", "Fecha_Hora", "Turno_Sale", "Responsable_Sale", "Turno_Entra",
+                       "Responsable_Entra", "Novedades", "Pendientes"],
+    "pagos_familia": ["ID", "Cedula", "Mes", "Monto", "Referencia", "Fecha_Hora", "Registrado_Por"],
+})
+N.ESQUEMA_CONTROL.update({
+    "paquetes_actividades": ["ID", "Nombre", "Descripcion", "Precio", "Frecuencia", "Actividades", "Activo"],
+    "compras_paquetes": ["ID", "Geriatrico", "ID_Paquete", "Precio_Lista", "Descuento", "Precio_Final",
+                         "Codigo_Ref", "Estado_Pago", "Instalado", "Fecha_Hora"],
+})
+N.PROTEGIDAS.update({"turnos_entrega", "pagos_familia"})   # solo-anexar: son registros de auditoría
+
+for _p in [
+    ("Turnos", "🔄", "Cambio de turno", None, {N.R_ADMIN, N.R_ENF, N.R_AUX, N.R_MED}),
+    ("PagosFamilia", "🧾", "Pagos y certificados", "Familias", {N.R_ADMIN}),
+    ("Paquetes", "📦", "Paquetes de actividades", None, {N.R_ADMIN}),
+]:
+    if not any(x[0] == _p[0] for x in N.PAGINAS_GERIATRICO):
+        N.PAGINAS_GERIATRICO.insert(max(len(N.PAGINAS_GERIATRICO) - 1, 0), _p)
+
+
+# ── Cambio de turno ──────────────────────────────────────────
+def pendientes_del_dia():
+    """Texto con lo que el turno entrante debe saber: actividades sin finalizar y rondas pendientes."""
+    out = []
+    act = N.leer("actividades")
+    ej = N.leer("act_ejecucion")
+    hoy = N.hoy().isoformat()
+    if not act.empty:
+        hechas = set(ej[(ej["Fecha"] == hoy) & (ej["Estado"] == "Finalizada")]["ID_Actividad"]) if not ej.empty else set()
+        for a in act[act["Activa"].str.upper() != "NO"].to_dict("records"):
+            if a["ID"] not in hechas:
+                out.append(f"Actividad pendiente: {a['Titulo']}")
+    try:
+        for h in rondas_pendientes(2):
+            out.append(f"Ronda sin registrar: {h}")
+    except Exception:
+        pass
+    return "; ".join(out)
+
+
+def registrar_entrega_turno(turno_sale, resp_sale, turno_entra, resp_entra, novedades, pendientes):
+    if not novedades.strip():
+        raise ValueError("Escriba las novedades del turno (si no hubo, escriba «Sin novedades»).")
+    tid = N.nueva_id("TE")
+    N.agregar("turnos_entrega", {"ID": tid, "Fecha_Hora": N.fmt_fh(), "Turno_Sale": turno_sale,
+                                 "Responsable_Sale": resp_sale, "Turno_Entra": turno_entra,
+                                 "Responsable_Entra": resp_entra, "Novedades": novedades.strip(),
+                                 "Pendientes": pendientes})
+    return tid
+
+
+# ── Pagos de familia y certificado ───────────────────────────
+def registrar_pago_familia(cedula, mes, monto, referencia, usuario):
+    if N._num(monto) <= 0:
+        raise ValueError("El monto debe ser mayor a cero.")
+    pid = N.nueva_id("PF")
+    N.agregar("pagos_familia", {"ID": pid, "Cedula": str(cedula), "Mes": mes, "Monto": monto,
+                                "Referencia": referencia, "Fecha_Hora": N.fmt_fh(), "Registrado_Por": usuario})
+    return pid
+
+
+def certificado_pago_html(pago_id, nombre_geriatrico, nombre_residente):
+    """Constancia de pago imprimible (HTML). NO es factura electrónica ni documento tributario."""
+    df = N.leer("pagos_familia")
+    f = df[df["ID"] == pago_id]
+    if f.empty:
+        raise KeyError(pago_id)
+    r = f.iloc[0]
+    return f"""<!doctype html><html lang="es"><meta charset="utf-8"><title>Constancia de pago {r['ID']}</title>
+<body style="font-family:Arial,sans-serif;max-width:640px;margin:40px auto;color:#222">
+<h2 style="text-align:center">{nombre_geriatrico}</h2>
+<h3 style="text-align:center">CONSTANCIA DE PAGO</h3>
+<p>El hogar <b>{nombre_geriatrico}</b> hace constar que recibió el pago correspondiente al mes de <b>{r['Mes']}</b>
+por valor de <b>{N.cop(N._num(r['Monto']))}</b>, a favor del residente <b>{nombre_residente}</b>.</p>
+<p>Referencia: {r['Referencia'] or '—'}<br>Constancia N.º: {r['ID']}<br>Fecha de registro: {r['Fecha_Hora']}</p>
+<p style="margin-top:60px">_______________________________<br>Firma y sello de administración</p>
+<p style="font-size:12px;color:#666">Este documento es una constancia de pago y no reemplaza una factura de venta.</p>
+</body></html>"""
+
+
+# ── Paquetes de actividades (el propietario las vende a los geriátricos) ──
+def crear_paquete(nombre, descripcion, precio, frecuencia, actividades_texto):
+    """`actividades_texto`: una actividad por línea con formato  Título | Descripción | Turno"""
+    lineas = [l.strip() for l in actividades_texto.splitlines() if l.strip()]
+    if not nombre.strip() or N._num(precio) <= 0 or not lineas:
+        raise ValueError("Nombre, precio y al menos una actividad son obligatorios.")
+    pid = N.nueva_id("PQ")
+    N.agregar("paquetes_actividades", {"ID": pid, "Nombre": nombre.strip(), "Descripcion": descripcion.strip(),
+                                       "Precio": precio, "Frecuencia": frecuencia,
+                                       "Actividades": "\n".join(lineas), "Activo": "SI"})
+    return pid
+
+
+def solicitar_paquete(id_paquete, geriatrico, codigo_ref=""):
+    df = N.leer("paquetes_actividades")
+    f = df[df["ID"] == id_paquete]
+    if f.empty:
+        raise KeyError(id_paquete)
+    lista = N._num(f.iloc[0]["Precio"])
+    if codigo_ref.strip():
+        final, desc, cod = aplicar_descuento_ref(codigo_ref, lista, geriatrico)
+    else:
+        final, desc, cod = lista, 0, ""
+    cid = N.nueva_id("CP")
+    N.agregar("compras_paquetes", {"ID": cid, "Geriatrico": geriatrico, "ID_Paquete": id_paquete,
+                                   "Precio_Lista": lista, "Descuento": desc, "Precio_Final": final,
+                                   "Codigo_Ref": cod, "Estado_Pago": "Pendiente", "Instalado": "NO",
+                                   "Fecha_Hora": N.fmt_fh()})
+    return cid, final
+
+
+def instalar_paquete(id_compra, geriatrico):
+    """Copia las actividades del paquete pagado a la tabla `actividades` del geriátrico."""
+    cp = N.leer("compras_paquetes")
+    c = cp[(cp["ID"] == id_compra) & (cp["Geriatrico"] == geriatrico)]
+    if c.empty:
+        raise KeyError(id_compra)
+    c = c.iloc[0]
+    if c["Estado_Pago"] != "Pagado":
+        raise ValueError("El paquete aún no está pagado.")
+    if str(c["Instalado"]).upper() == "SI":
+        raise ValueError("Este paquete ya fue instalado.")
+    pq = N.leer("paquetes_actividades")
+    pq = pq[pq["ID"] == c["ID_Paquete"]].iloc[0]
+    n = 0
+    for linea in str(pq["Actividades"]).splitlines():
+        partes = [x.strip() for x in linea.split("|")]
+        N.agregar("actividades", {"ID": N.nueva_id("AC"), "Titulo": partes[0],
+                                  "Descripcion": partes[1] if len(partes) > 1 else "",
+                                  "Frecuencia": pq["Frecuencia"], "Turno": partes[2] if len(partes) > 2 else "Mañana",
+                                  "Rol_Responsable": N.R_ENF, "Origen": f"Paquete {pq['Nombre']}", "Activa": "SI"})
+        n += 1
+    N.actualizar("compras_paquetes", "ID", id_compra, {"Instalado": "SI"})
+    return n
+
+
+# ── Descuento de referidos aplicado al facturar ──────────────
+def aplicar_descuento_ref(codigo, monto, cliente):
+    """Devuelve (monto_final, descuento, codigo). Tipos: descuento (%), dinero (COP), mes gratis (100 %)."""
+    df = N.leer("codigos_ref")
+    f = df[(df["Codigo_Ref"].str.upper() == codigo.strip().upper()) & (df["Activo"] == "SI")]
+    if f.empty:
+        raise KeyError("Código de referido inválido.")
+    r = f.iloc[0]
+    if r["Dueno"] == cliente:
+        raise ValueError("No puedes usar tu propio código.")
+    monto = N._num(monto)
+    tipo, val = str(r["Tipo_Recompensa"]).lower(), N._num(r["Valor"])
+    if "mes" in tipo:
+        desc = monto
+    elif "dinero" in tipo:
+        desc = min(val, monto)
+    else:
+        desc = round(monto * min(val, 100) / 100)
+    N.agregar("referidos", {"ID": N.nueva_id("RF"), "Codigo_Ref": r["Codigo_Ref"], "Dueno": r["Dueno"],
+                            "Referido": cliente, "Fecha": N.hoy().isoformat(), "Estado": "Descuento aplicado",
+                            "Recompensa": f"{r['Tipo_Recompensa']}:{r['Valor']}"})
+    N.actualizar("codigos_ref", "Codigo_Ref", r["Codigo_Ref"], {"Usos": int(N._num(r["Usos"])) + 1})
+    return monto - desc, desc, r["Codigo_Ref"]
+
+
+# ── Textos legales (BORRADOR: que los revise un abogado) ─────
+TEXTO_CONSENTIMIENTO = (
+    "AUTORIZACIÓN DE TRATAMIENTO DE DATOS Y USO DE IMÁGENES. En cumplimiento de la Ley 1581 de 2012 y el "
+    "Decreto 1377 de 2013, yo, acudiente del residente, autorizo de manera previa, expresa e informada al hogar "
+    "geriátrico a tratar los datos personales y de salud (datos sensibles) del residente y a tomar y publicar, "
+    "únicamente en el portal privado de la familia, fotografías de las actividades del día, con la finalidad de "
+    "informar a la familia sobre su cuidado. Las imágenes se eliminan automáticamente al día siguiente. "
+    "Entiendo que no estoy obligado a autorizar el tratamiento de datos sensibles, que puedo conocer, actualizar, "
+    "rectificar y suprimir mis datos y revocar esta autorización en cualquier momento escribiendo al hogar, y que "
+    "las notas clínicas se conservan por el término que exige la ley."
+)

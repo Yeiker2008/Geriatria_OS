@@ -9,6 +9,7 @@ import streamlit as st
 
 import nucleo as N
 import nucleo_extra as X
+import notificaciones as NT
 import ui as U
 from ui import KW, chip, h
 
@@ -172,6 +173,7 @@ def pagina_marketplace():
         pr = N.leer("productos")
         if not pr.empty:
             U.tabla(pr.drop(columns=["Foto_URL"]))
+            st.caption("Cualquier persona puede comprar en la app «Tienda» (tienda_publica.py).")
         v = U.ver("mk_new")
         with st.form(f"form_prod_{v}"):
             st.markdown("##### ➕ Publicar producto")
@@ -182,6 +184,7 @@ def pagina_marketplace():
             cat = a.selectbox("Categoría", ["Pañales", "Aseo", "Movilidad", "Salud", "Alimentación", "Otro"], key=f"mk_c_{v}")
             pre = b.number_input("Precio (COP)", min_value=0.0, step=1000.0, key=f"mk_p_{v}")
             stk = c.number_input("Stock", min_value=0, step=1, key=f"mk_s_{v}")
+            foto = st.text_input("Enlace de la foto del producto (opcional, pegue un link de imagen)", key=f"mk_f_{v}")
             env = st.checkbox("El vendedor cobra envío", key=f"mk_e_{v}")
             cen = st.number_input("Costo de envío (COP)", min_value=0.0, step=1000.0, key=f"mk_ce_{v}")
             if st.form_submit_button("PUBLICAR", type="primary", **KW):
@@ -190,7 +193,7 @@ def pagina_marketplace():
                 else:
                     com, neto = X.calcular_comision(pre)
                     N.agregar("productos", {"ID": N.nueva_id("PD"), "Vendedor": ven.strip(), "Nombre": nom.strip(), "Categoria": cat, "Precio": pre,
-                                            "Stock": stk, "Foto_URL": "", "Cobra_Envio": "SI" if env else "NO", "Costo_Envio": cen, "Activo": "SI"})
+                                            "Stock": stk, "Foto_URL": foto.strip(), "Cobra_Envio": "SI" if env else "NO", "Costo_Envio": cen, "Activo": "SI"})
                     U.flash("ok", f"✅ Publicado. Si se vende a {N.cop(pre)}, el vendedor recibe {N.cop(neto)} y la plataforma {N.cop(com)}.")
                     U.nueva_version("mk_new")
                     st.rerun()
@@ -202,6 +205,8 @@ def pagina_marketplace():
             return
         st.markdown(U.kpi(N.cop(sum(N._num(x) for x in od["Comision"])), "Comisiones acumuladas"), unsafe_allow_html=True)
         U.tabla(od)
+        if st.session_state.get("_wa_guia"):
+            st.markdown(f"[📲 Enviar la guía al comprador por WhatsApp]({st.session_state.pop('_wa_guia')})")
         sel = st.selectbox("Gestionar orden", od["ID"].tolist(), key="mk_ord")
         v = U.ver("mk_ord_f")
         with st.form(f"form_ord_{v}"):
@@ -215,6 +220,11 @@ def pagina_marketplace():
                 N.actualizar("ordenes", "ID", sel, {"Estado_Pago": pago, "Estado_Envio": envio, "Guia": guia.strip(), "Transportadora": trans.strip()})
                 N.log_control(st.session_state.usuario, "ORDEN", f"{sel} · {pago} · {envio}")
                 U.flash("ok", "✅ Orden actualizada. Envíe la guía al comprador por WhatsApp.")
+                _cmp = str(od[od["ID"] == sel].iloc[0]["Comprador"]).split("·")
+                if guia.strip() and len(_cmp) > 1:
+                    _l = NT.wa_link(_cmp[1], NT.msg_guia_comprador(sel, trans.strip(), guia.strip()))
+                    if _l:
+                        st.session_state["_wa_guia"] = _l
                 U.nueva_version("mk_ord_f")
                 st.rerun()
 
@@ -359,6 +369,7 @@ def pagina_portal_admin():
             with st.form(f"form_fam_{v}"):
                 ced = st.selectbox("Residente", res["Cedula"].tolist(), format_func=lambda c: res[res["Cedula"] == c].iloc[0]["Nombre"], key=f"fa_r_{v}")
                 par = st.text_input("Parentesco (hijo/a, nieto/a…)", key=f"fa_p_{v}")
+                st.caption(X.TEXTO_CONSENTIMIENTO)
                 cons = st.checkbox("El acudiente aceptó por escrito el tratamiento de datos y el uso de fotos (Ley 1581 de 2012)", key=f"fa_c_{v}")
                 if st.form_submit_button("CREAR ACCESO", type="primary", **KW):
                     try:
@@ -423,6 +434,268 @@ def pagina_portal_admin():
                     st.rerun()
 
 
+# ══════════════════════════════════════════════════════════════
+# PROPIETARIO · Servicios de profesionales (estilo Doctoralia, pago manual gratis)
+# ══════════════════════════════════════════════════════════════
+def pagina_servicios_pro():
+    _exigir_owner()
+    U.banner("Owner", "Servicios de profesionales", f"Profesionales que ofrecen sus servicios. Comisión por servicio: {N.cop(X.COMISION_FIJA_COP)}.")
+    t1, t2, t3 = st.tabs(["🩺 Profesionales", "📅 Reservas", "💵 Liquidar"])
+
+    with t1:
+        sv = N.leer("servicios_pro")
+        if not sv.empty:
+            U.tabla(sv)
+        v = U.ver("sp_new")
+        with st.form(f"form_sp_{v}"):
+            st.markdown("##### ➕ Publicar profesional")
+            a, b = st.columns(2)
+            nom = a.text_input("Nombre del profesional", key=f"sp_n_{v}")
+            prof = b.text_input("Profesión (médico, fisioterapeuta…)", key=f"sp_p_{v}")
+            cv = st.text_area("Resumen de la hoja de vida", key=f"sp_c_{v}")
+            a, b, c = st.columns(3)
+            tar = a.number_input("Tarifa por servicio (COP)", min_value=0.0, step=5000.0, key=f"sp_t_{v}")
+            dis = b.text_input("Disponibilidad (ej. Lun-Vie 8-12)", key=f"sp_d_{v}")
+            ciu = c.text_input("Ciudad", key=f"sp_ci_{v}")
+            if st.form_submit_button("PUBLICAR", type="primary", **KW):
+                if not nom.strip() or not prof.strip() or tar <= 0:
+                    st.error("Nombre, profesión y tarifa son obligatorios.")
+                else:
+                    com, neto = X.calcular_comision(tar)
+                    N.agregar("servicios_pro", {"ID": N.nueva_id("SP"), "Profesional": nom.strip(), "Profesion": prof.strip(),
+                                                "Resumen_CV": cv.strip(), "Tarifa": tar, "Disponibilidad": dis.strip(),
+                                                "Ciudad": ciu.strip(), "Activo": "SI"})
+                    U.flash("ok", f"✅ Publicado. Por cada servicio de {N.cop(tar)} el profesional recibe {N.cop(neto)} y la plataforma {N.cop(com)}.")
+                    U.nueva_version("sp_new")
+                    st.rerun()
+
+    with t2:
+        sv = N.leer("servicios_pro")
+        if sv.empty:
+            st.info("Primero publique un profesional.")
+        else:
+            v = U.ver("sp_res")
+            with st.form(f"form_res_{v}"):
+                st.markdown("##### ➕ Registrar reserva")
+                opciones = {f"{r['Profesional']} · {r['Profesion']} · {N.cop(N._num(r['Tarifa']))}": r["ID"] for r in sv.to_dict("records")}
+                sel = st.selectbox("Servicio", list(opciones), key=f"rs_s_{v}")
+                a, b = st.columns(2)
+                cli = a.text_input("Cliente (nombre y WhatsApp)", key=f"rs_c_{v}")
+                fec = b.text_input("Fecha y hora acordada", key=f"rs_f_{v}")
+                if st.form_submit_button("RESERVAR", type="primary", **KW):
+                    if not cli.strip() or not fec.strip():
+                        st.error("Cliente y fecha son obligatorios.")
+                    else:
+                        X.reservar_servicio(opciones[sel], cli.strip(), fec.strip())
+                        U.flash("ok", "✅ Reserva creada. Cuando el cliente pague, márquela como pagada abajo.")
+                        U.nueva_version("sp_res")
+                        st.rerun()
+        rs = N.leer("reservas_pro")
+        if not rs.empty:
+            U.tabla(rs)
+            ids = rs["ID"].tolist()
+            sel = st.selectbox("Gestionar reserva", ids, key="rs_g")
+            a, b = st.columns(2)
+            pago = a.selectbox("Estado del pago", ["Pendiente", "Pagado", "Reembolsado"], key="rs_pg")
+            est = b.selectbox("Estado del servicio", ["Programado", "Realizado", "Cancelado"], key="rs_es")
+            if st.button("ACTUALIZAR RESERVA", type="primary", key="rs_btn"):
+                N.actualizar("reservas_pro", "ID", sel, {"Estado_Pago": pago, "Estado_Servicio": est})
+                N.log_control(st.session_state.usuario, "RESERVA", f"{sel} · {pago} · {est}")
+                st.rerun()
+
+    with t3:
+        rs = N.leer("reservas_pro")
+        if rs.empty:
+            st.info("Aún no hay reservas.")
+            return
+        pend = rs[(rs["Estado_Pago"] == "Pagado") & (rs["Estado_Servicio"] == "Realizado") & (rs["Liquidado"].str.upper() != "SI")]
+        if pend.empty:
+            st.info("No hay servicios pendientes de liquidar (deben estar pagados y realizados).")
+            return
+        sv = N.leer("servicios_pro").set_index("ID")
+        pend = pend.assign(Profesional=pend["ID_Servicio"].map(lambda i: sv["Profesional"].get(i, "")))
+        res = pend.groupby("Profesional")["Neto_Profesional"].apply(lambda x: sum(N._num(y) for y in x))
+        for nombre, total in res.items():
+            st.markdown(f"**{nombre}** → pagarle **{N.cop(total)}** (ya descontada su comisión)")
+        if st.button("MARCAR TODO COMO LIQUIDADO (ya les transferí)", type="primary", key="liq_btn"):
+            for rid in pend["ID"]:
+                N.actualizar("reservas_pro", "ID", rid, {"Liquidado": "SI"})
+            N.log_control(st.session_state.usuario, "LIQUIDACION", f"{len(pend)} reservas")
+            st.rerun()
+
+
+# ══════════════════════════════════════════════════════════════
+# GERIÁTRICO · Cambio de turno
+# ══════════════════════════════════════════════════════════════
+def pagina_turnos():
+    U.banner("Enfermeria", "Cambio de turno", "Entregue el turno con las novedades y lo pendiente. Queda registrado y no se puede editar.")
+    user = st.session_state.usuario
+    pend = X.pendientes_del_dia()
+    if pend:
+        st.warning("Pendiente para el turno que entra: " + pend)
+    v = U.ver("turno")
+    with st.form(f"form_turno_{v}"):
+        a, b = st.columns(2)
+        ts = a.selectbox("Turno que sale", ["Mañana", "Tarde", "Noche"], key=f"tu_s_{v}")
+        te = b.selectbox("Turno que entra", ["Tarde", "Noche", "Mañana"], key=f"tu_e_{v}")
+        a, b = st.columns(2)
+        rs = a.text_input("Quien entrega", value=user, key=f"tu_rs_{v}")
+        re_ = b.text_input("Quien recibe", key=f"tu_re_{v}")
+        nov = st.text_area("Novedades del turno (caídas, ánimo, familia, medicamentos…)", key=f"tu_n_{v}")
+        pen = st.text_area("Pendientes para el turno que entra", value=pend, key=f"tu_p_{v}")
+        if st.form_submit_button("ENTREGAR TURNO", type="primary", **KW):
+            if not re_.strip():
+                st.error("Escriba quién recibe el turno.")
+            else:
+                try:
+                    X.registrar_entrega_turno(ts, rs.strip(), te, re_.strip(), nov, pen)
+                    N.log(user, "ENTREGA_TURNO", f"{ts} -> {te}")
+                    U.flash("ok", "✅ Turno entregado.")
+                    U.nueva_version("turno")
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+    tel = st.text_input("WhatsApp de quien recibe (para avisarle lo pendiente)", key="tu_wa")
+    if tel.strip() and pend:
+        st.markdown(f"[📲 Avisar al turno entrante por WhatsApp]({NT.wa_link(tel, NT.msg_turno(pend))})")
+    hist = N.leer("turnos_entrega")
+    if not hist.empty:
+        st.markdown("##### Últimas entregas")
+        U.tabla(hist.sort_values("Fecha_Hora", ascending=False).head(15))
+
+
+# ══════════════════════════════════════════════════════════════
+# GERIÁTRICO · Pagos de familias y constancia por residente
+# ══════════════════════════════════════════════════════════════
+def pagina_pagos_familia():
+    U.banner("Familias", "Pagos y certificados", "Registre el pago de cada residente y descargue la constancia para la familia.")
+    user = st.session_state.usuario
+    res = N.leer("residentes")
+    if res.empty:
+        st.info("No hay residentes registrados.")
+        return
+    nombres = {r["Cedula"]: r["Nombre"] for r in res.to_dict("records")}
+    v = U.ver("pago_fam")
+    with st.form(f"form_pf_{v}"):
+        ced = st.selectbox("Residente", list(nombres), format_func=lambda c: nombres[c], key=f"pf_r_{v}")
+        a, b, c = st.columns(3)
+        mes = a.text_input("Mes que paga (ej. Diciembre 2026)", key=f"pf_m_{v}")
+        monto = b.number_input("Monto (COP)", min_value=0.0, step=10000.0, key=f"pf_v_{v}")
+        ref = c.text_input("Referencia / comprobante", key=f"pf_x_{v}")
+        if st.form_submit_button("REGISTRAR PAGO", type="primary", **KW):
+            if not mes.strip():
+                st.error("Escriba el mes que se paga.")
+            else:
+                try:
+                    X.registrar_pago_familia(ced, mes.strip(), monto, ref.strip(), user)
+                    N.log(user, "PAGO_FAMILIA", f"{ced} · {mes}")
+                    U.flash("ok", "✅ Pago registrado.")
+                    U.nueva_version("pago_fam")
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+    pg = N.leer("pagos_familia")
+    if pg.empty:
+        return
+    pg = pg.assign(Residente=pg["Cedula"].map(lambda c: nombres.get(c, c))).sort_values("Fecha_Hora", ascending=False)
+    U.tabla(pg)
+    sel = st.selectbox("Constancia de pago", pg["ID"].tolist(),
+                       format_func=lambda i: f"{i} · {pg[pg['ID'] == i].iloc[0]['Residente']} · {pg[pg['ID'] == i].iloc[0]['Mes']}", key="pf_sel")
+    nombre_geri = (st.session_state.get("_cli") or {}).get("Nombre", "Hogar geriátrico")
+    fila = pg[pg["ID"] == sel].iloc[0]
+    html = X.certificado_pago_html(sel, nombre_geri, fila["Residente"])
+    st.download_button("⬇️ Descargar constancia (abrir e imprimir o guardar como PDF)", html.encode("utf-8"),
+                       file_name=f"constancia_{sel}.html", mime="text/html", key="pf_dl")
+    cuentas = N.leer("cuentas_pago")
+    if st.text_input("WhatsApp del acudiente (para avisar que recibimos el pago)", key="pf_wa").strip():
+        st.markdown(f"[📲 Avisar pago recibido]({NT.wa_link(st.session_state['pf_wa'], NT.msg_pago_recibido(fila['Residente'], N._num(fila['Monto']), fila['Mes']))})")
+
+
+# ══════════════════════════════════════════════════════════════
+# GERIÁTRICO · Comprar paquetes de actividades
+# ══════════════════════════════════════════════════════════════
+def pagina_paquetes():
+    U.banner("Admin", "Paquetes de actividades", "Compre paquetes listos de actividades para sus residentes. Al pagarlos se instalan en su geriátrico.")
+    tid = N.tenant_actual()
+    pq = N.leer("paquetes_actividades")
+    pq = pq[pq["Activo"].str.upper() != "NO"] if not pq.empty else pq
+    if pq.empty:
+        st.info("Aún no hay paquetes disponibles.")
+    for p in pq.to_dict("records"):
+        with st.expander(f"📦 {p['Nombre']} · {N.cop(N._num(p['Precio']))} · {p['Frecuencia']}"):
+            st.write(p["Descripcion"])
+            st.markdown("**Incluye:**\n" + "\n".join(f"- {l.split('|')[0].strip()}" for l in str(p["Actividades"]).splitlines()))
+            cod = st.text_input("Código de referido (opcional)", key=f"pq_c_{p['ID']}")
+            if st.button("Solicitar este paquete", key=f"pq_b_{p['ID']}", type="primary", **KW):
+                try:
+                    cid, final = X.solicitar_paquete(p["ID"], tid, cod)
+                    st.session_state["pq_ok"] = (cid, final)
+                    st.rerun()
+                except (KeyError, ValueError) as e:
+                    st.error(str(e.args[0]))
+    if "pq_ok" in st.session_state:
+        cid, final = st.session_state.pop("pq_ok")
+        st.success(f"Solicitud {cid} creada por {N.cop(final)}. Pague y envíe el comprobante al propietario; cuando lo confirme, vuelva aquí y pulse «Instalar».")
+    cp = N.leer("compras_paquetes")
+    mias = cp[cp["Geriatrico"] == tid] if not cp.empty else cp
+    if not mias.empty:
+        st.markdown("##### Mis compras")
+        U.tabla(mias)
+        for c in mias.to_dict("records"):
+            if c["Estado_Pago"] == "Pagado" and str(c["Instalado"]).upper() != "SI":
+                if st.button(f"⬇️ Instalar actividades de {c['ID']}", key=f"pq_i_{c['ID']}", type="primary", **KW):
+                    try:
+                        n = X.instalar_paquete(c["ID"], tid)
+                        N.log(st.session_state.usuario, "PAQUETE_INSTALADO", c["ID"])
+                        U.flash("ok", f"✅ Se instalaron {n} actividades. Ya aparecen en «Actividades y rondas».")
+                        st.rerun()
+                    except (KeyError, ValueError) as e:
+                        st.error(str(e.args[0]))
+
+
+# ══════════════════════════════════════════════════════════════
+# PROPIETARIO · Vender paquetes de actividades
+# ══════════════════════════════════════════════════════════════
+def pagina_paquetes_owner():
+    _exigir_owner()
+    U.banner("Owner", "Paquetes de actividades", "Cree paquetes de actividades para vender a los geriátricos y confirme los pagos.")
+    t1, t2 = st.tabs(["📦 Paquetes", "🧾 Compras"])
+    with t1:
+        pq = N.leer("paquetes_actividades")
+        if not pq.empty:
+            U.tabla(pq)
+        v = U.ver("pq_new")
+        with st.form(f"form_pq_{v}"):
+            a, b, c = st.columns(3)
+            nom = a.text_input("Nombre del paquete", key=f"pq_n_{v}")
+            pre = b.number_input("Precio (COP)", min_value=0.0, step=10000.0, key=f"pq_p_{v}")
+            fre = c.selectbox("Frecuencia", ["Diaria", "Semanal", "Mensual"], key=f"pq_f_{v}")
+            des = st.text_area("Descripción", key=f"pq_d_{v}")
+            acts = st.text_area("Actividades (una por línea: Título | Descripción | Turno)",
+                                placeholder="Estimulación cognitiva | Juegos de memoria 30 min | Mañana\nCaminata asistida | Paseo por el jardín | Tarde",
+                                key=f"pq_a_{v}")
+            if st.form_submit_button("CREAR PAQUETE", type="primary", **KW):
+                try:
+                    X.crear_paquete(nom, des, pre, fre, acts)
+                    U.flash("ok", "✅ Paquete creado.")
+                    U.nueva_version("pq_new")
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+    with t2:
+        cp = N.leer("compras_paquetes")
+        if cp.empty:
+            st.info("Aún no hay compras.")
+            return
+        U.tabla(cp.sort_values("Fecha_Hora", ascending=False))
+        sel = st.selectbox("Compra", cp["ID"].tolist(), key="cpq_sel")
+        est = st.selectbox("Estado del pago", ["Pendiente", "Pagado", "Reembolsado"], key="cpq_est")
+        if st.button("ACTUALIZAR PAGO", type="primary", key="cpq_btn"):
+            N.actualizar("compras_paquetes", "ID", sel, {"Estado_Pago": est})
+            N.log_control(st.session_state.usuario, "COMPRA_PAQUETE", f"{sel} · {est}")
+            st.rerun()
+
+
 # Mapa clave -> función, para que app.py enrute con una sola línea
 PAGINAS = {
     "Protocolos": pagina_protocolos,
@@ -431,5 +704,10 @@ PAGINAS = {
     "Directorio": pagina_directorio,
     "Marketplace": pagina_marketplace,
     "Referidos": pagina_referidos,
+    "ServiciosPro": pagina_servicios_pro,
+    "Turnos": pagina_turnos,
+    "PagosFamilia": pagina_pagos_familia,
+    "Paquetes": pagina_paquetes,
+    "PaquetesOwner": pagina_paquetes_owner,
 }
-PAGINAS_OWNER = [("Directorio", "🏘", "Directorio de hogares"), ("Marketplace", "🛍", "Marketplace"), ("Referidos", "🎁", "Referidos")]
+PAGINAS_OWNER = [("Directorio", "🏘", "Directorio de hogares"), ("Marketplace", "🛍", "Marketplace"), ("Referidos", "🎁", "Referidos"), ("ServiciosPro", "🩺", "Servicios de profesionales"), ("PaquetesOwner", "📦", "Paquetes de actividades")]

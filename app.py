@@ -219,6 +219,7 @@ if not ES_OWNER:
             st.stop()
         N.usar_tenant(CLI["Codigo"])
         st.session_state["_cli"] = CLI
+        nucleo_extra.purga_diaria_si_toca()   # borrado diario de evidencias de familias (gratis, sin cron)
     except N.ErrorNube as e:
         st.error(f"⚠️ Problema con la bóveda de datos: {e}")
         st.stop()
@@ -357,7 +358,8 @@ SEC_DE = {"Novedades": "Hub", "Residentes": "Enfermeria", "Medicamentos": "Enfer
           "SOAPIE": "Enfermeria", "Kardex": "Enfermeria", "Pertenencias": "Enfermeria", "Salidas": "Enfermeria",
           "Escalas": "Enfermeria", "Cocina": "Cocina", "Aseo": "Aseo", "Familias": "Familias", "Contratos": "Familias",
           "Archivos": "Admin", "Monitor": "Admin", "Destinatarios": "Admin", "Admin": "Admin",
-          "Protocolos": "Enfermeria", "Actividades": "Enfermeria", "PortalFamilia": "Familias", "Chatbot": "Hub"}
+          "Protocolos": "Enfermeria", "Actividades": "Enfermeria", "PortalFamilia": "Familias", "Chatbot": "Hub",
+          "Turnos": "Enfermeria", "PagosFamilia": "Familias", "Paquetes": "Admin"}
 SEC_ROL = {N.R_ENF: "Enfermeria", N.R_AUX: "Enfermeria", N.R_MED: "Enfermeria", N.R_COC: "Cocina", N.R_AUXC: "Cocina",
            N.R_ASEO: "Aseo", N.R_FAM: "Familias", N.R_ADMIN: "Admin"}
 
