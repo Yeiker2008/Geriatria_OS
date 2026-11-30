@@ -79,15 +79,23 @@ def optimizar_imagen(uploaded_file, max_px=1080):
         return raw, uploaded_file.type or "image/jpeg"
 
 
+def _leer_sec(clave, default=""):
+    v = U.cfg().get(clave)
+    if not v:
+        try:
+            v = st.secrets.get(clave)
+        except Exception:
+            v = None
+    return str(v).strip() if v else default
+
+
 def cuentas_recaudo():
-    """Lee cuentas de custodia desde Secrets (sin quemar datos privados en el repo)."""
-    cfg = U.cfg()
     return {
-        "colombia_nequi": cfg.get("recaudo_nequi", "Configurar en Secrets: recaudo_nequi"),
-        "colombia_banco": cfg.get("recaudo_banco", "Configurar en Secrets: recaudo_banco"),
-        "internacional": cfg.get("recaudo_internacional", "PayPal / Transferencia Internacional (solicitar enlace en soporte)"),
-        "whatsapp_custodia": cfg.get("whatsapp_plataforma", "573113775432"),
-        "comision_pct": float(cfg.get("marketplace_comision_pct", COMISION_PCT_DEFAULT)),
+        "colombia_nequi": _leer_sec("recaudo_nequi", "311 377 5432"),
+        "colombia_banco": _leer_sec("recaudo_banco", "1060040547"),
+        "internacional": _leer_sec("recaudo_internacional", "chincuenta5025@gmail.com"),
+        "whatsapp_custodia": _leer_sec("whatsapp_plataforma", "573113775432"),
+        "comision_pct": float(_leer_sec("marketplace_comision_pct", str(COMISION_PCT_DEFAULT))),
     }
 
 
@@ -447,3 +455,49 @@ def obtener_data_uri_drive(url):
     if raw:
         return "data:image/jpeg;base64," + base64.b64encode(raw).decode("utf-8")
     return str(url or "").strip()
+
+
+BANCOS_POR_PAIS = {
+    "Colombia": [
+        {"id": "Nequi", "icon": "🟣", "nombre": "Nequi", "color": "#DA0081", "placeholder": "Número de celular Nequi (10 dígitos)"},
+        {"id": "Bancolombia", "icon": "🟡", "nombre": "Bancolombia", "color": "#FDDA24", "placeholder": "Número de cuenta Ahorros / Corriente"},
+        {"id": "Daviplata", "icon": "🔴", "nombre": "Daviplata", "color": "#ED1C27", "placeholder": "Número de celular Daviplata"},
+        {"id": "Banco de Bogotá", "icon": "🔵", "nombre": "Banco de Bogotá", "color": "#004481", "placeholder": "Número de cuenta bancaria"},
+        {"id": "Nu Colombia", "icon": "🟪", "nombre": "Nu Colombia", "color": "#820AD1", "placeholder": "Número de cuenta Nu / Llave Bre-B"},
+    ],
+    "México": [
+        {"id": "BBVA México", "icon": "🔵", "nombre": "BBVA México", "color": "#004481", "placeholder": "CLABE interbancaria (18 dígitos)"},
+        {"id": "Nu México", "icon": "🟪", "nombre": "Nu México", "color": "#820AD1", "placeholder": "CLABE o tarjeta Nu"},
+        {"id": "MercadoPago", "icon": "🩵", "nombre": "MercadoPago", "color": "#009EE3", "placeholder": "CLABE / Alias MercadoPago"},
+    ],
+    "Estados Unidos": [
+        {"id": "Zelle", "icon": "🟪", "nombre": "Zelle", "color": "#6D1ED4", "placeholder": "Email o teléfono registrado en Zelle"},
+        {"id": "PayPal", "icon": "🔵", "nombre": "PayPal", "color": "#003087", "placeholder": "Correo electrónico de PayPal"},
+        {"id": "ACH Bank", "icon": "🏦", "nombre": "Bank Transfer", "color": "#0F172A", "placeholder": "Routing + Account Number"},
+    ],
+    "España": [
+        {"id": "Bizum", "icon": "🩵", "nombre": "Bizum", "color": "#05C3DD", "placeholder": "Teléfono móvil Bizum"},
+        {"id": "Santander", "icon": "🔴", "nombre": "Santander", "color": "#EC0000", "placeholder": "IBAN ES..."},
+        {"id": "BBVA", "icon": "🔵", "nombre": "BBVA", "color": "#004481", "placeholder": "IBAN ES..."},
+    ],
+}
+
+
+def bancos_de_pais(pais):
+    return BANCOS_POR_PAIS.get(pais, [
+        {"id": "PayPal", "icon": "🔵", "nombre": "PayPal", "color": "#003087", "placeholder": "Correo de PayPal"},
+        {"id": "Transferencia", "icon": "🏦", "nombre": "Transferencia Bancaria", "color": "#0F172A", "placeholder": "Cuenta / IBAN / SWIFT"},
+    ])
+
+
+def eliminar_producto_vendedor(pid, vend_row):
+    pr = N.leer("productos")
+    if pr.empty or pid not in pr["ID"].values:
+        return False
+    idx = next(iter(pr.index[pr["ID"] == pid].tolist()))
+    row = pr.loc[idx]
+    if str(row.get("ID_Vendedor", "")) == str(vend_row.get("ID", "")) or str(row.get("Vendedor", "")) == str(vend_row.get("Nombre_Tienda", "")):
+        pr.at[idx, "Activo"] = "NO"
+        N.guardar("productos", pr)
+        return True
+    return False
