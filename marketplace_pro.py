@@ -345,7 +345,7 @@ def url_foto_drive(url):
 
 GEOGRAFIA_MONEDA = {
     "Colombia": {
-        "moneda": "COP", "simbolo": "$", "decimales": 0, "sep_miles": ".",
+        "edad_minima": 18, "moneda": "COP", "simbolo": "$", "decimales": 0, "sep_miles": ".",
         "regiones": {
             "Bogotá D.C.": ["Bogotá"],
             "Antioquia": ["Medellín", "Envigado", "Itagüí", "Bello", "Rionegro", "Apartadó"],
@@ -370,7 +370,7 @@ GEOGRAFIA_MONEDA = {
         },
     },
     "México": {
-        "moneda": "MXN", "simbolo": "$", "decimales": 2, "sep_miles": ",",
+        "edad_minima": 18, "moneda": "MXN", "simbolo": "$", "decimales": 2, "sep_miles": ",",
         "regiones": {
             "Ciudad de México": ["CDMX", "Coyoacán", "Polanco", "Iztapalapa"],
             "Jalisco": ["Guadalajara", "Zapopan", "Puerto Vallarta"],
@@ -379,7 +379,7 @@ GEOGRAFIA_MONEDA = {
         },
     },
     "Estados Unidos": {
-        "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ",",
+        "edad_minima": 21, "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ",",
         "regiones": {
             "Florida": ["Miami", "Orlando", "Tampa", "Fort Lauderdale"],
             "Texas": ["Houston", "Dallas", "Austin", "San Antonio"],
@@ -388,7 +388,7 @@ GEOGRAFIA_MONEDA = {
         },
     },
     "España": {
-        "moneda": "EUR", "simbolo": "€", "decimales": 2, "sep_miles": ".",
+        "edad_minima": 18, "moneda": "EUR", "simbolo": "€", "decimales": 2, "sep_miles": ".",
         "regiones": {
             "Madrid": ["Madrid", "Alcalá de Henares", "Móstoles"],
             "Cataluña": ["Barcelona", "Hospitalet", "Badalona"],
@@ -397,15 +397,15 @@ GEOGRAFIA_MONEDA = {
         },
     },
     "Ecuador": {
-        "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ",",
+        "edad_minima": 18, "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ",",
         "regiones": {"Pichincha": ["Quito"], "Guayas": ["Guayaquil"], "Azuay": ["Cuenca"]},
     },
     "Perú": {
-        "moneda": "PEN", "simbolo": "S/", "decimales": 2, "sep_miles": ",",
+        "edad_minima": 18, "moneda": "PEN", "simbolo": "S/", "decimales": 2, "sep_miles": ",",
         "regiones": {"Lima": ["Lima", "Miraflores", "San Isidro"], "Arequipa": ["Arequipa"], "Cusco": ["Cusco"]},
     },
     "Chile": {
-        "moneda": "CLP", "simbolo": "$", "decimales": 0, "sep_miles": ".",
+        "edad_minima": 18, "moneda": "CLP", "simbolo": "$", "decimales": 0, "sep_miles": ".",
         "regiones": {"Metropolitana": ["Santiago", "Providencia", "Las Condes"], "Valparaíso": ["Viña del Mar", "Valparaíso"]},
     },
 }
@@ -521,3 +521,27 @@ def generar_firma_tyc(nombre, documento, correo):
     base = f"{nombre.strip()}|{documento.strip()}|{correo.strip().lower()}|{fh}|VITALMARKET-TYC-V1"
     h = hashlib.sha256(base.encode("utf-8")).hexdigest()[:24].upper()
     return f"FIRMA-SHA256:{h} ({fh})"
+
+
+from datetime import date as _date
+
+TRANSPORTADORAS_RASTREO = {
+    "Servientrega": "https://servientrega.com",
+    "Interrapidísimo": "https://interrapidisimo.com",
+    "Coordinadora": "https://coordinadora.com",
+    "Envía": "https://envia.co",
+    "TCC": "https://tcc.com.co",
+    "DHL Express": "https://dhl.com",
+    "FedEx": "https://fedex.com",
+    "Estafeta (México)": "https://estafeta.com",
+    "USPS / UPS (USA)": "https://ups.com",
+    "Correos (España)": "https://correos.es",
+    "Otra transportadora": "",
+}
+
+
+def validar_mayoria_edad(fecha_nac, pais="Colombia"):
+    min_edad = int(GEOGRAFIA_MONEDA.get(pais, {}).get("edad_minima", 18))
+    hoy = _date.today()
+    edad = hoy.year - fecha_nac.year - ((hoy.month, hoy.day) < (fecha_nac.month, fecha_nac.day))
+    return edad >= min_edad, edad, min_edad

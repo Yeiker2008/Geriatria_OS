@@ -213,39 +213,67 @@ def _render_vista_comprador():
 
 
 def _render_mis_ordenes():
+    from datetime import date as _d
+    LT, GT = chr(60), chr(62)
     usr = st.session_state.get("vendedor_auth")
-    st.markdown("#### 📦 Mis Compras y Custodia VitalMarket")
+    st.markdown("#### 📦 Mis Compras y Seguimiento en Vivo")
     od = N.leer("ordenes")
     mis_od = od.iloc[0:0]
     if usr and not od.empty:
         mail_u = usr.get("Correo", "").strip().lower()
         mis_od = od[od["Comprador"].str.lower().str.contains(mail_u, na=False)]
     if not mis_od.empty:
-        st.caption(f"Mostrando **{len(mis_od)}** compra(s) vinculadas a **{usr['Correo']}**:")
-        etq_od = {r["ID"]: f"{r['ID']} · {r['Estado_Pago']} · {r['Estado_Envio']}" for r in mis_od.to_dict("records")}
-        sel_o = st.selectbox("Selecciona una de tus compras", list(etq_od.keys()), format_func=lambda x: etq_od.get(x, x))
+        st.caption(f"Tienes **{len(mis_od)}** compra(s) protegida(s) en tu cuenta:")
+        etq_od = {r["ID"]: f"🛍️ Orden {r['ID']} · {r['Vendedor']} ({r['Estado_Pago']})" for r in mis_od.to_dict("records")}
+        sel_o = st.selectbox("Elige el pedido que quieres revisar", list(etq_od.keys()), format_func=lambda x: etq_od.get(x, x))
     else:
-        sel_o = st.text_input("O consulta por código de orden (ej: OR-2026...)", key="vm_ord_q").strip().upper()
+        sel_o = st.text_input("Escribe el código de tu pedido (ej: OR-2026...)", key="vm_ord_q").strip().upper()
 
     if not sel_o:
         if not usr:
-            st.info("💡 Inicia sesión arriba a la derecha para ver automáticamente todas tus compras y rastrearlas en 1 clic.")
+            st.info("👆 Inicia sesión arriba a la derecha para ver todos tus pedidos automáticamente.")
         return
     f = od[od["ID"].str.upper() == sel_o.upper()] if not od.empty else od
     if f.empty:
-        st.error("No encontramos ninguna orden con ese código.")
+        st.error("No encontramos ningún pedido con ese código.")
         return
+
     o = next(iter(f.to_dict("records")))
     tot_f = MP.formatear_precio_pais(N._num(o["Total"]), usr.get("Pais", "Colombia") if usr else "Colombia")
-    st.info(f"**Orden:** `{o['ID']}` · **Tienda:** {o['Vendedor']} · **Total:** **{tot_f}** · **Pago:** `{o['Estado_Pago']}` · **Envío:** `{o['Estado_Envio']}`")
-    if o.get("Guia"):
-        st.success(f"🚚 **Transportadora:** {o.get('Transportadora', '')} · **Guía:** `{o['Guia']}`")
+    ep, ee = str(o.get("Estado_Pago", "")), str(o.get("Estado_Envio", ""))
 
-    if o["Estado_Pago"] == "Pendiente comprobante":
+    # Barra visual de 4 pasos super clara
+    paso = 1 if "Pendiente" in ep else (2 if "En verificacion" in ep or "custodia" in ep.lower() else 3)
+    if "Despachado" in ee:
+        paso = 3
+    if "Entregado" in ee:
+        paso = 4
+    pasos_txt = ["1️⃣ Pedido creado", "2️⃣ Pago en custodia", "3️⃣ En camino", "4️⃣ Entregado"]
+    pcols = st.columns(4)
+    for ip, pt in enumerate(pasos_txt, start=1):
+        bg = "#ECFDF5" if ip <= paso else "#F4F4F5"
+        fg = "#059669" if ip <= paso else "#71717A"
+        pcols[ip - 1].markdown(f"{LT}div style='background:{bg};color:{fg};border-radius:12px;padding:10px 6px;text-align:center;font-weight:800;font-size:0.78rem;'{GT}{pt}{LT}/div{GT}", unsafe_allow_html=True)
+
+    with st.container(border=True):
+        m1, m2, m3 = st.columns(3)
+        m1.metric("💰 Total del pedido", tot_f)
+        m2.metric("💳 Estado del pago", ep)
+        m3.metric("🚚 Estado del envío", ee)
+        st.caption(f"🏪 **Tienda:** {o['Vendedor']} · **Código:** `{o['ID']}` · **Fecha:** {o.get('Fecha_Hora', '')}")
+
+    if o.get("Guia"):
+        transp = str(o.get("Transportadora", "")).strip()
+        url_tr = MP.TRANSPORTADORAS_RASTREO.get(transp, "")
+        st.success(f"🚚 **¡Tu paquete ya va en camino!** Transportadora: **{transp}** · Número de guía: **`{o['Guia']}`**")
+        if url_tr:
+            st.link_button(f"🔎 Rastrear guía {o['Guia']} en {transp}", url_tr, type="primary", use_container_width=True)
+
+    if ep == "Pendiente comprobante":
         pais_p = usr.get("Pais", "Colombia") if usr else "Colombia"
         bancos = MP.bancos_de_pais(pais_p)
         rec = MP.cuentas_recaudo()
-        st.markdown(f"##### 🏦 Elige tu banco / billetera en **{pais_p}** para pagar en custodia:")
+        st.markdown(f"##### 🏦 Paso 1: Elige por cuál banco o billetera de **{pais_p}** vas a pagar")
         bcols = st.columns(len(bancos))
         b_sel = st.session_state.setdefault("vm_banco_pay", next(iter(bancos))["nombre"])
         for idx_b, b_it in enumerate(bancos):
@@ -253,22 +281,32 @@ def _render_mis_ordenes():
                 st.session_state["vm_banco_pay"] = b_it["nombre"]
                 st.rerun()
         dato_dest = rec["colombia_nequi"] if b_sel in ("Nequi", "Daviplata") else (rec["colombia_banco"] if pais_p == "Colombia" else rec["internacional"])
-        st.success(f"📲 Transfiere **{tot_f}** vía **{b_sel}** a la cuenta oficial de custodia: **`{dato_dest}`**")
-        comp = st.file_uploader("Sube la captura o comprobante de tu transferencia", type=["png", "jpg", "jpeg", "webp"], key="vm_up_c")
-        if st.button("📤 Confirmar pago y subir comprobante", type="primary") and comp:
-            with st.spinner("Guardando comprobante en la nube..."):
-                b_img, mime = MP.optimizar_imagen(comp)
-                url_c = MP.subir_archivo_drive(b_img, f"COMP_{o['ID']}.jpg", mime, subcarpeta="Comprobantes")
-                MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": f"En verificacion ({b_sel})", "Comprobante_URL": url_c})
-            st.success("✅ Comprobante enviado a custodia.")
-            st.rerun()
+        st.info(f"📲 Transfiere **{tot_f}** vía **{b_sel}** a nuestra cuenta oficial de custodia: **`{dato_dest}`**")
 
-    if o["Estado_Envio"] == "Despachado":
-        st.markdown("##### ⭐ Califica tu experiencia antes de confirmar recepción")
-        est = st.select_slider("Calificación al vendedor", options=["⭐ 1", "⭐⭐ 2", "⭐⭐⭐ 3", "⭐⭐⭐⭐ 4", "⭐⭐⭐⭐⭐ 5"], value="⭐⭐⭐⭐⭐ 5", key=f"star_{o['ID']}")
-        if st.button("✅ Confirmar entrega y liberar pago al vendedor", type="primary"):
+        with st.form("form_comp_detallado"):
+            st.markdown("##### 🧾 Paso 2: Registra los datos de tu pago para verificarlo rápido")
+            pa, pb = st.columns(2)
+            tit_pago = pa.text_input("Nombre completo de quien hizo el pago", value=usr.get("Titular", "") if usr else "")
+            cta_orig = pb.text_input("Número de celular o cuenta desde donde pagaste", placeholder="Ej: 311 377 5432")
+            comp = st.file_uploader("Sube la foto o captura del comprobante de transferencia", type=["png", "jpg", "jpeg", "webp"])
+            if st.form_submit_button("📤 ENVIAR COMPROBANTE A CUSTODIA", type="primary", use_container_width=True):
+                if not (tit_pago.strip() and cta_orig.strip() and comp):
+                    st.error("Completa el nombre del pagador, la cuenta de origen y adjunta la imagen del comprobante.")
+                else:
+                    with st.spinner("Guardando comprobante seguro en la nube..."):
+                        b_img, mime = MP.optimizar_imagen(comp)
+                        url_c = MP.subir_archivo_drive(b_img, f"COMP_{o['ID']}.jpg", mime, subcarpeta="Comprobantes")
+                        info_pago = f"En verificacion | {b_sel} | Titular:{tit_pago.strip()} | Cta:{cta_orig.strip()}"
+                        MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": info_pago, "Comprobante_URL": url_c})
+                    st.success("✅ ¡Comprobante recibido! En breve confirmamos tu pago para que el vendedor despache.")
+                    st.rerun()
+
+    if "Despachado" in ee:
+        st.markdown("##### ⭐ ¿Ya recibiste tu pedido en buen estado?")
+        est = st.select_slider("Califica tu experiencia", options=["⭐ 1", "⭐⭐ 2", "⭐⭐⭐ 3", "⭐⭐⭐⭐ 4", "⭐⭐⭐⭐⭐ 5"], value="⭐⭐⭐⭐⭐ 5", key=f"star_{o['ID']}")
+        if st.button("✅ Confirmar entrega y liberar pago al vendedor", type="primary", use_container_width=True):
             MP.actualizar_orden_campo(o["ID"], {"Estado_Envio": f"Entregado ({est})"})
-            st.success("🎉 ¡Entrega confirmada y calificada! Gracias por comprar con protección VitalMarket.")
+            st.success("🎉 ¡Entrega confirmada! Gracias por comprar con protección VitalMarket.")
             st.rerun()
 
 
@@ -334,6 +372,8 @@ def _render_acceso_cuenta():
             lista_ind = list(INDICATIVOS.values())
             def_ind = INDICATIVOS.get(p_sel, "🇨🇴 +57")
             e, f_ind, f_num = st.columns([1.2, 0.85, 1.15])
+            from datetime import date as _dt
+            f_nac = st.date_input("Fecha de nacimiento (validación de mayoría de edad)", value=_dt(1995, 1, 1), min_value=_dt(1920, 1, 1), max_value=_dt.today())
             doc = e.text_input("Cédula, NIT o ID")
             ind_sel = f_ind.selectbox("Indicativo", lista_ind, index=lista_ind.index(def_ind) if def_ind in lista_ind else 0)
             num_wa = f_num.text_input("Número WhatsApp", placeholder="311 377 5432")
@@ -348,7 +388,10 @@ def _render_acceso_cuenta():
             firma_txt = f_col1.text_input("Firma digital (escribe tu nombre completo tal como aparece en tu documento)")
             acepto_tyc = f_col2.checkbox("He leído y acepto los TyC, la política de datos y la exención de responsabilidad")
             if st.form_submit_button("FIRMAR Y CREAR MI CUENTA", type="primary"):
-                if cod_ing.strip() != otp_reg["cod"]:
+                es_mayor, edad_u, min_e = MP.validar_mayoria_edad(f_nac, p_sel)
+                if not es_mayor:
+                    st.error(f"⛔ Lo sentimos: en **{p_sel}** debes tener al menos **{min_e} años** para registrarte (tienes {edad_u} años).")
+                elif cod_ing.strip() != otp_reg["cod"]:
                     st.error("❌ Código de verificación incorrecto.")
                 elif not acepto_tyc or len(firma_txt.strip()) < 4:
                     st.error("❌ Debes leer, aceptar los Términos y escribir tu firma digital completa.")
@@ -477,8 +520,8 @@ def _render_estudio_vendedor():
                             st.image(raw_liq, caption="Comprobante oficial de transferencia emitido por Geriatría OS", width=300)
             sel_o = st.selectbox("Orden a despachar", mis_od["ID"].tolist())
             with st.form("vm_desp"):
-                tr = st.text_input("Transportadora")
-                gu = st.text_input("Número de guía")
+                tr = st.selectbox("Transportadora", list(MP.TRANSPORTADORAS_RASTREO.keys()))
+                gu = st.text_input("Número de guía oficial")
                 if st.form_submit_button("GUARDAR GUÍA", type="primary") and tr.strip() and gu.strip():
                     MP.actualizar_orden_campo(sel_o, {"Transportadora": tr.strip(), "Guia": gu.strip(), "Estado_Envio": "Despachado"})
                     st.success("✅ Guía guardada.")
