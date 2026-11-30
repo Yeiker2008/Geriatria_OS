@@ -503,10 +503,7 @@ def render_marketplace_publico():
             if st.form_submit_button("ENVIAR SOLICITUD DE SOPORTE", type="primary") and pq_nom.strip() and pq_msg.strip():
                 import notificaciones as NT
                 N.log("SOPORTE_VM", "PQRS_VITALMARKET", f"{pq_nom} | Orden:{pq_ord} | {pq_msg[:220]}")
-                NT.enviar_correo(U.cfg(), "geriatriaos0@gmail.com", f"PQRS VitalMarket · {pq_ord or 'General'}", f"De: {pq_nom}
-Orden: {pq_ord}
-
-{pq_msg}")
+                NT.enviar_correo(U.cfg(), "geriatriaos0@gmail.com", f"PQRS VitalMarket · {pq_ord or 'General'}", chr(10).join([f"De: {pq_nom}", f"Orden: {pq_ord}", pq_msg]))
                 st.success("✅ Tu solicitud quedó radicada. Nuestro equipo te responderá a la brevedad.")
     else:
         _render_estudio_vendedor()
