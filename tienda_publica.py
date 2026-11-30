@@ -43,9 +43,9 @@ def _modal_producto(p, es_verif):
     pid = p["ID"]
     c_img, c_info = st.columns([1.15, 1])
     with c_img:
-        foto = MP.obtener_data_uri_drive(p.get("Foto_URL", ""))
-        if foto:
-            st.image(foto, use_container_width=True)
+        raw_img = MP.obtener_bytes_drive(p.get("Foto_URL", ""))
+        if raw_img:
+            st.image(raw_img, use_container_width=True)
         else:
             st.markdown(f"{LT}div style='height:240px;background:#F4F4F5;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:4rem;'{GT}🩺{LT}/div{GT}", unsafe_allow_html=True)
         ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
@@ -97,21 +97,21 @@ def _modal_producto(p, es_verif):
 
 def _pintar_card_vm(p, es_verif, pref):
     LT, GT = chr(60), chr(62)
-    foto = MP.obtener_data_uri_drive(p.get("Foto_URL", ""))
-    img_h = f"{LT}img src='{escape(foto)}'{GT}" if foto else f"{LT}span style='font-size:3rem;'{GT}🩺{LT}/span{GT}"
+    pid = p["ID"]
+    foto_uri = MP.obtener_data_uri_drive(p.get("Foto_URL", ""))
+    img_h = f"{LT}img src='{foto_uri}'{GT}" if foto_uri.startswith("data:") else f"{LT}span style='font-size:3rem;'{GT}🩺{LT}/span{GT}"
     badge = f"{LT}span class='vm-verif'{GT}✅ Verificado{LT}/span{GT}" if es_verif else f"{LT}span class='vm-loc'{GT}⭐ Nuevo{LT}/span{GT}"
     ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
     precio = MP.formatear_precio_pais(N._num(p.get("Precio", 0)), p.get("Pais", "Colombia"))
     st.markdown(
-        f"{LT}div class='vm-card'{GT}{LT}div class='vm-img'{GT}{img_h}{LT}/div{GT}"
+        f"{LT}a href='?vista=tienda&vm_open={pid}' target='_self' style='text-decoration:none;color:inherit;display:block;'{GT}"
+        f"{LT}div class='vm-card' style='cursor:pointer;'{GT}{LT}div class='vm-img'{GT}{img_h}{LT}/div{GT}"
         f"{LT}div class='vm-body'{GT}"
         f"{LT}div style='display:flex;justify-content:space-between;align-items:center;'{GT}{LT}span class='vm-loc'{GT}📍 {escape(ubic)}{LT}/span{GT}{badge}{LT}/div{GT}"
         f"{LT}div class='vm-title'{GT}{escape(p['Nombre'])}{LT}/div{GT}"
-        f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}",
+        f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}{LT}/a{GT}",
         unsafe_allow_html=True,
     )
-    if st.button("Ver publicación y comprar", key=f"open_{pref}_{p['ID']}", use_container_width=True):
-        _modal_producto(p, es_verif)
 
 
 def _render_vista_comprador():
@@ -414,6 +414,19 @@ def render_marketplace_publico():
         st.session_state["vm_modo"] = "vendedor"
         st.rerun()
     st.markdown("---")
+    open_pid = str(st.query_params.get("vm_open", "")).strip()
+    if open_pid:
+        try:
+            del st.query_params["vm_open"]
+        except Exception:
+            pass
+        pr_all = N.leer("productos")
+        if not pr_all.empty and open_pid in pr_all["ID"].values:
+            item_open = next(iter(pr_all[pr_all["ID"] == open_pid].to_dict("records")))
+            vdf_o = N.leer("vendedores")
+            verif_ids = set(vdf_o[vdf_o["Nivel_Verificacion"] == "Verificado"]["ID"].tolist()) if not vdf_o.empty and "Nivel_Verificacion" in vdf_o.columns else set()
+            _modal_producto(item_open, item_open.get("ID_Vendedor") in verif_ids)
+
     if modo == "comprar":
         _render_vista_comprador()
     elif modo == "ordenes":

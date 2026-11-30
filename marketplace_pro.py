@@ -416,34 +416,34 @@ def formatear_precio_pais(valor, pais="Colombia"):
 
 
 def _extraer_file_id(url):
-    u = str(url or "").strip()
-    if not u:
-        return ""
-    if "id=" in u:
-        return u.split("id=")[-1].split("&")[0]
-    if "/d/" in u:
-        return u.split("/d/")[-1].split("=")[0].split("/")[0]
-    return ""
+    m = re.search(r"(?:id=|/d/)([a-zA-Z0-9_-]{15,})", str(url or ""))
+    return m.group(1) if m else ""
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def obtener_data_uri_drive(url):
-    """Descarga la foto desde los 500 GB de Google Drive con la sesion autenticada y la convierte a base64 infalible."""
-    import base64
+def obtener_bytes_drive(url):
     u = str(url or "").strip()
     if not u:
-        return ""
+        return None
     fid = _extraer_file_id(u)
     if not fid:
-        return u
+        return None
     try:
         auth = N._auth(U.cfg())
         drive = auth["drive"]
         h_drv = ".".join(["www", "googleapis", "com"])
         r = drive.get(f"https://{h_drv}/drive/v3/files/{fid}?alt=media", timeout=15)
         if r.status_code == 200 and r.content:
-            b64 = base64.b64encode(r.content).decode("utf-8")
-            return f"data:image/jpeg;base64,{b64}"
+            return r.content
     except Exception:
         pass
-    return u
+    return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def obtener_data_uri_drive(url):
+    import base64
+    raw = obtener_bytes_drive(url)
+    if raw:
+        return "data:image/jpeg;base64," + base64.b64encode(raw).decode("utf-8")
+    return str(url or "").strip()
