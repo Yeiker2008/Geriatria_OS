@@ -119,6 +119,13 @@ def _respuesta_inteligente(pregunta, dentro_app):
     for claves, resp in GUIA_APP[-2:]:
         if any(_norm(c) in q for c in claves):
             return resp
+    if any(k in q for k in ("contact", "whatsapp", "correo", "telefono", "soporte", "hablar", "asesor", "comunicar")):
+        return (
+            "¡Claro! Puedes comunicarte directo con nuestro equipo por cualquiera de estos canales:\n"
+            f"• **WhatsApp:** {WA_VISIBLE} (toca la pestaña **📞 Contacto** arriba para abrir el chat en 1 clic).\n"
+            f"• **Correo principal:** {CORREO_PRINCIPAL}\n"
+            f"• **Correo soporte:** {CORREO_SECUNDARIO}"
+        )
     return "Puedo orientarte sobre **prevención de caídas, signos de alarma (123) y cuidado del adulto mayor**. Si buscas información comercial o soporte, abre la pestaña **Contacto**."
 
 
@@ -200,27 +207,30 @@ def _inyectar_estilos_gos():
     LT, GT = chr(60), chr(62)
     css = """
     div[data-testid="InputInstructions"] { display: none !important; }
-    div[data-testid="stPopover"] { position: fixed !important; bottom: 68px !important; right: 24px !important; z-index: 999999 !important; width: 62px !important; height: 62px !important; }
+    div[data-testid="stPopover"] { position: fixed !important; bottom: 68px !important; right: 20px !important; z-index: 999999 !important; width: 60px !important; height: 60px !important; }
     div[data-testid="stPopover"] > button, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] {
-        width: 62px !important; height: 62px !important; min-height: 62px !important; border-radius: 50% !important;
+        width: 60px !important; height: 60px !important; min-height: 60px !important; border-radius: 50% !important;
         background: linear-gradient(135deg, #007AFF 0%, #0F9D7A 100%) !important; color: #FFFFFF !important;
         border: 2.5px solid #FFFFFF !important; box-shadow: 0 10px 26px rgba(0,122,255,0.42) !important;
         padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important;
     }
-    div[data-testid="stPopover"] > button p, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] p { font-size: 1.65rem !important; line-height: 1 !important; margin: 0 !important; color: #FFFFFF !important; }
+    div[data-testid="stPopover"] > button p, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] p { font-size: 1.6rem !important; line-height: 1 !important; margin: 0 !important; color: #FFFFFF !important; }
     div[data-testid="stPopover"] > button svg, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] svg { display: none !important; }
-    div[data-testid="stPopoverBody"] { width: 390px !important; max-width: 93vw !important; border-radius: 24px !important; background: #FFFFFF !important; border: 1px solid rgba(0,122,255,0.14) !important; box-shadow: 0 20px 50px rgba(15,23,42,0.22) !important; padding: 0.75rem !important; }
-    div[data-testid="stPopoverBody"] [data-testid="stVerticalBlockBorderWrapper"] { border: none !important; background: #F5F7FA !important; border-radius: 16px !important; padding: 4px !important; }
-    .gos-ai-hdr { background: linear-gradient(135deg, #0F172A 0%, #007AFF 60%, #0F9D7A 100%); color: #FFFFFF; padding: 12px 14px; border-radius: 16px; display: flex; align-items: center; gap: 11px; margin-bottom: 8px; }
-    .gos-ai-av { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.18); border: 1.5px solid rgba(255,255,255,0.75); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0; }
-    .gos-ai-name { font-weight: 700; font-size: 0.95rem; line-height: 1.2; color: #FFFFFF; }
-    .gos-ai-stat { font-size: 0.74rem; color: #A7F3D0; font-weight: 500; margin-top: 2px; }
-    .gos-chat-flow { display: flex; flex-direction: column; gap: 9px; padding: 6px 4px; }
-    .gos-b-in { align-self: flex-start; background: #FFFFFF; color: #1E293B; padding: 10px 13px; border-radius: 6px 18px 18px 18px; max-width: 88%; font-size: 0.85rem; line-height: 1.42; box-shadow: 0 2px 8px rgba(15,23,42,0.06); }
-    .gos-b-out { align-self: flex-end; background: linear-gradient(135deg, #007AFF 0%, #0062CC 100%); color: #FFFFFF; padding: 10px 13px; border-radius: 18px 6px 18px 18px; max-width: 86%; font-size: 0.85rem; line-height: 1.42; }
-    .gos-t-in { display: block; text-align: right; font-size: 0.65rem; color: #94A3B8; margin-top: 4px; }
-    .gos-t-out { display: block; text-align: right; font-size: 0.65rem; color: rgba(255,255,255,0.85); margin-top: 4px; }
-    .gos-contact-card { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 16px; background: #F8FAFC; border: 1px solid #E2E8F0; text-decoration: none !important; color: #0F172A !important; margin-bottom: 8px; }
+    div[data-testid="stPopoverBody"] {
+        width: 370px !important; max-width: 92vw !important; max-height: 76vh !important; overflow-y: auto !important;
+        border-radius: 22px !important; background: #FFFFFF !important; border: 1px solid rgba(0,122,255,0.15) !important;
+        box-shadow: 0 18px 46px rgba(15,23,42,0.24) !important; padding: 0.65rem !important;
+    }
+    .gos-ai-hdr { background: linear-gradient(135deg, #0F172A 0%, #007AFF 62%, #0F9D7A 100%); color: #FFFFFF; padding: 10px 13px; border-radius: 15px; display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .gos-ai-av { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.75); display: flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }
+    .gos-ai-name { font-weight: 700; font-size: 0.9rem; line-height: 1.15; color: #FFFFFF; }
+    .gos-ai-stat { font-size: 0.7rem; color: #A7F3D0; font-weight: 500; }
+    .gos-chat-box { background: #F4F6FA; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+    .gos-b-in { align-self: flex-start; background: #FFFFFF; color: #1E293B; padding: 9px 12px; border-radius: 6px 16px 16px 16px; max-width: 88%; font-size: 0.83rem; line-height: 1.38; box-shadow: 0 1px 4px rgba(15,23,42,0.06); }
+    .gos-b-out { align-self: flex-end; background: #007AFF; color: #FFFFFF; padding: 9px 12px; border-radius: 16px 6px 16px 16px; max-width: 85%; font-size: 0.83rem; line-height: 1.38; }
+    .gos-t-in { display: block; text-align: right; font-size: 0.62rem; color: #94A3B8; margin-top: 3px; }
+    .gos-t-out { display: block; text-align: right; font-size: 0.62rem; color: rgba(255,255,255,0.85); margin-top: 3px; }
+    .gos-contact-card { display: flex; align-items: center; gap: 11px; padding: 10px 12px; border-radius: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; text-decoration: none !important; color: #0F172A !important; margin-bottom: 7px; }
     .gos-contact-card:hover { background: #EFF6FF; border-color: #007AFF; }
     """
     st.markdown(f"{LT}style{GT}{css}{LT}/style{GT}", unsafe_allow_html=True)
@@ -238,29 +248,38 @@ def _render_chat_whatsapp(clave, pagina, altura=210):
     LT, GT = chr(60), chr(62)
     dentro_app = bool(st.session_state.get("auth"))
     hist = st.session_state.setdefault("chat_global_wa", [])
-    sub_hdr = "● En línea · Tu guía en Geriatría OS" if dentro_app else "● En línea · Orientación geriátrica"
+    sub_hdr = "● En línea · Tu guía en Geriatría OS" if dentro_app else "● En línea · Orientación y soporte"
     st.markdown(f"{LT}div class='gos-ai-hdr'{GT}{LT}div class='gos-ai-av'{GT}🩺{LT}/div{GT}{LT}div{GT}{LT}div class='gos-ai-name'{GT}Copiloto Geriatría OS{LT}/div{GT}{LT}div class='gos-ai-stat'{GT}{sub_hdr}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}", unsafe_allow_html=True)
-    with st.container(height=altura):
-        saludo = f"¡Hola! 👋 Soy tu amigo y guía en {LT}b{GT}Geriatría OS{LT}/b{GT}. Pregúntame cómo usar cualquier pantalla o sobre cuidados del adulto mayor." if dentro_app else f"¡Hola! 👋 Bienvenido a {LT}b{GT}Geriatría OS{LT}/b{GT}. Pregúntame sobre cuidado del adulto mayor o escríbenos en {LT}b{GT}Contacto{LT}/b{GT}."
-        burbujas = [f"{LT}div class='gos-chat-flow'{GT}{LT}div class='gos-b-in'{GT}{saludo}{LT}span class='gos-t-in'{GT}Ahora{LT}/span{GT}{LT}/div{GT}"]
-        for m in hist:
-            es_u = m["role"] == "user"
-            burbujas.append(f"{LT}div class='{'gos-b-out' if es_u else 'gos-b-in'}'{GT}{_burbuja_html(m['content'])}{LT}span class='{'gos-t-out' if es_u else 'gos-t-in'}'{GT}{escape(m.get('hora', ''))}{' ✓✓' if es_u else ''}{LT}/span{GT}{LT}/div{GT}")
-        burbujas.append(f"{LT}/div{GT}")
-        st.markdown("".join(burbujas), unsafe_allow_html=True)
-    sugs = [("🩺 Vitales", "¿Cómo registro signos vitales?"), ("💊 Dosis", "¿Cómo registro medicamentos?"), ("⚠️ Caída", "¿Qué hago si un residente se cae?")] if dentro_app else [("⚠️ Caídas", "¿Cómo prevenir caídas?"), ("🚑 Urgencias", "¿Cuándo llamar al 123?"), ("🩹 Piel", "¿Cómo prevenir úlceras?")]
-    cols = st.columns(3)
-    for i, (etq, preg) in enumerate(sugs):
-        if cols[i].button(etq, key=f"sug_{clave}_{i}", use_container_width=True):
-            _enviar_mensaje(hist, preg, pagina)
-            st.rerun()
+
+    # Flujo unificado sin caja recortada: muestra saludo + ultimos 6 mensajes directo encima del input
+    visibles = hist[-6:]
+    saludo = f"¡Hola! 👋 Soy tu guía en {LT}b{GT}Geriatría OS{LT}/b{GT}. Pregúntame cómo moverte en la app o sobre cuidados." if dentro_app else f"¡Hola! 👋 Bienvenido a {LT}b{GT}Geriatría OS{LT}/b{GT}. Pregúntame sobre cuidado geriátrico o cómo contactarnos."
+    burbujas = [f"{LT}div class='gos-chat-box'{GT}"]
+    if not visibles:
+        burbujas.append(f"{LT}div class='gos-b-in'{GT}{saludo}{LT}span class='gos-t-in'{GT}Ahora{LT}/span{GT}{LT}/div{GT}")
+    for m in visibles:
+        es_u = m["role"] == "user"
+        burbujas.append(f"{LT}div class='{'gos-b-out' if es_u else 'gos-b-in'}'{GT}{_burbuja_html(m['content'])}{LT}span class='{'gos-t-out' if es_u else 'gos-t-in'}'{GT}{escape(m.get('hora', ''))}{' ✓✓' if es_u else ''}{LT}/span{GT}{LT}/div{GT}")
+    burbujas.append(f"{LT}/div{GT}")
+    st.markdown("".join(burbujas), unsafe_allow_html=True)
+
+    # Input pegado inmediatamente debajo del ultimo mensaje (sin scroll intermedio)
     with st.form(key=f"wa_form_{clave}", clear_on_submit=True):
-        c_in, c_btn = st.columns([4.3, 1])
-        q = c_in.text_input("Mensaje", placeholder="Escribe tu duda aquí...", label_visibility="collapsed")
+        c_in, c_btn = st.columns([4.2, 1])
+        q = c_in.text_input("Mensaje", placeholder="Escribe tu mensaje aquí...", label_visibility="collapsed")
         if c_btn.form_submit_button("➤", type="primary") and q and q.strip():
             _enviar_mensaje(hist, q.strip()[:1500], pagina)
             st.rerun()
-    if hist and st.button("🗑️ Limpiar conversación", key=f"wa_clr_{clave}", use_container_width=True):
+
+    # Acciones rapidas compactas debajo del input
+    sugs = [("🩺 Vitales", "¿Cómo registro signos vitales?"), ("📞 Contacto", "¿Cómo puedo contactarlos?")] if dentro_app else [("⚠️ Caídas", "¿Cómo prevenir caídas?"), ("📞 Contacto", "¿Cómo puedo contactarlos?")]
+    c1, c2 = st.columns(2)
+    for idx_s, (etq, preg) in enumerate(sugs):
+        if (c1 if idx_s == 0 else c2).button(etq, key=f"sug_{clave}_{idx_s}", use_container_width=True):
+            _enviar_mensaje(hist, preg, pagina)
+            st.rerun()
+
+    if hist and st.button("🗑️ Limpiar chat", key=f"wa_clr_{clave}", use_container_width=True):
         st.session_state["chat_global_wa"] = []
         st.rerun()
 
@@ -276,7 +295,7 @@ def widget_flotante(pagina="Inicio"):
     with st.popover("💬", help="Asistente y Contacto"):
         t1, t2 = st.tabs(["💬 Asistente", "📞 Contacto"])
         with t1:
-            _render_chat_whatsapp(f"pop_{pagina}", pagina, altura=210)
+            _render_chat_whatsapp(f"pop_{pagina}", pagina)
         with t2:
             _render_contacto_directo(pagina)
 
@@ -285,6 +304,6 @@ def pagina_chatbot():
     _inyectar_estilos_gos()
     c1, c2 = st.columns([1.35, 1])
     with c1:
-        _render_chat_whatsapp("full", "Asistente", altura=420)
+        _render_chat_whatsapp("full", "Asistente")
     with c2:
         _render_contacto_directo("Asistente")
