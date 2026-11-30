@@ -41,6 +41,7 @@ if _vista_pub in ("tienda", "directorio", "familia"):
     import vistas_publicas as VPUB
     VPUB.mostrar(_vista_pub)
     CB.widget_flotante("Inicio")
+    CB.widget_flotante("Login")
     st.stop()
 
 

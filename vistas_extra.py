@@ -9,6 +9,7 @@ import streamlit as st
 
 import nucleo as N
 import nucleo_extra as X
+import protocolos_base as PB
 import notificaciones as NT
 import ui as U
 from ui import KW, chip, h
@@ -38,7 +39,7 @@ def pagina_protocolos():
     with t1:
         cats = ["General", "Caídas", "Úlceras por presión", "Emergencia médica", "Evacuación", "Medicamentos", "Infecciones", "Otro"]
         cat = st.selectbox("Categoría", ["Todas"] + cats, key="pe_cat")
-        lista = X.protocolos_para(ciudad.strip(), entidad.strip(), "" if cat == "Todas" else cat)
+        lista = PB.protocolos_con_base(ciudad.strip(), entidad.strip(), "" if cat == "Todas" else cat)
         if not lista:
             U.vacio("Sin protocolos", "Aún no hay protocolos para esta ciudad/entidad.") if hasattr(U, "vacio") else st.info("Sin protocolos para este filtro.")
         for p in lista:
@@ -66,7 +67,7 @@ def pagina_protocolos():
                         st.rerun()
 
     with t2:
-        em = X.emergencias_de(ciudad.strip())
+        em = PB.emergencias_con_base(ciudad.strip())
         if not em:
             st.info("No hay números cargados para esta ciudad.")
             if _es_admin() and st.button("Cargar números base", key="pe_seed"):
