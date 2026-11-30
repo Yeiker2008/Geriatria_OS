@@ -113,7 +113,7 @@ def _url_groq():
 
 def _historial_valido(hist):
     h = hist[-MAX_HISTORIAL:]
-    while h and h["role"] != "user":
+    while h and h[0]["role"] != "user":
         h = h[1:]
     return h
 
@@ -159,7 +159,7 @@ def _gemini(historial, system):
                               json=cuerpo, timeout=TIMEOUT)
             if r.status_code != 200:
                 continue
-            partes = r.json()["candidates"]["content"]["parts"]
+            partes = r.json()["candidates"][0]["content"]["parts"]
             txt = "".join(p.get("text", "") for p in partes).strip()
             if txt:
                 return txt
@@ -180,7 +180,7 @@ def _groq(historial, system):
                           json={"model": _secreto("groq_modelo") or GROQ_MODELO, "messages": msgs,
                                 "max_tokens": MAX_TOKENS, "temperature": 0.4}, timeout=TIMEOUT)
         if r.status_code == 200:
-            return (r.json()["choices"]["message"]["content"] or "").strip() or None
+            return (r.json()["choices"][0]["message"]["content"] or "").strip() or None
     except Exception:
         pass
     return None
@@ -334,8 +334,6 @@ def _render_chat_whatsapp(clave, pagina, altura=205):
             )
         burbujas.append(f"{LT}div id='gos-chat-end'{GT}{LT}/div{GT}{LT}/div{GT}")
         st.markdown("".join(burbujas), unsafe_allow_html=True)
-        js = f"{LT}script{GT}const el=window.parent.document.getElementById('gos-chat-end');if(el){{el.scrollIntoView({{behavior:'smooth'}});}}{LT}/script{GT}"
-        components.html(js, height=0)
 
     if usados >= MAX_MENSAJES_SESION:
         st.warning("Límite de mensajes alcanzado en esta sesión.")
@@ -348,7 +346,10 @@ def _render_chat_whatsapp(clave, pagina, altura=205):
         if enviado and q and q.strip():
             txt_u = q.strip()[:1500]
             hist.append({"role": "user", "content": txt_u, "hora": _hora_col()})
-            resp = _responder(hist, pagina)
+            try:
+                resp = _responder(hist, pagina)
+            except Exception:
+                resp = _faq(txt_u)
             hist.append({"role": "assistant", "content": resp, "hora": _hora_col()})
             st.session_state["chat_total"] = usados + 1
             st.rerun()
