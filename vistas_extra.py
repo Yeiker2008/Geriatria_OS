@@ -954,6 +954,11 @@ def pagina_paquetes_owner():
             st.rerun()
 
 
+def pagina_marketplace():
+    import owner_marketplace as OM
+    OM.render_owner_mk()
+
+
 # Mapa clave -> función, para que app.py enrute con una sola línea
 PAGINAS = {
     "Protocolos": pagina_protocolos,
@@ -968,9 +973,4 @@ PAGINAS = {
     "Paquetes": pagina_paquetes,
     "PaquetesOwner": pagina_paquetes_owner,
 }
-def pagina_marketplace():
-    import owner_marketplace as OM
-    OM.render_owner_mk()
-
-
 PAGINAS_OWNER = [("Directorio", "🏘", "Directorio de hogares"), ("Marketplace", "🛍", "Marketplace"), ("Referidos", "🎁", "Referidos"), ("ServiciosPro", "🩺", "Servicios de profesionales"), ("PaquetesOwner", "📦", "Paquetes de actividades")]
