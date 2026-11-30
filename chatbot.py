@@ -22,11 +22,13 @@ import streamlit as st
 import nucleo as N
 import ui as U
 
-GEMINI_MODELOS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]   # se prueban en orden; cambie con Secrets: gemini_modelo
+# Se prueban en orden; si uno falla (404, cupo agotado, saturado) pasa al siguiente. Cada modelo tiene su propio cupo gratis.
+# Cambie el primero con Secrets: gemini_modelo
+GEMINI_MODELOS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash"]
 GROQ_MODELO = "llama-3.3-70b-versatile"                        # cambie con Secrets: groq_modelo
 MAX_MENSAJES_SESION = 40
 MAX_HISTORIAL = 10
-MAX_TOKENS = 700
+MAX_TOKENS = 1500   # algunos modelos cuentan aquí también su "pensamiento"; la respuesta se pide corta en las reglas
 TIMEOUT = 25
 
 REGLAS = """Eres el asistente de Geriatría OS, una app para administrar hogares geriátricos en Colombia.
@@ -114,11 +116,38 @@ def _historial_valido(hist):
     return h
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _modelos_disponibles(key):
+    """Pregunta a Google qué modelos de texto existen hoy para esta llave. [] si no se pudo."""
+    try:
+        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+                         headers={"x-goog-api-key": key}, timeout=15)
+        if r.status_code != 200:
+            return []
+        return [m["name"].split("/")[-1] for m in r.json().get("models", [])
+                if "generateContent" in m.get("supportedGenerationMethods", [])]
+    except Exception:
+        return []
+
+
+def _candidatos(key):
+    """Modelos a probar: el elegido por el usuario, la lista preferida que exista, y otros 'flash' que Google ofrezca."""
+    disp = _modelos_disponibles(key)
+    pref = [m for m in [_secreto("gemini_modelo")] + GEMINI_MODELOS if m]
+    if disp:
+        pref = [m for m in pref if m in disp]
+        extra = sorted((m for m in disp if m.startswith("gemini-") and "flash" in m and m not in pref
+                        and not any(x in m for x in ("image", "tts", "live", "audio", "embed", "robotics", "computer"))),
+                       reverse=True)
+        pref += extra[:3]
+    return pref or GEMINI_MODELOS
+
+
 def _gemini(historial, system):
     key = _secreto("gemini_api_key")
     if not key:
         return None
-    modelos = [m for m in [_secreto("gemini_modelo")] + GEMINI_MODELOS if m]
+    modelos = _candidatos(key)
     cuerpo = {
         "system_instruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]}
@@ -146,20 +175,26 @@ def diagnostico():
     key = _secreto("gemini_api_key")
     if not key:
         return "❌ No encuentro `gemini_api_key` en los Secrets. Revise que esté escrita exactamente así, entre comillas, y guarde."
-    mod = _secreto("gemini_modelo") or GEMINI_MODELOS[0]
-    try:
-        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent",
-                          headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                          json={"contents": [{"role": "user", "parts": [{"text": "Responde solo: ok"}]}]}, timeout=TIMEOUT)
-    except Exception as e:
-        return f"❌ La app no pudo conectarse a Google ({type(e).__name__})."
-    if r.status_code == 200:
-        return f"✅ Funciona con el modelo {mod}."
-    try:
-        msg = r.json().get("error", {}).get("message", "")[:300]
-    except Exception:
-        msg = r.text[:300]
-    return f"❌ Google respondió {r.status_code} con el modelo {mod}: {msg}"
+    cand = _candidatos(key)
+    disp = _modelos_disponibles(key)
+    lineas = [f"Modelos que Google ofrece con esta llave: {', '.join(disp[:12]) or 'no pude consultarlos'}."]
+    for mod in cand[:6]:
+        try:
+            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent",
+                              headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                              json={"contents": [{"role": "user", "parts": [{"text": "Responde solo: ok"}]}]}, timeout=TIMEOUT)
+        except Exception as e:
+            lineas.append(f"❌ {mod}: no pude conectarme ({type(e).__name__})")
+            continue
+        if r.status_code == 200:
+            lineas.append(f"✅ {mod}: funciona.")
+            break
+        try:
+            msg = r.json().get("error", {}).get("message", "")[:160]
+        except Exception:
+            msg = r.text[:160]
+        lineas.append(f"❌ {mod}: error {r.status_code} · {msg}")
+    return "\n\n".join(lineas)
 
 
 def _groq(historial, system):
