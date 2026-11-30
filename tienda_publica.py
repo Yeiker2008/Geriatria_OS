@@ -520,6 +520,17 @@ def _render_estudio_vendedor():
     with st_v3:
         od = MP.leer_tabla_cache("ordenes")
         mis_od = od[(od.get("ID_Vendedor", "") == vend["ID"]) | (od.get("Vendedor", "") == vend["Nombre_Tienda"])] if not od.empty else od.iloc[0:0]
+        if not mis_od.empty:
+            df_ve = MP.enriquecer_fechas_df(mis_od.iloc[::-1])
+            fc1, fc2, fc3, fc4 = st.columns(4)
+            va = fc1.selectbox("📅 Año", ["Todos"] + sorted(df_ve["_Anio"].unique().tolist(), reverse=True), key="v_fa")
+            d1 = df_ve if va == "Todos" else df_ve[df_ve["_Anio"] == va]
+            vm = fc2.selectbox("🗓️ Mes", ["Todos"] + sorted(d1["_Mes"].unique().tolist(), reverse=True), key="v_fm")
+            d2 = d1 if vm == "Todos" else d1[d1["_Mes"] == vm]
+            vs = fc3.selectbox("📆 Semana", ["Todas"] + sorted(d2["_Semana"].unique().tolist(), reverse=True), key="v_fs")
+            d3 = d2 if vs == "Todas" else d2[d2["_Semana"] == vs]
+            vd_f = fc4.selectbox("🕒 Día", ["Todos"] + sorted(d3["_Dia"].unique().tolist(), reverse=True), key="v_fd")
+            mis_od = (d3 if vd_f == "Todos" else d3[d3["_Dia"] == vd_f]).iloc[::-1]
         if mis_od.empty:
             st.info("Todavía no tienes ventas. Cuando alguien compre tus productos aparecerán aquí.")
         else:
@@ -553,7 +564,7 @@ def _render_estudio_vendedor():
                     fac = MP.resumen_factura_liquidacion(o_l, vend.get("Pais", "Colombia"))
                     with st.container(border=True):
                         st.markdown(f"**Factura Pedido `{fac['orden']}`** · Vendido: {fac['subtotal']} · Comisión: -{fac['comision']} · **Pagado a ti: {fac['neto_pagado']}**")
-                        pdf_v = MP.generar_factura_cliente_pdf(o_l, f"Liquidación Tienda {vend.get('Nombre_Tienda', '')}", vend.get("Pais", "Colombia"))
+                        pdf_v = MP.generar_factura_liquidacion_vendedor_pdf(o_l, vend, vend.get("Pais", "Colombia"))
                         st.download_button("📄 Descargar Factura de Liquidación (PDF)", data=pdf_v, file_name=f"Liquidacion_{fac['orden']}.pdf", mime="application/pdf", key=f"pdfv_{fac['orden']}")
                         if o_l.get("Comprobante_URL"):
                             raw_liq = MP.buscar_comprobante_orden(fac["orden"], o_l.get("Comprobante_URL", ""))

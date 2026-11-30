@@ -673,3 +673,112 @@ def generar_factura_cliente_pdf(orden_row, producto_nombre="Producto VitalMarket
     c.showPage()
     c.save()
     return buf.getvalue()
+
+
+MESES_ES = {1: "Enero", 2: "Febrero", 3: "Marzo", 4: "Abril", 5: "Mayo", 6: "Junio", 7: "Julio", 8: "Agosto", 9: "Septiembre", 10: "Octubre", 11: "Noviembre", 12: "Diciembre"}
+
+
+def enriquecer_fechas_df(df):
+    from datetime import datetime as _dtm
+    if df.empty or "Fecha_Hora" not in df.columns:
+        return df
+    out = df.copy()
+    anios, meses, semanas, dias = [], [], [], []
+    for raw in out["Fecha_Hora"].astype(str):
+        dt = None
+        for fmt in ("%d/%m/%Y %H:%M", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+            try:
+                dt = _dtm.strptime(raw.strip()[:16], fmt)
+                break
+            except Exception:
+                pass
+        if not dt:
+            dt = _dtm.now()
+        anios.append(str(dt.year))
+        meses.append(f"{dt.month:02d} - {MESES_ES.get(dt.month, '')} {dt.year}")
+        sem = (dt.day - 1) // 7 + 1
+        semanas.append(f"Semana {sem} ({MESES_ES.get(dt.month, '')[:3]})")
+        dias.append(dt.strftime("%d/%m/%Y"))
+    out["_Anio"], out["_Mes"], out["_Semana"], out["_Dia"] = anios, meses, semanas, dias
+    return out
+
+
+def generar_factura_liquidacion_vendedor_pdf(orden_row, vendedor_row=None, pais="Colombia"):
+    from io import BytesIO
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    buf = BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    w, h = letter
+    c.setFillColorRGB(0.09, 0.13, 0.24)
+    c.rect(0, h - 102, w, 102, fill=1, stroke=0)
+    c.setFillColorRGB(0.98, 0.22, 0.36)
+    c.rect(0, h - 107, w, 5, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(45, h - 44, "VITALMARKET · GERIATRÍA OS")
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(45, h - 66, "COMPROBANTE OFICIAL DE LIQUIDACIÓN Y TRANSFERENCIA")
+    c.setFont("Helvetica", 9)
+    c.drawString(45, h - 84, "Plataforma Tecnológica de Intermediación · Soporte: geriatriaos0@gmail.com")
+
+    y = h - 140
+    c.setFillColorRGB(0.12, 0.14, 0.18)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(45, y, f"ORDEN N°: {orden_row.get('ID', '')}")
+    c.setFont("Helvetica", 10)
+    c.drawString(355, y, f"Emisión: {N.fmt_fh()}")
+    y -= 26
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(45, y, "Comercio / Vendedor:")
+    c.setFont("Helvetica", 10)
+    c.drawString(215, y, str(orden_row.get("Vendedor", "")))
+    cta_dest = next(iter(str((vendedor_row or {}).get("Cuenta_Pago", "Cuenta registrada en VitalMarket")).split("|"))).strip()
+    y -= 20
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(45, y, "Cuenta destino:")
+    c.setFont("Helvetica", 10)
+    c.drawString(215, y, cta_dest)
+    y -= 20
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(45, y, "Estado:")
+    c.setFillColorRGB(0.02, 0.58, 0.41)
+    c.drawString(215, y, str(orden_row.get("Estado_Pago", "LIQUIDADO AL VENDEDOR")).upper())
+
+    y -= 40
+    c.setFillColorRGB(0.94, 0.96, 0.98)
+    c.rect(45, y - 8, w - 90, 26, fill=1, stroke=0)
+    c.setFillColorRGB(0.09, 0.13, 0.24)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(58, y + 1, "CONCEPTO FINANCIERO")
+    c.drawRightString(w - 58, y + 1, "VALOR")
+
+    tot = N._num(orden_row.get("Total", 0))
+    com = N._num(orden_row.get("Comision", 0))
+    neto = N._num(orden_row.get("Neto_Vendedor", 0))
+    y -= 30
+    c.setFont("Helvetica", 10.5)
+    c.setFillColorRGB(0.15, 0.15, 0.18)
+    c.drawString(58, y, "Valor total pagado por el comprador en custodia")
+    c.drawRightString(w - 58, y, formatear_precio_pais(tot, pais))
+    y -= 25
+    c.setFillColorRGB(0.75, 0.12, 0.24)
+    c.drawString(58, y, "Descuento por comisión de intermediación VitalMarket")
+    c.drawRightString(w - 58, y, f"- {formatear_precio_pais(com, pais)}")
+
+    y -= 42
+    c.setFillColorRGB(0.92, 0.99, 0.95)
+    c.rect(45, y - 10, w - 90, 34, fill=1, stroke=1)
+    c.setFillColorRGB(0.02, 0.48, 0.34)
+    c.setFont("Helvetica-Bold", 11.5)
+    c.drawString(58, y + 3, "TOTAL NETO ENTREGADO AL VENDEDOR:")
+    c.drawRightString(w - 58, y + 3, formatear_precio_pais(neto, pais))
+
+    y -= 60
+    sello = hashlib.sha256(f"{orden_row.get('ID','')}|{neto}|{com}".encode()).hexdigest()[:20].upper()
+    c.setFillColorRGB(0.35, 0.38, 0.44)
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawString(45, y, f"Sello digital de auditoría: VM-LIQ-{sello}")
+    c.showPage()
+    c.save()
+    return buf.getvalue()
