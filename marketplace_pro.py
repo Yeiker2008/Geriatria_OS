@@ -212,16 +212,11 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
 
 
 def actualizar_orden_campo(oid, cambios):
-    df = N.leer("ordenes")
-    if df.empty or oid not in df["ID"].values:
+    try:
+        N.actualizar("ordenes", "ID", oid, cambios)
+        return True
+    except Exception:
         return False
-    idx = df.index[df["ID"] == oid].tolist()
-    first_idx = next(iter(idx))
-    for k, v in cambios.items():
-        if k in df.columns:
-            df.at[first_idx, k] = v
-    N.reemplazar("ordenes", df)
-    return True
 
 
 def reportar_producto(id_producto, motivo):
@@ -235,7 +230,7 @@ def reportar_producto(id_producto, motivo):
             if not pr.empty and id_producto in pr["ID"].values:
                 i = next(iter(pr.index[pr["ID"] == id_producto].tolist()))
                 pr.at[i, "Activo"] = "NO"
-                N.reemplazar("productos", pr)
+                N.actualizar("productos", "ID", pid, {"Activo": "NO"})
 
 
 
@@ -291,7 +286,7 @@ def restablecer_password_vendedor(id_vendedor, nueva_pwd):
         return False
     idx = next(iter(df.index[df["ID"] == id_vendedor].tolist()))
     df.at[idx, "Password_Hash"] = _hash_pwd(nueva_pwd)
-    N.reemplazar("vendedores", df)
+    N.actualizar("vendedores", "ID", id_vendedor, {"Password_Hash": _hash_pwd(nueva_pwd)})
     return True
 
 
@@ -506,7 +501,7 @@ def eliminar_producto_vendedor(pid, vend_row):
     row = pr.loc[idx]
     if str(row.get("ID_Vendedor", "")) == str(vend_row.get("ID", "")) or str(row.get("Vendedor", "")) == str(vend_row.get("Nombre_Tienda", "")):
         pr.at[idx, "Activo"] = "NO"
-        N.reemplazar("productos", pr)
+        N.actualizar("productos", "ID", pid, {"Activo": "NO"})
         return True
     return False
 

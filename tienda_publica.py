@@ -147,12 +147,31 @@ def _render_vista_comprador():
         unsafe_allow_html=True,
     )
 
+    LT, GT = chr(60), chr(62)
+    st.markdown(
+        f"{LT}div style='display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;'{GT}"
+        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#18181B;'{GT}🛡️ Pago en Custodia{LT}/div{GT}"
+        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#059669;'{GT}✅ Tiendas Verificadas{LT}/div{GT}"
+        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#2563EB;'{GT}🚚 Envío con Guía{LT}/div{GT}"
+        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#E11D48;'{GT}💬 Asistente IA 24/7{LT}/div{GT}"
+        f"{LT}/div{GT}",
+        unsafe_allow_html=True,
+    )
+    cats_bar = [("✨ Todo", "Todas"), ("🩲 Pañales", "Pañales"), ("🦽 Movilidad", "Movilidad"), ("🩺 Salud", "Salud"), ("🧴 Aseo", "Aseo"), ("🥗 Nutrición", "Alimentación")]
+    cat_act = st.session_state.setdefault("vm_cat_pill", "Todas")
+    ccols = st.columns(len(cats_bar))
+    for ic, (lbl_c, val_c) in enumerate(cats_bar):
+        if ccols[ic].button(lbl_c, type="primary" if cat_act == val_c else "secondary", use_container_width=True, key=f"cpill_{ic}"):
+            st.session_state["vm_cat_pill"] = val_c
+            st.rerun()
+
     c1, c2, c3, c4 = st.columns([2.1, 1.1, 1.1, 1.1])
     q_busq = c1.text_input("🔍 Buscar en VitalMarket", value=st.session_state.get("vm_q_val", ""), placeholder="Ej: Pañales, silla de ruedas, Ensure...", key="vm_q_in")
     st.session_state["vm_q_val"] = q_busq
     q_pais = c2.selectbox("🌎 País", ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys()), key="vm_pais")
     q_ubi = c3.text_input("📍 Municipio / Ciudad", placeholder="Ej: Bogotá, Medellín...", key="vm_ubi")
-    q_cat = c4.selectbox("🏷️ Categoría", ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"], key="vm_cat")
+    lista_c = ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"]
+    q_cat = c4.selectbox("🏷️ Categoría", lista_c, index=lista_c.index(st.session_state.get("vm_cat_pill", "Todas")) if st.session_state.get("vm_cat_pill", "Todas") in lista_c else 0, key="vm_cat")
 
     sugs = MP.sugerencias_busqueda(q_busq)
     if sugs:
@@ -245,9 +264,11 @@ def _render_mis_ordenes():
             st.rerun()
 
     if o["Estado_Envio"] == "Despachado":
-        if st.button("✅ Ya recibí mi pedido en buen estado", type="primary"):
-            MP.actualizar_orden_campo(o["ID"], {"Estado_Envio": "Entregado - Liberar pago"})
-            st.success("🎉 ¡Entrega confirmada!")
+        st.markdown("##### ⭐ Califica tu experiencia antes de confirmar recepción")
+        est = st.select_slider("Calificación al vendedor", options=["⭐ 1", "⭐⭐ 2", "⭐⭐⭐ 3", "⭐⭐⭐⭐ 4", "⭐⭐⭐⭐⭐ 5"], value="⭐⭐⭐⭐⭐ 5", key=f"star_{o['ID']}")
+        if st.button("✅ Confirmar entrega y liberar pago al vendedor", type="primary"):
+            MP.actualizar_orden_campo(o["ID"], {"Estado_Envio": f"Entregado ({est})"})
+            st.success("🎉 ¡Entrega confirmada y calificada! Gracias por comprar con protección VitalMarket.")
             st.rerun()
 
 
@@ -437,6 +458,23 @@ def _render_estudio_vendedor():
             st.info("Aún no tienes ventas registradas.")
         else:
             U.tabla(mis_od[["ID", "Cantidad", "Total", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Guia", "Comprador"]])
+            liq_od = mis_od[mis_od["Estado_Pago"] == "Liquidado al vendedor"]
+            if not liq_od.empty:
+                st.markdown("##### 🧾 Facturas de Liquidación y Comprobantes de Pago Recibidos")
+                sel_liq = st.selectbox("Ver factura de orden liquidada", liq_od["ID"].tolist(), key="ven_sel_liq")
+                o_l = next(iter(liq_od[liq_od["ID"] == sel_liq].to_dict("records")))
+                fac = MP.resumen_factura_liquidacion(o_l, vend.get("Pais", "Colombia"))
+                with st.container(border=True):
+                    st.markdown(f"**🧾 FACTURA DE LIQUIDACIÓN VITALMARKET · ORDEN `{fac['orden']}`**")
+                    f1, f2, f3, f4 = st.columns(4)
+                    f1.metric("Subtotal venta", fac["subtotal"])
+                    f2.metric("Envío reembolsado", fac["envio"])
+                    f3.metric("Comisión plataforma", f"- {fac['comision']}")
+                    f4.metric("💵 Neto transferido", fac["neto_pagado"])
+                    if o_l.get("Comprobante_URL"):
+                        raw_liq = MP.obtener_bytes_drive(o_l["Comprobante_URL"])
+                        if raw_liq:
+                            st.image(raw_liq, caption="Comprobante oficial de transferencia emitido por Geriatría OS", width=300)
             sel_o = st.selectbox("Orden a despachar", mis_od["ID"].tolist())
             with st.form("vm_desp"):
                 tr = st.text_input("Transportadora")
@@ -492,7 +530,7 @@ def render_marketplace_publico():
         _render_acceso_cuenta()
     elif modo == "soporte":
         st.markdown("#### 📞 Soporte, Dudas y PQRS · VitalMarket by Geriatría OS")
-        st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos directamente o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
+        st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
         s1, s2 = st.columns(2)
         s1.markdown("**📲 WhatsApp Soporte:** [311 377 5432](https://wa.me)")
         s2.markdown("**📧 Correo oficial:** `geriatriaos0@gmail.com`")
@@ -503,7 +541,8 @@ def render_marketplace_publico():
             if st.form_submit_button("ENVIAR SOLICITUD DE SOPORTE", type="primary") and pq_nom.strip() and pq_msg.strip():
                 import notificaciones as NT
                 N.log("SOPORTE_VM", "PQRS_VITALMARKET", f"{pq_nom} | Orden:{pq_ord} | {pq_msg[:220]}")
-                NT.enviar_correo(U.cfg(), "geriatriaos0@gmail.com", f"PQRS VitalMarket · {pq_ord or 'General'}", chr(10).join([f"De: {pq_nom}", f"Orden: {pq_ord}", pq_msg]))
+                cuerpo_pq = chr(10).join([f"De: {pq_nom}", f"Orden: {pq_ord}", pq_msg])
+                NT.enviar_correo(U.cfg(), "geriatriaos0@gmail.com", f"PQRS VitalMarket · {pq_ord or 'General'}", cuerpo_pq)
                 st.success("✅ Tu solicitud quedó radicada. Nuestro equipo te responderá a la brevedad.")
     else:
         _render_estudio_vendedor()

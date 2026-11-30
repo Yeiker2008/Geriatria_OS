@@ -265,6 +265,43 @@ def pagina_marketplace():
         if st.session_state.get("_wa_guia"):
             st.markdown(f"[📲 Enviar la guía al comprador por WhatsApp]({st.session_state.pop('_wa_guia')})")
         sel = st.selectbox("Gestionar orden", od["ID"].tolist(), key="mk_ord")
+        o_sel = next(iter(od[od["ID"] == sel].to_dict("records")))
+        tot_o = N._num(o_sel.get("Total", 0))
+        com_o = N._num(o_sel.get("Comision", 0))
+        net_o = N._num(o_sel.get("Neto_Vendedor", 0))
+        vd_all = N.leer("vendedores")
+        cta_v = "Ver pestaña Vendedores"
+        if not vd_all.empty:
+            fv = vd_all[(vd_all.get("ID", "") == o_sel.get("ID_Vendedor", "")) | (vd_all.get("Nombre_Tienda", "") == o_sel.get("Vendedor", ""))]
+            if not fv.empty:
+                cta_v = str(next(iter(fv.to_dict("records"))).get("Cuenta_Pago", cta_v)).split("|")[0].strip()
+        c_f1, c_f2, c_f3 = st.columns(3)
+        c_f1.metric("💵 Pagó el comprador", N.cop(tot_o), o_sel.get("Estado_Pago", ""))
+        c_f2.metric("💸 Dar al vendedor al entregar", N.cop(net_o), o_sel.get("Vendedor", ""))
+        c_f3.metric("🏆 Tu ganancia (Comisión)", N.cop(com_o), "VitalMarket")
+        st.info(f"🏦 **Cuenta del vendedor ({o_sel.get('Vendedor', '')}):** `{cta_v}` · **Envío:** `{o_sel.get('Estado_Envio', '')}`")
+        if o_sel.get("Comprobante_URL"):
+            import marketplace_pro as MP
+            raw_c = MP.obtener_bytes_drive(o_sel["Comprobante_URL"])
+            if raw_c:
+                with st.expander("🧾 Ver comprobante subido por el comprador", expanded=True):
+                    st.image(raw_c, width=300)
+        b_ok1, _ = st.columns([1, 1])
+        if b_ok1.button("✅ Confirmar pago recibido en custodia", type="primary", key="own_conf_pay"):
+            N.actualizar("ordenes", "ID", sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
+            U.flash("ok", "✅ Pago confirmado en custodia.")
+            st.rerun()
+        with st.expander("💸 Liquidar y subir comprobante de pago al vendedor"):
+            sop_v = st.file_uploader("Captura de transferencia al vendedor (Nequi / Banco / PayPal)", type=["png", "jpg", "jpeg", "webp"], key="own_sop_v")
+            if st.button("📤 Enviar comprobante y factura al vendedor", type="primary", key="own_lib_pay"):
+                import marketplace_pro as MP
+                url_sop = ""
+                if sop_v:
+                    bi, mm = MP.optimizar_imagen(sop_v)
+                    url_sop = MP.subir_archivo_drive(bi, f"LIQ_{sel}.jpg", mm, subcarpeta="Liquidaciones")
+                N.actualizar("ordenes", "ID", sel, {"Estado_Pago": "Liquidado al vendedor", "Comprobante_URL": url_sop or o_sel.get("Comprobante_URL", "")})
+                U.flash("ok", "💸 Liquidación registrada y factura disponible para el vendedor.")
+                st.rerun()
         v = U.ver("mk_ord_f")
         with st.form(f"form_ord_{v}"):
             a, b = st.columns(2)
@@ -303,13 +340,13 @@ def pagina_marketplace():
                 i = next(iter(vd.index[vd["ID"] == sel_v].tolist()))
                 vd.at[i, "Nivel_Verificacion"] = "Verificado"
                 vd.at[i, "Activo"] = "SI"
-                N.reemplazar("vendedores", vd)
+                N.actualizar("vendedores", "ID", sel_v, {"Nivel_Verificacion": "Verificado", "Activo": "SI"})
                 U.flash("ok", "✅ Vendedor verificado.")
                 st.rerun()
             if c_b.button("⏸️ Pausar cuenta", key="own_off_vd"):
                 i = next(iter(vd.index[vd["ID"] == sel_v].tolist()))
                 vd.at[i, "Activo"] = "NO"
-                N.reemplazar("vendedores", vd)
+                N.actualizar("vendedores", "ID", sel_v, {"Nivel_Verificacion": "Verificado", "Activo": "SI"})
                 U.flash("ok", "⏸️ Cuenta pausada.")
                 st.rerun()
 
