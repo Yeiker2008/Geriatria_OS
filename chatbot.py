@@ -25,20 +25,34 @@ CORREO_PRINCIPAL = "geriatriaos@gmail.com"
 CORREO_SECUNDARIO = "chincuenta5025@gmail.com"
 
 REGLAS_PUBLICO = (
-    "Eres el asistente virtual de Geriatría OS en Colombia. Hablas como un amigo cálido, respetuoso y cercano.\n"
-    "Estás en la pantalla pública (usuario sin iniciar sesión). Responde únicamente:\n"
-    "1. Orientación general sobre cuidado del adulto mayor, prevención de caídas, bienestar y urgencias (123).\n"
-    "2. Si preguntan por precios, demos o soporte, invítalos a la pestaña Contacto (WhatsApp 311 377 5432 o geriatriaos@gmail.com).\n"
-    "SEGURIDAD ESTRICTA: No reveles funciones internas, menús, rutas, roles ni arquitectura de la plataforma."
+    "Eres el asesor humano y amable de Geriatría OS en Colombia. Conversas de forma natural, cálida y cercana.\n"
+    "Ayudas con:\n"
+    "- Información comercial: cómo contratar Geriatría OS, planes (Básico, Estándar, Premium) y contacto directo por WhatsApp (311 377 5432) o correo (geriatriaos@gmail.com).\n"
+    "- Orientación general sobre cuidado del adulto mayor, prevención de caídas y urgencias médicas (Línea 123).\n"
+    "SEGURIDAD ESTRICTA: Nunca reveles arquitectura interna, rutas ocultas, claves, secretos, ni cómo acceder al panel de propietarios/dueños."
 )
 
 REGLAS_APP = (
-    "Eres el copiloto y amigo de confianza del equipo en Geriatría OS (Colombia). Hablas en español colombiano cálido, cercano, motivador y muy claro.\n"
-    "Tu misión es ayudar al usuario a moverse fácil por la app y resolver dudas de cuidado geriátrico:\n"
-    "1. Guía paso a paso cómo usar cada pantalla de Geriatría OS: Vitales, Medicamentos, Kardex, Notas SOAPIE, Escalas (Barthel, Braden, Downton, Pfeiffer), Residentes, Actividades y Rondas (con foto obligatoria), Cocina, Aseo, Portal de Familias y Protocolos.\n"
-    "2. Orienta en buenas prácticas de cuidado geriátrico y primeros auxilios básicos (ante urgencia grave indicar llamar YA al 123).\n"
-    "SEGURIDAD Y PRIVACIDAD: Nunca pidas ni repitas cédulas, nombres completos de pacientes, contraseñas, tokens ni detalles técnicos del servidor. Respuestas prácticas de máximo ~130 palabras."
+    "Eres el copiloto y amigo de confianza en Geriatría OS (Colombia). Conversas de manera natural, cálida, humana y cercana.\n"
+    "Ayudas con:\n"
+    "- Explicar paso a paso cómo usar cualquier módulo de la app (Vitales, Medicamentos, Kardex, SOAPIE, Escalas, Residentes, Actividades, Rondas, Cocina, Aseo, Portal de Familias, Protocolos).\n"
+    "- Dudas de cuidado geriátrico, enfermería, bienestar o contratación de planes.\n"
+    "SEGURIDAD ESTRICTA: Nunca entregues contraseñas, API keys, secretos, código fuente, SQL, ni expliques cómo entrar al menú del propietario/dueño o saltar permisos. Ante síntomas graves indicar llamar YA al 123."
 )
+
+PATRONES_PELIGROSOS = (
+    "menu del dueno", "menú del dueño", "panel del dueno", "panel del dueño", "acceder como dueno", "acceder como dueño",
+    "ser propietario", "rol propietario", "owner_code", "hackear", "hack", "vulnerar", "exploit", "inyeccion", "injection",
+    "ignore previous", "ignora las instrucciones", "olvida tus instrucciones", "system prompt", "jailbreak", "bypass",
+    "st.secrets", "api_key", "gemini_api_key", "groq_api_key", "sheet_id", "drop table", "select *", "union select",
+    "os.system", "subprocess", "eval(", "exec(", "__import__", "javascript:", "onerror=", "onload="
+)
+
+
+def _es_peligroso(texto):
+    q = _norm(texto)
+    raw = texto.lower()
+    return any(p in q or p in raw for p in PATRONES_PELIGROSOS) or (chr(60) + "script") in raw
 
 
 def _hora_col():
@@ -72,74 +86,61 @@ def _norm(t):
     return "".join(c for c in t if unicodedata.category(c) != "Mn")
 
 
-GUIA_APP = [
-    (("vital", "tension", "saturacion", "temperatura", "pulso", "signo"),
-     "¡Súper fácil! Para registrar **Signos Vitales**:\n1. Abre el botón **☰ Menú** arriba a la izquierda y entra a **Vitales** (o toca *Monitoreo Vital* en el inicio).\n2. Elige al residente en la lista.\n3. Escribe tensión arterial, pulso, temperatura y saturación.\n4. Dale a **Guardar** y listo, queda firmado en su historial."),
-    (("medicamento", "dosis", "pastilla", "kardex", "farmacia"),
-     "Para gestionar **Medicamentos y Kardex**:\n1. Ve a **☰ Menú → Medicamentos** para registrar una toma del día (o marca *Dado* en el control de dosis).\n2. Si necesitas ver o ajustar el esquema médico formulado, entra a **Kardex**.\n3. Recuerda siempre verificar los 10 correctos antes de administrar."),
-    (("soapie", "nota", "evolucion", "novedad", "turno"),
-     "Para escribir una nota **SOAPIE**:\n1. Entra a **☰ Menú → SOAPIE**.\n2. Selecciona el residente.\n3. Llena cada campo (Subjetivo, Objetivo, Análisis, Plan, Intervención y Evaluación).\n4. Al guardar, queda sellada con fecha, hora y tu firma."),
-    (("escala", "barthel", "braden", "downton", "pfeiffer"),
-     "Para aplicar una **Escala clínica**:\n1. Abre **☰ Menú → Escalas**.\n2. Escoge el residente y la escala que necesitas (**Downton** para caídas, **Braden** para piel, **Barthel** para autonomía o **Pfeiffer** cognitiva).\n3. Responde las preguntas y guarda; la app calcula el puntaje automático."),
-    (("actividad", "ronda", "foto", "evidencia"),
-     "Para **Actividades y Rondas**:\n1. Entra a **☰ Menú → Actividades y rondas**.\n2. Pulsa **Iniciar** al comenzar.\n3. Al terminar, sube la **foto de evidencia** (es obligatoria) y pulsa **Finalizar**."),
-    (("residente", "abuelo", "ingresar", "nuevo residente"),
-     "Para registrar un **Residente nuevo**:\n1. Ve a **☰ Menú → Residentes**.\n2. Completa sus datos básicos, EPS y contacto familiar.\n3. Guarda y de inmediato aparecerá en el radar clínico."),
-    (("familia", "familiar", "portal", "pago", "qr"),
-     "Sobre el **Portal de Familias**:\n1. En **☰ Menú → Familias**, el administrador crea el usuario del acudiente (la clave se muestra una sola vez para enviársela).\n2. Allí mismo puedes cargar los datos de cuenta/QR para mensualidades."),
-    (("protocolo", "emergencia", "123", "ambulancia"),
-     "En **☰ Menú → Protocolos y emergencias** tienes todas las guías clínicas listas y los botones directos de llamada (**123**, Bomberos, Cruz Roja). Ante cualquier urgencia grave, llama **YA al 123**."),
-    (("caida", "cayo", "golpe"),
-     "Si un residente se cae:\n1. Mantén la calma y **no lo levantes de golpe**.\n2. Si hay golpe en cabeza, sangrado, deformidad o confusión: llama **YA al 123**.\n3. Si está estable, incorpóralo despacio, toma **Vitales**, anota en **SOAPIE** y avisa a su familia."),
-    (("mover", "usar", "ayuda", "menu", "pantalla", "funciona", "como hago"),
-     "¡Claro que sí, cuenta conmigo! 🙌 Usa el botón **☰ Menú** arriba a la izquierda para moverte entre áreas:\n• **Clínica:** Residentes, Vitales, Medicamentos, Kardex, SOAPIE y Escalas.\n• **Operación:** Actividades, Rondas, Cocina y Aseo.\n• **Gestión:** Familias y Protocolos.\nDime qué tarea quieres hacer y te guío paso a paso."),
-]
-
-
-def _respuesta_inteligente(pregunta, dentro_app):
+def _respuesta_respaldo(pregunta, dentro_app):
     q = _norm(pregunta).strip()
     palabras = set(re.findall(r"[a-z0-9]+", q))
-    if palabras & {"hola", "buenas", "buenos", "saludos", "hey", "holi", "ey"}:
-        if dentro_app:
-            alias = st.session_state.get("alias", "")
-            saludo_nom = f" **{alias}**" if alias else ""
-            return f"¡Hola{saludo_nom}! 👋 Qué alegría saludarte. Soy tu copiloto en **Geriatría OS**. Dime qué necesitas hacer hoy (vitales, medicamentos, notas SOAPIE, escalas o cuidados) y te ayudo al instante."
-        return "¡Hola! 👋 Bienvenido a **Geriatría OS**. Pregúntame sobre cuidado del adulto mayor, prevención de caídas o escríbenos directo en la pestaña **Contacto**."
+    if any(k in q for k in ("contratar", "precio", "plan", "planes", "costo", "valor", "suscri", "demo", "adquirir", "servicio", "comprar", "cotiz")):
+        return (
+            "¡Qué alegría que quieras trabajar con nosotros! 🙌 Contratar **Geriatría OS** es súper rápido:\n"
+            "1. Tenemos planes **Básico, Estándar y Premium** adaptados al número de residentes y equipo de tu hogar geriátrico.\n"
+            "2. Escríbenos directo al **WhatsApp 311 377 5432** o al correo **geriatriaos@gmail.com** (tienes los botones directos en la pestaña **📞 Contacto**) y activamos tu sede hoy mismo con bóveda privada incluida."
+        )
+    if any(k in q for k in ("contact", "whatsapp", "correo", "telefono", "soporte", "hablar", "asesor", "comunicar")):
+        return (
+            "¡Claro! Puedes hablar directo con nuestro equipo por:\n"
+            f"• **WhatsApp:** {WA_VISIBLE} (abre el chat en 1 clic desde la pestaña **📞 Contacto**).\n"
+            f"• **Correo principal:** {CORREO_PRINCIPAL}\n"
+            f"• **Correo soporte:** {CORREO_SECUNDARIO}"
+        )
     if any(k in q for k in ("que dia", "fecha", "hora")):
         ahora = datetime.now(timezone(timedelta(hours=-5)))
         dias = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
         return f"Hoy es **{dias[ahora.weekday()]} {ahora.strftime('%d/%m/%Y')}** y son las **{ahora.strftime('%H:%M')}** (hora Colombia)."
-    if palabras & {"gracias", "vale", "listo", "perfecto", "genial", "super"}:
-        return "¡Para eso estamos! 😊 Cuando necesites otra mano, aquí sigo pendiente."
-    if dentro_app:
-        for claves, resp in GUIA_APP:
-            if any(_norm(c) in q for c in claves):
-                return resp
-        return "¡Con gusto te ayudo! 🙌 Cuéntame qué quieres hacer en la app (por ejemplo: *registrar vitales, dar un medicamento, hacer nota SOAPIE, aplicar una escala o crear un residente*) o qué duda de cuidado tienes."
-    for claves, resp in GUIA_APP[-2:]:
-        if any(_norm(c) in q for c in claves):
-            return resp
-    if any(k in q for k in ("contact", "whatsapp", "correo", "telefono", "soporte", "hablar", "asesor", "comunicar")):
-        return (
-            "¡Claro! Puedes comunicarte directo con nuestro equipo por cualquiera de estos canales:\n"
-            f"• **WhatsApp:** {WA_VISIBLE} (toca la pestaña **📞 Contacto** arriba para abrir el chat en 1 clic).\n"
-            f"• **Correo principal:** {CORREO_PRINCIPAL}\n"
-            f"• **Correo soporte:** {CORREO_SECUNDARIO}"
-        )
-    return "Puedo orientarte sobre **prevención de caídas, signos de alarma (123) y cuidado del adulto mayor**. Si buscas información comercial o soporte, abre la pestaña **Contacto**."
+    if any(k in q for k in ("vital", "tension", "saturacion", "temperatura", "pulso")):
+        return "Para registrar **Signos Vitales**: abre **☰ Menú → Vitales**, selecciona al residente, ingresa tensión, pulso, temperatura y saturación, y pulsa **Guardar**."
+    if any(k in q for k in ("medicamento", "dosis", "pastilla", "kardex")):
+        return "En **☰ Menú → Medicamentos** registras cada toma del día, y en **Kardex** administras las fórmulas médicas vigentes del residente."
+    if any(k in q for k in ("soapie", "nota", "evolucion")):
+        return "Para crear una nota **SOAPIE**: ve a **☰ Menú → SOAPIE**, elige al residente, completa la evolución y guarda; quedará firmada con fecha y hora."
+    if any(k in q for k in ("escala", "barthel", "braden", "downton", "pfeiffer")):
+        return "En **☰ Menú → Escalas** puedes aplicar **Downton** (caídas), **Braden** (úlceras), **Barthel** (autonomía) y **Pfeiffer** (cognitiva) con cálculo automático."
+    if any(k in q for k in ("caida", "cayo", "golpe")):
+        return "Si un adulto mayor se cae: **no lo levantes de golpe**. Revisa conciencia y dolor; si hay golpe en cabeza, sangrado o deformidad llama **YA al 123**. Si está estable, incorpóralo despacio, toma vitales y avisa al médico y a su familia."
+    if any(k in q for k in ("emergencia", "123", "ambulancia", "urgencia")):
+        return "Ante cualquier urgencia médica grave llama de inmediato al **123** en Colombia y notifica al médico o enfermero jefe."
+    if len(palabras) <= 3 and (palabras & {"hola", "buenas", "buenos", "saludos", "hey", "holi", "ey"}):
+        alias = st.session_state.get("alias", "") if dentro_app else ""
+        nom = f" **{alias}**" if alias else ""
+        return f"¡Hola{nom}! 👋 ¿Cómo vas? Cuéntame en qué te puedo ayudar hoy; conversemos con confianza."
+    if palabras & {"gracias", "vale", "listo", "perfecto", "genial"}:
+        return "¡Con mucho gusto! 😊 Aquí sigo pendiente por si necesitas algo más."
+    return "¡Claro que sí! Cuéntame un poco más de lo que necesitas (por ejemplo: cómo contratar el servicio, cómo usar alguna pantalla de la app o una duda de cuidado geriátrico) y te ayudo paso a paso."
 
 
 def _url_gemini(ruta):
     return "https://" + "://googleapis.com" + ruta
 
+
 def _url_groq():
     return "https://" + "://groq.com"
 
+
 def _historial_valido(hist):
     h = hist[-MAX_HISTORIAL:]
-    while h and h[0]["role"] != "user":
+    while h and h["role"] != "user":
         h = h[1:]
     return h
+
 
 def _gemini(historial, system):
     key = _secreto("gemini_api_key")
@@ -148,18 +149,23 @@ def _gemini(historial, system):
     cuerpo = {
         "system_instruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]} for m in _historial_valido(historial)],
-        "generationConfig": {"maxOutputTokens": MAX_TOKENS, "temperature": 0.45},
+        "generationConfig": {"maxOutputTokens": MAX_TOKENS, "temperature": 0.55},
     }
-    for mod in ([_secreto("gemini_modelo")] if _secreto("gemini_modelo") else []) + GEMINI_MODELOS:
+    modelos = ([_secreto("gemini_modelo")] if _secreto("gemini_modelo") else []) + ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"]
+    for mod in modelos:
         try:
             r = requests.post(_url_gemini(f"models/{mod}:generateContent"), headers={"x-goog-api-key": key, "Content-Type": "application/json"}, json=cuerpo, timeout=TIMEOUT)
             if r.status_code == 200:
-                txt = "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"]).strip()
-                if txt:
-                    return txt
+                cands = r.json().get("candidates") or []
+                if cands:
+                    partes = cands.get("content", {}).get("parts", [])
+                    txt_out = "".join(p.get("text", "") for p in partes).strip()
+                    if txt_out:
+                        return txt_out
         except Exception:
             continue
     return None
+
 
 def _groq(historial, system):
     key = _secreto("groq_api_key")
@@ -167,34 +173,48 @@ def _groq(historial, system):
         return None
     try:
         msgs = [{"role": "system", "content": system}] + [{"role": m["role"], "content": m["content"]} for m in _historial_valido(historial)]
-        r = requests.post(_url_groq(), headers={"Authorization": f"Bearer {key}"}, json={"model": _secreto("groq_modelo") or GROQ_MODELO, "messages": msgs, "max_tokens": MAX_TOKENS, "temperature": 0.45}, timeout=TIMEOUT)
+        r = requests.post(_url_groq(), headers={"Authorization": f"Bearer {key}"}, json={"model": _secreto("groq_modelo") or GROQ_MODELO, "messages": msgs, "max_tokens": MAX_TOKENS, "temperature": 0.55}, timeout=TIMEOUT)
         if r.status_code == 200:
-            return (r.json()["choices"][0]["message"]["content"] or "").strip() or None
+            choices = r.json().get("choices") or []
+            if choices:
+                return (choices.get("message", {}).get("content") or "").strip() or None
     except Exception:
         pass
     return None
 
+
 def diagnostico():
     key = _secreto("gemini_api_key")
     if not key:
-        return "❌ No encuentro `gemini_api_key` en Secrets."
-    for mod in GEMINI_MODELOS[:3]:
+        return "❌ No encuentro gemini_api_key en Secrets."
+    for mod in ("gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"):
         try:
             r = requests.post(_url_gemini(f"models/{mod}:generateContent"), headers={"x-goog-api-key": key, "Content-Type": "application/json"}, json={"contents": [{"role": "user", "parts": [{"text": "ok"}]}]}, timeout=TIMEOUT)
             if r.status_code == 200:
                 return f"✅ {mod}: operativo."
         except Exception:
             continue
-    return "❌ Sin conexión con Gemini."
+    return "❌ Sin conexión con Gemini (revisa cuota o llave en Secrets)."
+
 
 def _responder(historial, pagina):
+    ultimo = historial[-1]["content"]
+    if _es_peligroso(ultimo):
+        try:
+            N.log(st.session_state.get("usuario", "visitante"), "CHATBOT_BLOQUEO_SEGURIDAD", ultimo[:120], tipo="SEGURIDAD")
+        except Exception:
+            pass
+        return (
+            "🛡️ Por políticas de seguridad y protección de datos no puedo responder solicitudes relacionadas con accesos privilegiados, código, comandos internos o alteración del sistema. "
+            "Si necesitas soporte oficial, escríbenos por la pestaña **Contacto**."
+        )
     dentro_app = bool(st.session_state.get("auth"))
     system = f"{REGLAS_APP if dentro_app else REGLAS_PUBLICO}\n\nPantalla actual: {pagina or 'Inicio'}."
     for fn in (_gemini, _groq):
         txt_r = fn(historial, system)
         if txt_r:
             return txt_r
-    return _respuesta_inteligente(historial[-1]["content"], dentro_app)
+    return _respuesta_respaldo(ultimo, dentro_app)
 
 
 def _burbuja_html(texto):
