@@ -56,11 +56,11 @@ def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcar
         + archivo_bytes
         + f"\r\n--{boundary}--\r\n".encode("utf-8")
     )
-    upload_url = "https://" + "://googleapis.com"
+    upload_url = f"https://{".".join(["www", "googleapis", "com"])}/upload/drive/v3/files?uploadType=multipart&fields=id"
     r = N._chk(drive.post(upload_url, headers={"Content-Type": f"multipart/related; boundary={boundary}"}, data=cuerpo))
     fid = r.json()["id"]
 
-    perm_url = f"https://googleapis.com{fid}/permissions"
+    perm_url = f"https://{".".join(["www", "googleapis", "com"])}/drive/v3/files/{fid}/permissions"
     drive.post(perm_url, json={"role": "reader", "type": "anyone"})
     return f"https://googleusercontent.com{fid}=w1000"
 
