@@ -57,7 +57,7 @@ def enviar_correo(secretos, destino, asunto, cuerpo):
         m = EmailMessage()
         m["From"], m["To"], m["Subject"] = str(usr).strip(), str(destino).strip(), asunto
         m.set_content(cuerpo)
-        with smtplib.SMTP_SSL("smtp." + "smtp." + "gmail.com", 465, timeout=20) as s:
+        with smtplib.SMTP_SSL(".".join(["smtp", "gmail", "com"]), 465, timeout=20) as s:
             s.login(str(usr).strip(), str(clave).strip())
             s.send_message(m)
         _st.session_state.pop("_smtp_err", None)
