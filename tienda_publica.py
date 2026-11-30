@@ -35,6 +35,14 @@ def _inyectar_tema_vitalmarket():
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) { position: relative !important; border: none !important; padding: 0 !important; background: transparent !important; border-radius: 22px !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] { position: absolute !important; inset: 0 !important; z-index: 20 !important; margin: 0 !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] > button { width: 100% !important; height: 100% !important; opacity: 0 !important; cursor: pointer !important; }
+    
+    @media (max-width: 768px) {
+        .block-container { padding: 0.9rem 0.85rem 4.5rem !important; }
+        .vm-hero { padding: 18px 16px !important; border-radius: 20px !important; }
+        .vm-img { height: 185px !important; }
+        .stButton > button { padding: 0.55rem 0.9rem !important; font-size: 0.86rem !important; min-height: 44px !important; }
+    }
+
     .vm-cmt { background: #F4F4F5; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
     .vm-user-pill { display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #E4E4E7; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
     .vm-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #FF385C; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800; }
@@ -500,32 +508,41 @@ def _render_estudio_vendedor():
         if mis_od.empty:
             st.info("Aún no tienes ventas registradas.")
         else:
-            U.tabla(mis_od[["ID", "Cantidad", "Total", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Guia", "Comprador"]])
+            for r_o in mis_od.iloc[::-1].to_dict("records"):
+                with st.container(border=True):
+                    a1, a2, a3 = st.columns(3)
+                    a1.metric("🧾 Orden", r_o["ID"])
+                    a2.metric("💵 Tu ganancia neta", MP.formatear_precio_pais(N._num(r_o.get("Neto_Vendedor", 0)), vend.get("Pais", "Colombia")))
+                    a3.metric("📦 Estado", r_o.get("Estado_Pago", ""))
+                    st.caption(f"**Comprador y destino:** {r_o.get('Comprador', '')} · **Envío:** `{r_o.get('Estado_Envio', '')}` {r_o.get('Transportadora', '')} {r_o.get('Guia', '')}")
+
+            etq_v = {r["ID"]: f"{r['ID']} · {r['Estado_Pago']} ({r['Estado_Envio']})" for r in mis_od.to_dict("records")}
+            sel_o = st.selectbox("Selecciona una venta para registrar guía de envío", list(etq_v.keys()), format_func=lambda x: etq_v.get(x, x))
+            with st.form("vm_desp"):
+                tr = st.selectbox("Transportadora", list(MP.TRANSPORTADORAS_RASTREO.keys()))
+                gu = st.text_input("Número de guía oficial")
+                if st.form_submit_button("GUARDAR GUÍA DE DESPACHO", type="primary") and gu.strip():
+                    MP.actualizar_orden_campo(sel_o, {"Transportadora": tr, "Guia": gu.strip(), "Estado_Envio": "Despachado"})
+                    st.success("✅ Guía guardada. El comprador ya puede rastrear su paquete.")
+                    st.rerun()
+
             liq_od = mis_od[mis_od["Estado_Pago"] == "Liquidado al vendedor"]
             if not liq_od.empty:
-                st.markdown("##### 🧾 Facturas de Liquidación y Comprobantes de Pago Recibidos")
+                st.markdown("##### 🧾 Facturas de Liquidación y Comprobantes Recibidos")
                 sel_liq = st.selectbox("Ver factura de orden liquidada", liq_od["ID"].tolist(), key="ven_sel_liq")
                 o_l = next(iter(liq_od[liq_od["ID"] == sel_liq].to_dict("records")))
                 fac = MP.resumen_factura_liquidacion(o_l, vend.get("Pais", "Colombia"))
                 with st.container(border=True):
-                    st.markdown(f"**🧾 FACTURA DE LIQUIDACIÓN VITALMARKET · ORDEN `{fac['orden']}`**")
+                    st.markdown(f"**🧾 FACTURA DE LIQUIDACIÓN · ORDEN `{fac['orden']}`**")
                     f1, f2, f3, f4 = st.columns(4)
                     f1.metric("Subtotal venta", fac["subtotal"])
-                    f2.metric("Envío reembolsado", fac["envio"])
-                    f3.metric("Comisión plataforma", f"- {fac['comision']}")
+                    f2.metric("Envío", fac["envio"])
+                    f3.metric("Comisión", f"- {fac['comision']}")
                     f4.metric("💵 Neto transferido", fac["neto_pagado"])
                     if o_l.get("Comprobante_URL"):
                         raw_liq = MP.obtener_bytes_drive(o_l["Comprobante_URL"])
                         if raw_liq:
-                            st.image(raw_liq, caption="Comprobante oficial de transferencia emitido por Geriatría OS", width=300)
-            sel_o = st.selectbox("Orden a despachar", mis_od["ID"].tolist())
-            with st.form("vm_desp"):
-                tr = st.selectbox("Transportadora", list(MP.TRANSPORTADORAS_RASTREO.keys()))
-                gu = st.text_input("Número de guía oficial")
-                if st.form_submit_button("GUARDAR GUÍA", type="primary") and tr.strip() and gu.strip():
-                    MP.actualizar_orden_campo(sel_o, {"Transportadora": tr.strip(), "Guia": gu.strip(), "Estado_Envio": "Despachado"})
-                    st.success("✅ Guía guardada.")
-                    st.rerun()
+                            st.image(raw_liq, caption="Comprobante oficial de transferencia", width=300)
 
 
 def render_marketplace_publico():
