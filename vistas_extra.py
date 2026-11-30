@@ -303,13 +303,13 @@ def pagina_marketplace():
                 i = next(iter(vd.index[vd["ID"] == sel_v].tolist()))
                 vd.at[i, "Nivel_Verificacion"] = "Verificado"
                 vd.at[i, "Activo"] = "SI"
-                N.guardar("vendedores", vd)
+                N.reemplazar("vendedores", vd)
                 U.flash("ok", "✅ Vendedor verificado.")
                 st.rerun()
             if c_b.button("⏸️ Pausar cuenta", key="own_off_vd"):
                 i = next(iter(vd.index[vd["ID"] == sel_v].tolist()))
                 vd.at[i, "Activo"] = "NO"
-                N.guardar("vendedores", vd)
+                N.reemplazar("vendedores", vd)
                 U.flash("ok", "⏸️ Cuenta pausada.")
                 st.rerun()
 

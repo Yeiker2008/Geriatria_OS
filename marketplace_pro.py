@@ -90,10 +90,18 @@ def _leer_sec(clave, default=""):
 
 
 def cuentas_recaudo():
+    neq = _leer_sec("recaudo_nequi", "")
+    bco = _leer_sec("recaudo_banco", "")
+    intl = _leer_sec("recaudo_internacional", "")
+    if not (neq and bco):
+        try:
+            N.log("SISTEMA_VM", "CHATBOT_ALERTA", "Faltan llaves recaudo_nequi o recaudo_banco en Secrets de VitalMarket.")
+        except Exception:
+            pass
     return {
-        "colombia_nequi": _leer_sec("recaudo_nequi", "311 377 5432"),
-        "colombia_banco": _leer_sec("recaudo_banco", "1060040547"),
-        "internacional": _leer_sec("recaudo_internacional", "chincuenta5025@gmail.com"),
+        "colombia_nequi": neq or "311 377 5432",
+        "colombia_banco": bco or "Cuenta oficial verificada (solicitar en soporte)",
+        "internacional": intl or "Canal internacional verificado (solicitar en soporte)",
         "whatsapp_custodia": _leer_sec("whatsapp_plataforma", "573113775432"),
         "comision_pct": float(_leer_sec("marketplace_comision_pct", str(COMISION_PCT_DEFAULT))),
     }
@@ -212,7 +220,7 @@ def actualizar_orden_campo(oid, cambios):
     for k, v in cambios.items():
         if k in df.columns:
             df.at[first_idx, k] = v
-    N.guardar("ordenes", df)
+    N.reemplazar("ordenes", df)
     return True
 
 
@@ -227,7 +235,7 @@ def reportar_producto(id_producto, motivo):
             if not pr.empty and id_producto in pr["ID"].values:
                 i = next(iter(pr.index[pr["ID"] == id_producto].tolist()))
                 pr.at[i, "Activo"] = "NO"
-                N.guardar("productos", pr)
+                N.reemplazar("productos", pr)
 
 
 
@@ -283,7 +291,7 @@ def restablecer_password_vendedor(id_vendedor, nueva_pwd):
         return False
     idx = next(iter(df.index[df["ID"] == id_vendedor].tolist()))
     df.at[idx, "Password_Hash"] = _hash_pwd(nueva_pwd)
-    N.guardar("vendedores", df)
+    N.reemplazar("vendedores", df)
     return True
 
 
@@ -498,6 +506,23 @@ def eliminar_producto_vendedor(pid, vend_row):
     row = pr.loc[idx]
     if str(row.get("ID_Vendedor", "")) == str(vend_row.get("ID", "")) or str(row.get("Vendedor", "")) == str(vend_row.get("Nombre_Tienda", "")):
         pr.at[idx, "Activo"] = "NO"
-        N.guardar("productos", pr)
+        N.reemplazar("productos", pr)
         return True
     return False
+
+
+TYC_VITALMARKET = """
+**CONTRATO DE USO, INTERMEDIACIÓN TECNOLÓGICA Y EXENCIÓN DE RESPONSABILIDAD — VITALMARKET (BY GERIATRÍA OS)**
+
+1. **Naturaleza de Intermediario Tecnológico (Sin Responsabilidad Directa):** VitalMarket y Geriatría OS operan exclusivamente como una plataforma digital de publicación y contacto entre terceros vendedores independientes y compradores. **VitalMarket NO fabrica, almacena, inspecciona, garantiza ni comercializa directamente los productos o servicios publicados**, por lo cual **NO asume responsabilidad legal, civil, comercial, sanitaria ni patrimonial** por calidad, idoneidad, vencimiento, garantías, entregas o eventuales estafas cometidas por terceros usuarios.
+2. **Diligencia y Verificación:** Aunque la plataforma ofrece insignias de validación documental y custodia temporal preventiva, cada comprador y vendedor actúa bajo su propia cuenta y riesgo y asume plena responsabilidad legal sobre la veracidad de su identidad, origen lícito de fondos y cumplimiento normativo (Ley 1480 de 2011 - Estatuto del Consumidor).
+3. **Prohibición de Evasión y Fraude:** Queda prohibido publicar datos de contacto directo para evadir la plataforma, ofrecer insumos médicos adulterados, sin registro sanitario INVIMA (cuando aplique) o falsificar comprobantes de pago. Cualquier intento de fraude faculta la suspensión inmediata de la cuenta y el reporte ante autoridades competentes.
+4. **Tratamiento de Datos Personales y Firma Electrónica (Ley 1581 de 2012 y Ley 527 de 1999):** El titular autoriza el tratamiento de sus datos para operar su cuenta, validar identidad y gestionar órdenes, aceptando que su firma digital con sello criptográfico SHA-256 tiene plena validez jurídica y probatoria.
+"""
+
+
+def generar_firma_tyc(nombre, documento, correo):
+    fh = N.fmt_fh()
+    base = f"{nombre.strip()}|{documento.strip()}|{correo.strip().lower()}|{fh}|VITALMARKET-TYC-V1"
+    h = hashlib.sha256(base.encode("utf-8")).hexdigest()[:24].upper()
+    return f"FIRMA-SHA256:{h} ({fh})"

@@ -321,9 +321,16 @@ def _render_acceso_cuenta():
             p1, p2 = st.columns(2)
             pwd1 = p1.text_input("Crea contraseña (mínimo 6 caracteres)", type="password")
             pwd2 = p2.text_input("Confirma tu contraseña", type="password")
-            if st.form_submit_button("CREAR MI CUENTA", type="primary"):
+            st.markdown("##### 📜 Términos, Condiciones y Exención de Responsabilidad")
+            st.markdown(MP.TYC_VITALMARKET)
+            f_col1, f_col2 = st.columns([1.4, 1])
+            firma_txt = f_col1.text_input("Firma digital (escribe tu nombre completo tal como aparece en tu documento)")
+            acepto_tyc = f_col2.checkbox("He leído y acepto los TyC, la política de datos y la exención de responsabilidad")
+            if st.form_submit_button("FIRMAR Y CREAR MI CUENTA", type="primary"):
                 if cod_ing.strip() != otp_reg["cod"]:
                     st.error("❌ Código de verificación incorrecto.")
+                elif not acepto_tyc or len(firma_txt.strip()) < 4:
+                    st.error("❌ Debes leer, aceptar los Términos y escribir tu firma digital completa.")
                 elif len(pwd1) < 6 or pwd1 != pwd2:
                     st.error("Las contraseñas deben coincidir (mínimo 6 caracteres).")
                 elif not (tit.strip() and doc.strip() and cta_num.strip()):
@@ -334,7 +341,7 @@ def _render_acceso_cuenta():
                         if foto_perfil:
                             bi, mm = MP.optimizar_imagen(foto_perfil, max_px=400)
                             av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
-                        vid, niv = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, f"{b_info['nombre']}: {cta_num.strip()}", pwd1, av_url)
+                        vid, niv = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}", pwd1, av_url)
                         st.session_state.pop("reg_otp_ok", None)
                         st.success(f"🎉 ¡Cuenta creada ({vid})! Ya puedes iniciar sesión.")
                     except Exception as ex:
@@ -447,7 +454,7 @@ def render_marketplace_publico():
     usr = st.session_state.get("vendedor_auth")
 
     # Barra superior estilo GitHub / Mi Claro con botones y perfil arriba a la derecha
-    c_logo, c_sp, c_n1, c_n2, c_n3, c_usr = st.columns([1.8, 0.3, 0.95, 1.05, 0.95, 1.35])
+    c_logo, c_n1, c_n2, c_n3, c_n4, c_usr = st.columns([1.75, 0.9, 1.0, 0.9, 0.9, 1.35])
     c_logo.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}{LT}div class='vm-sub'{GT}POWERED BY GERIATRÍA OS{LT}/div{GT}", unsafe_allow_html=True)
     if c_n1.button("✨ Explorar", type="primary" if modo == "comprar" else "secondary", use_container_width=True):
         st.session_state["vm_modo"] = "comprar"
@@ -457,6 +464,9 @@ def render_marketplace_publico():
         st.rerun()
     if c_n3.button("🏪 Mi Tienda", type="primary" if modo == "vendedor" else "secondary", use_container_width=True):
         st.session_state["vm_modo"] = "vendedor"
+        st.rerun()
+    if c_n4.button("📞 Soporte", type="primary" if modo == "soporte" else "secondary", use_container_width=True):
+        st.session_state["vm_modo"] = "soporte"
         st.rerun()
 
     if not usr:
@@ -480,8 +490,32 @@ def render_marketplace_publico():
         _render_mis_ordenes()
     elif modo == "cuenta":
         _render_acceso_cuenta()
+    elif modo == "soporte":
+        st.markdown("#### 📞 Soporte, Dudas y PQRS · VitalMarket by Geriatría OS")
+        st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos directamente o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
+        s1, s2 = st.columns(2)
+        s1.markdown("**📲 WhatsApp Soporte:** [311 377 5432](https://wa.me)")
+        s2.markdown("**📧 Correo oficial:** `geriatriaos0@gmail.com`")
+        with st.form("vm_pqrs_form", clear_on_submit=True):
+            pq_nom = st.text_input("Tu nombre y correo")
+            pq_ord = st.text_input("Código de orden (opcional)")
+            pq_msg = st.text_area("Describe tu duda, queja o reclamo", height=100)
+            if st.form_submit_button("ENVIAR SOLICITUD DE SOPORTE", type="primary") and pq_nom.strip() and pq_msg.strip():
+                import notificaciones as NT
+                N.log("SOPORTE_VM", "PQRS_VITALMARKET", f"{pq_nom} | Orden:{pq_ord} | {pq_msg[:220]}")
+                NT.enviar_correo(U.cfg(), "geriatriaos0@gmail.com", f"PQRS VitalMarket · {pq_ord or 'General'}", f"De: {pq_nom}
+Orden: {pq_ord}
+
+{pq_msg}")
+                st.success("✅ Tu solicitud quedó radicada. Nuestro equipo te responderá a la brevedad.")
     else:
         _render_estudio_vendedor()
+
+    try:
+        import chatbot as CB
+        CB.widget_flotante("VitalMarket (Marketplace de insumos y bienestar. Responde solo dudas de compras, custodia, envíos, PQRS y soporte de VitalMarket)")
+    except Exception:
+        pass
 
 
 if __name__ == "__main__":
