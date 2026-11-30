@@ -319,7 +319,7 @@ def pagina_marketplace():
                     if "Liquidado" not in str(o_sel.get("Estado_Pago", "")):
                         b1, b2 = st.columns(2)
                         if b1.button("✅ Confirmar pago recibido en custodia", type="primary", use_container_width=True, key="own_ok_p"):
-                            N.actualizar("ordenes", "ID", sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
+                            MP.actualizar_orden_campo(sel, {"Estado_Pago": "Pagado en custodia", "Estado_Envio": "Listo para despachar"})
                             U.flash("ok", "✅ Pago confirmado.")
                             st.rerun()
                         with b2.expander("💸 Adjudicar pago al vendedor y subir soporte"):
@@ -329,7 +329,7 @@ def pagina_marketplace():
                                 if sop_v:
                                     bi, mm = MP.optimizar_imagen(sop_v)
                                     url_sop = MP.subir_archivo_drive(bi, f"LIQ_{sel}.jpg", mm, subcarpeta="Liquidaciones")
-                                N.actualizar("ordenes", "ID", sel, {"Estado_Pago": "Liquidado al vendedor", "Comprobante_URL": url_sop or o_sel.get("Comprobante_URL", "")})
+                                MP.actualizar_orden_campo(sel, {"Estado_Pago": "Liquidado al vendedor", "Comprobante_URL": url_sop or o_sel.get("Comprobante_URL", "")})
                                 U.flash("ok", "💸 Pago adjudicado al vendedor.")
                                 st.rerun()
 
@@ -465,7 +465,7 @@ def pagina_marketplace():
             guia = a.text_input("Número de guía", key=f"o_g_{v}")
             trans = b.text_input("Transportadora", key=f"o_t_{v}")
             if st.form_submit_button("ACTUALIZAR ORDEN", type="primary", **KW):
-                N.actualizar("ordenes", "ID", sel, {"Estado_Pago": pago, "Estado_Envio": envio, "Guia": guia.strip(), "Transportadora": trans.strip()})
+                MP.actualizar_orden_campo(sel, {"Estado_Pago": pago, "Estado_Envio": envio, "Guia": guia.strip(), "Transportadora": trans.strip()})
                 N.log_control(st.session_state.usuario, "ORDEN", f"{sel} · {pago} · {envio}")
                 U.flash("ok", "✅ Orden actualizada. Envíe la guía al comprador por WhatsApp.")
                 _cmp = str(od[od["ID"] == sel].iloc[0]["Comprador"]).split("·")

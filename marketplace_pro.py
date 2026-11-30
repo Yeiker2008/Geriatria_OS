@@ -211,9 +211,23 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
     return oid, total, comision, neto_vendedor
 
 
+def _asegurar_columnas_hoja(tabla, columnas_req):
+    try:
+        sh = N._abrir_hoja()
+        ws = sh.worksheet(tabla)
+        headers = ws.row_values(1)
+        faltan = [c for c in columnas_req if c not in headers]
+        if faltan:
+            nuevos = headers + faltan
+            ws.update("A1", [nuevos])
+            N.limpiar_cache()
+    except Exception:
+        pass
+
+
 def actualizar_orden_campo(oid, cambios):
     try:
-        N.asegurar_tablas(X.TABLAS_MARKETPLACE)
+        _asegurar_columnas_hoja("ordenes", ["ID", "ID_Vendedor", "Vendedor", "ID_Producto", "Cantidad", "Total", "Envio", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Transportadora", "Guia", "Comprobante_URL", "Comprador", "Fecha_Hora"])
         N.actualizar("ordenes", "ID", oid, cambios)
         return True
     except Exception:
