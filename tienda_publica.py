@@ -203,7 +203,8 @@ def _render_mis_ordenes():
         mis_od = od[od["Comprador"].str.lower().str.contains(mail_u, na=False)]
     if not mis_od.empty:
         st.caption(f"Mostrando **{len(mis_od)}** compra(s) vinculadas a **{usr['Correo']}**:")
-        sel_o = st.selectbox("Selecciona una de tus compras", mis_od["ID"].tolist(), format_func=lambda x: f"{x} · {mis_od[mis_od['ID']==x].iloc['Estado_Pago']} · {mis_od[mis_od['ID']==x].iloc['Estado_Envio']}")
+        etq_od = {r["ID"]: f"{r['ID']} · {r['Estado_Pago']} · {r['Estado_Envio']}" for r in mis_od.to_dict("records")}
+        sel_o = st.selectbox("Selecciona una de tus compras", list(etq_od.keys()), format_func=lambda x: etq_od.get(x, x))
     else:
         sel_o = st.text_input("O consulta por código de orden (ej: OR-2026...)", key="vm_ord_q").strip().upper()
 
@@ -305,9 +306,17 @@ def _render_acceso_cuenta():
             c, d = st.columns(2)
             dep_sel = c.selectbox("Departamento / Estado", list(info_p["regiones"].keys()))
             mun_sel = d.selectbox("Ciudad / Municipio", info_p["regiones"][dep_sel])
-            e, f_c = st.columns(2)
+            INDICATIVOS = {
+                "Colombia": "🇨🇴 +57", "México": "🇲🇽 +52", "Estados Unidos": "🇺🇸 +1",
+                "España": "🇪🇸 +34", "Ecuador": "🇪🇨 +593", "Perú": "🇵🇪 +51", "Chile": "🇨🇱 +56",
+            }
+            lista_ind = list(INDICATIVOS.values())
+            def_ind = INDICATIVOS.get(p_sel, "🇨🇴 +57")
+            e, f_ind, f_num = st.columns([1.2, 0.85, 1.15])
             doc = e.text_input("Cédula, NIT o ID")
-            wa = f_c.text_input("WhatsApp (con indicativo)")
+            ind_sel = f_ind.selectbox("Indicativo", lista_ind, index=lista_ind.index(def_ind) if def_ind in lista_ind else 0)
+            num_wa = f_num.text_input("Número WhatsApp", placeholder="311 377 5432")
+            wa = f"{ind_sel.split('+')[-1]}{''.join(c for c in num_wa if c.isdigit())}"
             cta_num = st.text_input(f"Cuenta {b_info['nombre']} ({b_info['placeholder']})")
             p1, p2 = st.columns(2)
             pwd1 = p1.text_input("Crea contraseña (mínimo 6 caracteres)", type="password")
