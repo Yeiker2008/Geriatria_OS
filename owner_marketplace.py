@@ -21,7 +21,7 @@ def _filtrar_periodo(df, key_pref):
 
 
 def render_owner_mk():
-    U.cabecera("Marketplace · Control y Regulación", "Auditoría financiera por períodos, verificación de pagos y regulación.")
+    U.cabecera("Marketplace · Control y Regulación")
     t1, t2, t3 = st.tabs(["📦 Órdenes y Custodia", "🏪 Regular Vendedores", "🛡️ Moderar Catálogo"])
     with t1:
         od = MP.leer_tabla_cache("ordenes")
