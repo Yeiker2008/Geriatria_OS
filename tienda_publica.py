@@ -1,3 +1,4 @@
+import pandas as pd
 # -*- coding: utf-8 -*-
 # tienda_publica.py - VitalMarket by Geriatria OS (Identidad propia estilo Facebook Marketplace + Airbnb).
 from html import escape
@@ -42,7 +43,7 @@ def _modal_producto(p, es_verif):
     pid = p["ID"]
     c_img, c_info = st.columns([1.15, 1])
     with c_img:
-        foto = MP.url_foto_drive(p.get("Foto_URL", ""))
+        foto = MP.obtener_data_uri_drive(p.get("Foto_URL", ""))
         if foto:
             st.image(foto, use_container_width=True)
         else:
@@ -51,10 +52,10 @@ def _modal_producto(p, es_verif):
         st.caption(f"📍 **Ubicación:** {ubic} · **Tienda:** {p.get('Vendedor', '')} ({'✅ Verificado' if es_verif else '⭐ Nuevo'})")
     with c_info:
         st.markdown(f"### {p['Nombre']}")
-        precio = MP.formato_cop(N._num(p.get("Precio", 0)))
+        precio = MP.formatear_precio_pais(N._num(p.get("Precio", 0)), p.get("Pais", "Colombia"))
         envio = N._num(p.get("Costo_Envio", 0)) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0
         st.markdown(f"## :red[{precio}]")
-        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {MP.formato_cop(envio)}" if envio else "Envío incluido / coordinado"))
+        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {MP.formatear_precio_pais(envio, p.get("Pais", "Colombia"))}" if envio else "Envío incluido / coordinado"))
         st.write(p.get("Descripcion", "Producto certificado con compra protegida."))
         with st.form(f"modal_buy_{pid}", clear_on_submit=True):
             st.markdown("##### 🛡️ Comprar con Custodia VitalMarket")
@@ -96,11 +97,11 @@ def _modal_producto(p, es_verif):
 
 def _pintar_card_vm(p, es_verif, pref):
     LT, GT = chr(60), chr(62)
-    foto = MP.url_foto_drive(p.get("Foto_URL", ""))
+    foto = MP.obtener_data_uri_drive(p.get("Foto_URL", ""))
     img_h = f"{LT}img src='{escape(foto)}'{GT}" if foto else f"{LT}span style='font-size:3rem;'{GT}🩺{LT}/span{GT}"
     badge = f"{LT}span class='vm-verif'{GT}✅ Verificado{LT}/span{GT}" if es_verif else f"{LT}span class='vm-loc'{GT}⭐ Nuevo{LT}/span{GT}"
     ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
-    precio = MP.formato_cop(N._num(p.get("Precio", 0)))
+    precio = MP.formatear_precio_pais(N._num(p.get("Precio", 0)), p.get("Pais", "Colombia"))
     st.markdown(
         f"{LT}div class='vm-card'{GT}{LT}div class='vm-img'{GT}{img_h}{LT}/div{GT}"
         f"{LT}div class='vm-body'{GT}"
@@ -133,11 +134,13 @@ def _render_vista_comprador():
         unsafe_allow_html=True,
     )
 
-    c1, c2, c3 = st.columns([2.3, 1.3, 1.2])
+    c1, c2, c3, c4 = st.columns([2.1, 1.1, 1.1, 1.1])
     q_busq = c1.text_input("🔍 Buscar en VitalMarket", value=st.session_state.get("vm_q_val", ""), placeholder="Ej: Pañales, silla de ruedas, Ensure...", key="vm_q_in")
     st.session_state["vm_q_val"] = q_busq
-    q_ubi = c2.text_input("📍 País o Ciudad", placeholder="Ej: Colombia, Bogotá...", key="vm_ubi")
-    q_cat = c3.selectbox("🏷️ Categoría", ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"], key="vm_cat")
+    paises_lista = ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys())
+    q_pais = c2.selectbox("🌎 País", paises_lista, key="vm_pais")
+    q_ubi = c3.text_input("📍 Municipio / Ciudad", placeholder="Ej: Bogotá, Medellín...", key="vm_ubi")
+    q_cat = c4.selectbox("🏷️ Categoría", ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"], key="vm_cat")
 
     sugs = MP.sugerencias_busqueda(q_busq)
     if sugs:
@@ -162,9 +165,11 @@ def _render_vista_comprador():
     if q_busq.strip():
         b = q_busq.strip()
         df_f = df_f[df_f["Nombre"].str.contains(b, case=False, na=False) | df_f.get("Descripcion", df_f["Nombre"]).str.contains(b, case=False, na=False)]
+    if q_pais != "Todos":
+        df_f = df_f[df_f.get("Pais", pd.Series("Colombia", index=df_f.index)).str.lower() == q_pais.lower()]
     if q_ubi.strip():
         u = q_ubi.strip()
-        df_f = df_f[df_f.get("Ciudad", df_f["Nombre"]).str.contains(u, case=False, na=False) | df_f.get("Pais", df_f["Nombre"]).str.contains(u, case=False, na=False)]
+        df_f = df_f[df_f.get("Ciudad", df_f["Nombre"]).str.contains(u, case=False, na=False)]
 
     if not q_busq.strip() and not q_ubi.strip() and q_cat == "Todas":
         st.markdown("#### ✨ Para ti · Recomendados y Verificados")
@@ -258,12 +263,17 @@ def _render_estudio_vendedor():
                 a, b = st.columns(2)
                 n_t = a.text_input("Nombre de tu tienda o marca")
                 tit = b.text_input("Nombre completo del representante")
+                p_sel = st.selectbox("País de operación (define automáticamente la moneda de tu tienda)", list(MP.GEOGRAFIA_MONEDA.keys()), key="reg_pais_sel")
+                info_p = MP.GEOGRAFIA_MONEDA[p_sel]
+                st.caption(f"💱 Moneda configurada automáticamente para **{p_sel}**: **{info_p['moneda']} ({info_p['simbolo']})**")
                 c, d = st.columns(2)
-                doc = c.text_input("NIT, Cédula o ID fiscal")
-                pais = d.text_input("País", value="Colombia")
+                dep_sel = c.selectbox("Departamento / Estado", list(info_p["regiones"].keys()), key="reg_dep_sel")
+                mun_sel = d.selectbox("Ciudad / Municipio", info_p["regiones"][dep_sel], key="reg_mun_sel")
                 e, f_c = st.columns(2)
-                ciu = e.text_input("Ciudad")
+                doc = e.text_input("NIT, Cédula o ID fiscal")
                 wa = f_c.text_input("WhatsApp (con indicativo)")
+                pais = p_sel
+                ciu = f"{mun_sel} ({dep_sel})"
                 g, h_c = st.columns(2)
                 g.text_input("Correo verificado", value=mail, disabled=True)
                 cta = h_c.text_input("Cuenta para recibir ganancias (Nequi / Banco / PayPal)")
@@ -340,11 +350,12 @@ def _render_estudio_vendedor():
             p_cat = b.selectbox("Categoría", ["Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"])
             p_desc = st.text_area("Descripción detallada (sin teléfonos ni correos)", height=85)
             c, d = st.columns(2)
-            p_pre = c.number_input("Precio (COP)", min_value=1000.0, step=1000.0)
+            mon_v = MP.GEOGRAFIA_MONEDA.get(vend.get("Pais", "Colombia"), MP.GEOGRAFIA_MONEDA["Colombia"])["moneda"]
+            p_pre = c.number_input(f"Precio ({mon_v})", min_value=1.0, step=100.0)
             p_stk = d.number_input("Stock disponible", min_value=1, step=1, value=10)
             e, f_e = st.columns(2)
             p_env = e.checkbox("Cobrar envío adicional")
-            p_cenv = f_e.number_input("Costo envío (COP)", min_value=0.0, step=1000.0)
+            p_cenv = f_e.number_input(f"Costo envío ({mon_v})", min_value=0.0, step=100.0)
             if st.form_submit_button("PUBLICAR EN VITALMARKET", type="primary"):
                 if not (p_nom.strip() and p_desc.strip() and p_fotos):
                     st.error("Título, descripción y al menos 1 foto son obligatorios.")
@@ -368,8 +379,8 @@ def _render_estudio_vendedor():
             for idx_m, item in enumerate(mios.to_dict("records")):
                 with mcols[idx_m % 3]:
                     if item.get("Foto_URL"):
-                        st.image(MP.url_foto_drive(item["Foto_URL"]), use_container_width=True)
-                    st.markdown(f"**{item['Nombre']}** · {MP.formato_cop(N._num(item['Precio']))} · Stock: {item['Stock']}")
+                        st.image(MP.obtener_data_uri_drive(item["Foto_URL"]), use_container_width=True)
+                    st.markdown(f"**{item['Nombre']}** · {MP.formatear_precio_pais(N._num(item["Precio"]), item.get("Pais", "Colombia"))} · Stock: {item['Stock']}")
     with st_v3:
         od = N.leer("ordenes")
         mis_od = od[od["ID_Vendedor"] == vend["ID"]] if not od.empty and "ID_Vendedor" in od.columns else od.iloc[0:0]

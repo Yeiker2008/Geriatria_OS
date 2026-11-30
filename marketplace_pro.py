@@ -330,3 +330,120 @@ def url_foto_drive(url):
         h_d = ".".join(["drive", "google", "com"])
         return f"https://{h_d}/thumbnail?id={fid}&sz=w1000"
     return u
+
+
+GEOGRAFIA_MONEDA = {
+    "Colombia": {
+        "moneda": "COP", "simbolo": "$", "decimales": 0, "sep_miles": ".",
+        "regiones": {
+            "Bogotá D.C.": ["Bogotá"],
+            "Antioquia": ["Medellín", "Envigado", "Itagüí", "Bello", "Rionegro", "Apartadó"],
+            "Valle del Cauca": ["Cali", "Palmira", "Buenaventura", "Tuluá", "Cartago"],
+            "Atlántico": ["Barranquilla", "Soledad", "Malambo", "Puerto Colombia"],
+            "Cundinamarca": ["Soacha", "Chía", "Zipaquirá", "Fusagasugá", "Facatativá", "Mosquera"],
+            "Santander": ["Bucaramanga", "Floridablanca", "Girón", "Piedecuesta", "Barrancabermeja"],
+            "Bolívar": ["Cartagena", "Magangué", "Turbaco"],
+            "Risaralda": ["Pereira", "Dosquebradas", "Santa Rosa de Cabal"],
+            "Caldas": ["Manizales", "La Dorada", "Chinchiná"],
+            "Quindío": ["Armenia", "Calarcá", "Montenegro"],
+            "Tolima": ["Ibagué", "Espinal", "Melgar"],
+            "Huila": ["Neiva", "Pitalito", "Garzón"],
+            "Norte de Santander": ["Cúcuta", "Ocaña", "Pamplona"],
+            "Meta": ["Villavicencio", "Acacías", "Granada"],
+            "Nariño": ["Pasto", "Ipiales", "Tumaco"],
+            "Cauca": ["Popayán", "Santander de Quilichao"],
+            "Magdalena": ["Santa Marta", "Ciénaga"],
+            "Cesar": ["Valledupar", "Aguachica"],
+            "Córdoba": ["Montería", "Lorica", "Sahagún"],
+            "Boyacá": ["Tunja", "Duitama", "Sogamoso"],
+        },
+    },
+    "México": {
+        "moneda": "MXN", "simbolo": "$", "decimales": 2, "sep_miles": ",",
+        "regiones": {
+            "Ciudad de México": ["CDMX", "Coyoacán", "Polanco", "Iztapalapa"],
+            "Jalisco": ["Guadalajara", "Zapopan", "Puerto Vallarta"],
+            "Nuevo León": ["Monterrey", "San Pedro Garza García", "Guadalupe"],
+            "Puebla": ["Puebla", "Cholula"],
+        },
+    },
+    "Estados Unidos": {
+        "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ",",
+        "regiones": {
+            "Florida": ["Miami", "Orlando", "Tampa", "Fort Lauderdale"],
+            "Texas": ["Houston", "Dallas", "Austin", "San Antonio"],
+            "California": ["Los Ángeles", "San Diego", "San Francisco"],
+            "New York": ["New York City", "Brooklyn", "Queens"],
+        },
+    },
+    "España": {
+        "moneda": "EUR", "simbolo": "€", "decimales": 2, "sep_miles": ".",
+        "regiones": {
+            "Madrid": ["Madrid", "Alcalá de Henares", "Móstoles"],
+            "Cataluña": ["Barcelona", "Hospitalet", "Badalona"],
+            "Valencia": ["Valencia", "Alicante", "Elche"],
+            "Andalucía": ["Sevilla", "Málaga", "Granada"],
+        },
+    },
+    "Ecuador": {
+        "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ",",
+        "regiones": {"Pichincha": ["Quito"], "Guayas": ["Guayaquil"], "Azuay": ["Cuenca"]},
+    },
+    "Perú": {
+        "moneda": "PEN", "simbolo": "S/", "decimales": 2, "sep_miles": ",",
+        "regiones": {"Lima": ["Lima", "Miraflores", "San Isidro"], "Arequipa": ["Arequipa"], "Cusco": ["Cusco"]},
+    },
+    "Chile": {
+        "moneda": "CLP", "simbolo": "$", "decimales": 0, "sep_miles": ".",
+        "regiones": {"Metropolitana": ["Santiago", "Providencia", "Las Condes"], "Valparaíso": ["Viña del Mar", "Valparaíso"]},
+    },
+}
+
+
+def formatear_precio_pais(valor, pais="Colombia"):
+    info = GEOGRAFIA_MONEDA.get(pais, GEOGRAFIA_MONEDA["Colombia"])
+    try:
+        num = float(valor)
+    except Exception:
+        num = 0.0
+    if info["decimales"] == 0:
+        ent = f"{int(round(num)):,}".replace(",", info["sep_miles"])
+        return f"{info['simbolo']} {ent} {info['moneda']}"
+    s = f"{num:,.2f}"
+    if info["sep_miles"] == ".":
+        s = s.replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{info['simbolo']} {s} {info['moneda']}"
+
+
+def _extraer_file_id(url):
+    u = str(url or "").strip()
+    if not u:
+        return ""
+    if "id=" in u:
+        return u.split("id=")[-1].split("&")[0]
+    if "/d/" in u:
+        return u.split("/d/")[-1].split("=")[0].split("/")[0]
+    return ""
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def obtener_data_uri_drive(url):
+    """Descarga la foto desde los 500 GB de Google Drive con la sesion autenticada y la convierte a base64 infalible."""
+    import base64
+    u = str(url or "").strip()
+    if not u:
+        return ""
+    fid = _extraer_file_id(u)
+    if not fid:
+        return u
+    try:
+        auth = N._auth(U.cfg())
+        drive = auth["drive"]
+        h_drv = ".".join(["www", "googleapis", "com"])
+        r = drive.get(f"https://{h_drv}/drive/v3/files/{fid}?alt=media", timeout=15)
+        if r.status_code == 200 and r.content:
+            b64 = base64.b64encode(r.content).decode("utf-8")
+            return f"data:image/jpeg;base64,{b64}"
+    except Exception:
+        pass
+    return u
