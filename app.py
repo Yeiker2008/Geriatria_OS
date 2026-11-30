@@ -35,6 +35,13 @@ N.usar_tenant(None)   # cada recarga empieza sin geriátrico; solo se fija tras 
 N.conectar(U.cfg())   # hoja de CONTROL del propietario
 N.contexto("", "")
 
+# Vistas públicas dentro de la misma app (sin iniciar sesión): ?vista=tienda | directorio | familia
+_vista_pub = st.query_params.get("vista", "")
+if _vista_pub in ("tienda", "directorio", "familia"):
+    import vistas_publicas as VPUB
+    VPUB.mostrar(_vista_pub)
+    st.stop()
+
 
 # ══════════════════════════════════════════════════════════════
 # REGISTRO DE CADA BOTÓN QUE SE TOCA (para el monitor de actividad)
@@ -184,6 +191,10 @@ def pantalla_login():
         if aviso:
             st.error(aviso)
         _login()
+        st.markdown("<div style='margin-top:14px;text-align:center;font-size:.85rem;line-height:2'>"
+                    "<a href='?vista=familia' target='_self'>👨‍👩‍👧 Portal de familias</a> &nbsp;·&nbsp; "
+                    "<a href='?vista=directorio' target='_self'>🏘 Buscar un hogar</a> &nbsp;·&nbsp; "
+                    "<a href='?vista=tienda' target='_self'>🛍 Tienda</a></div>", unsafe_allow_html=True)
         st.markdown("<div style='margin-top:12px;font-size:.75rem;color:#64748B;text-align:center'>🔒 Conexión cifrada · Auditoría DICT-GOS-2026</div></div>", unsafe_allow_html=True)
 
 

@@ -173,7 +173,7 @@ def pagina_marketplace():
         pr = N.leer("productos")
         if not pr.empty:
             U.tabla(pr.drop(columns=["Foto_URL"]))
-            st.caption("Cualquier persona puede comprar en la app «Tienda» (tienda_publica.py).")
+            st.caption("Cualquier persona puede comprar en la tienda: agregue /?vista=tienda a la dirección de su app.")
         v = U.ver("mk_new")
         with st.form(f"form_prod_{v}"):
             st.markdown("##### ➕ Publicar producto")

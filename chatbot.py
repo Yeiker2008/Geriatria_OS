@@ -43,12 +43,25 @@ Límites estrictos:
 
 
 def _secreto(nombre):
+    """Busca la llave en U.cfg(), luego directo en st.secrets (también dentro de secciones) y en variables de entorno."""
+    v = None
     try:
-        c = U.cfg()
-        v = c.get(nombre) or c.get(nombre.upper())
+        cfg = U.cfg()
+        v = cfg.get(nombre) or cfg.get(nombre.upper())
     except Exception:
-        v = None
-    return v or os.environ.get(nombre.upper())
+        pass
+    if not v:
+        try:
+            if nombre in st.secrets:
+                v = st.secrets[nombre]
+            else:
+                for sec in st.secrets.values():
+                    if hasattr(sec, "get") and sec.get(nombre):
+                        v = sec.get(nombre)
+                        break
+        except Exception:
+            pass
+    return str(v).strip() if v else os.environ.get(nombre.upper())
 
 
 def _norm(t):
@@ -126,6 +139,27 @@ def _gemini(historial, system):
         except Exception:
             continue
     return None
+
+
+def diagnostico():
+    """Dice por qué no responde la IA (sin mostrar la llave)."""
+    key = _secreto("gemini_api_key")
+    if not key:
+        return "❌ No encuentro `gemini_api_key` en los Secrets. Revise que esté escrita exactamente así, entre comillas, y guarde."
+    mod = _secreto("gemini_modelo") or GEMINI_MODELOS[0]
+    try:
+        r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mod}:generateContent",
+                          headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                          json={"contents": [{"role": "user", "parts": [{"text": "Responde solo: ok"}]}]}, timeout=TIMEOUT)
+    except Exception as e:
+        return f"❌ La app no pudo conectarse a Google ({type(e).__name__})."
+    if r.status_code == 200:
+        return f"✅ Funciona con el modelo {mod}."
+    try:
+        msg = r.json().get("error", {}).get("message", "")[:300]
+    except Exception:
+        msg = r.text[:300]
+    return f"❌ Google respondió {r.status_code} con el modelo {mod}: {msg}"
 
 
 def _groq(historial, system):
@@ -226,6 +260,9 @@ def _chat(clave, pagina, altura=420):
 def pagina_chatbot():
     U.banner("Hub", "Asistente", "Pregunte cómo usar la app o dudas de cuidado. No reemplaza al médico ni a los protocolos.")
     _chat("pagina", "Asistente", altura=480)
+    with st.expander("🔧 ¿No responde la IA? Probar conexión"):
+        if st.button("Probar ahora", key="diag_ia"):
+            st.write(diagnostico())
 
 
 def ayuda_contextual(pagina):
