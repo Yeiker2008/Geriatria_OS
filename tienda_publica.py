@@ -278,6 +278,10 @@ def _render_mis_ordenes():
         m2.metric("💳 Estado del pago", ep)
         m3.metric("🚚 Estado del envío", ee)
         st.caption(f"🏪 **Tienda:** {o['Vendedor']} · **Código:** `{o['ID']}` · **Fecha:** {o.get('Fecha_Hora', '')}")
+        pr_k = MP.leer_tabla_cache("productos")
+        p_nom_f = next(iter(pr_k[pr_k["ID"] == o.get("ID_Producto", "")]["Nombre"].tolist()), "Artículo VitalMarket") if not pr_k.empty else "Artículo VitalMarket"
+        pdf_bytes = MP.generar_factura_cliente_pdf(o, p_nom_f, usr.get("Pais", "Colombia") if usr else "Colombia")
+        st.download_button("📄 Descargar Factura Oficial en PDF", data=pdf_bytes, file_name=f"Factura_{o['ID']}.pdf", mime="application/pdf", key=f"pdf_{o['ID']}")
 
     if o.get("Guia"):
         transp = str(o.get("Transportadora", "")).strip()

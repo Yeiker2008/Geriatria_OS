@@ -607,3 +607,69 @@ def leer_tabla_cache(tabla):
 
 def limpiar_cache_mk():
     leer_tabla_cache.clear()
+
+
+def generar_factura_cliente_pdf(orden_row, producto_nombre="Producto VitalMarket", pais="Colombia"):
+    from io import BytesIO
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    buf = BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    w, h = letter
+    c.setFillColorRGB(0.88, 0.11, 0.28)
+    c.rect(0, h - 85, w, 85, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(42, h - 42, "VitalMarket · Comprobante y Factura de Compra")
+    c.setFont("Helvetica", 10)
+    c.drawString(42, h - 62, "Powered by Geriatria OS · Compra Protegida en Custodia")
+
+    c.setFillColorRGB(0.1, 0.1, 0.12)
+    y = h - 125
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(42, y, f"Orden N°: {orden_row.get('ID', '')}")
+    c.setFont("Helvetica", 10)
+    c.drawString(340, y, f"Fecha: {orden_row.get('Fecha_Hora', '')}")
+    y -= 28
+    c.drawString(42, y, f"Tienda / Vendedor: {orden_row.get('Vendedor', '')}")
+    y -= 18
+    c.drawString(42, y, f"Comprador y entrega: {str(orden_row.get('Comprador', ''))[:85]}")
+    y -= 18
+    c.drawString(42, y, f"Estado del pago: {orden_row.get('Estado_Pago', '')}")
+    y -= 18
+    c.drawString(42, y, f"Estado del envio: {orden_row.get('Estado_Envio', '')}  |  Guia: {orden_row.get('Transportadora', '')} {orden_row.get('Guia', '')}")
+
+    y -= 35
+    c.setFillColorRGB(0.95, 0.95, 0.97)
+    c.rect(42, y - 6, w - 84, 24, fill=1, stroke=0)
+    c.setFillColorRGB(0.1, 0.1, 0.12)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(50, y + 2, "Detalle del articulo")
+    c.drawString(330, y + 2, "Cantidad")
+    c.drawString(440, y + 2, "Valor")
+
+    y -= 28
+    c.setFont("Helvetica", 10)
+    tot = N._num(orden_row.get("Total", 0))
+    env = N._num(orden_row.get("Envio", 0))
+    sub = max(0.0, tot - env)
+    c.drawString(50, y, str(producto_nombre)[:45])
+    c.drawString(345, y, str(orden_row.get("Cantidad", 1)))
+    c.drawString(440, y, formatear_precio_pais(sub, pais))
+
+    y -= 22
+    c.drawString(50, y, "Costo de envio")
+    c.drawString(440, y, formatear_precio_pais(env, pais))
+
+    y -= 30
+    c.setFont("Helvetica-Bold", 13)
+    c.drawString(310, y, "TOTAL PAGADO:")
+    c.drawString(440, y, formatear_precio_pais(tot, pais))
+
+    y -= 55
+    c.setFont("Helvetica-Oblique", 8.5)
+    c.setFillColorRGB(0.4, 0.4, 0.45)
+    c.drawString(42, y, "Documento generado automaticamente por VitalMarket (by Geriatria OS). Custodia protegida hasta la entrega.")
+    c.showPage()
+    c.save()
+    return buf.getvalue()
