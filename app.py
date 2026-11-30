@@ -194,7 +194,18 @@ def pantalla_login():
         st.markdown("<div style='margin-top:14px;text-align:center;font-size:.85rem;line-height:2'>"
                     "<a href='?vista=familia' target='_self'>👨‍👩‍👧 Portal de familias</a> &nbsp;·&nbsp; "
                     "<a href='?vista=directorio' target='_self'>🏘 Buscar un hogar</a> &nbsp;·&nbsp; "
-                    "<a href='?vista=tienda' target='_self'>🛍 Tienda</a></div>", unsafe_allow_html=True)
+                    "<a href='?vista=tienda' target='_self'>🛍 Marketplace</a></div>", unsafe_allow_html=True)
+        LT, GT = chr(60), chr(62)
+        cards_pub = (
+            f"{LT}div style='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;'{GT}"
+            f"{LT}a href='?vista=tienda' target='_self' style='background:#EFF6FF;border:1px solid #BFDBFE;border-radius:14px;padding:10px 6px;text-align:center;text-decoration:none;color:#1D4ED8;font-weight:700;font-size:0.78rem;'{GT}🛍️ Marketplace{LT}br{GT}{LT}span style='font-weight:500;font-size:0.68rem;color:#475569;'{GT}Comprar / Vender{LT}/span{GT}{LT}/a{GT}"
+            f"{LT}a href='?vista=directorio' target='_self' style='background:#ECFDF5;border:1px solid #A7F3D0;border-radius:14px;padding:10px 6px;text-align:center;text-decoration:none;color:#047857;font-weight:700;font-size:0.78rem;'{GT}🏥 Directorio{LT}br{GT}{LT}span style='font-weight:500;font-size:0.68rem;color:#475569;'{GT}Buscar hogares{LT}/span{GT}{LT}/a{GT}"
+            f"{LT}a href='?vista=familia' target='_self' style='background:#F5F3FF;border:1px solid #DDD6FE;border-radius:14px;padding:10px 6px;text-align:center;text-decoration:none;color:#6D28D9;font-weight:700;font-size:0.78rem;'{GT}👨‍👩‍👧 Familias{LT}br{GT}{LT}span style='font-weight:500;font-size:0.68rem;color:#475569;'{GT}Portal acudientes{LT}/span{GT}{LT}/a{GT}"
+            f"{LT}/div{GT}"
+        )
+        st.markdown(cards_pub, unsafe_allow_html=True)
+        with st.expander("🔗 Copiar enlaces directos para compartir"):
+            st.code("Marketplace: https://streamlit.app\nDirectorio:  https://streamlit.app\nFamilias:    https://streamlit.app")
         st.markdown("<div style='margin-top:12px;font-size:.75rem;color:#64748B;text-align:center'>🔒 Conexión cifrada · Auditoría DICT-GOS-2026</div></div>", unsafe_allow_html=True)
 
 
