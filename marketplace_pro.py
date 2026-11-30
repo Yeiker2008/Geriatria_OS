@@ -600,8 +600,17 @@ def resumen_factura_liquidacion(orden_row, pais="Colombia"):
     }
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=90, show_spinner=False)
 def _leer_gs_raw(tabla):
+    import time
+    for intento in range(3):
+        try:
+            df = N.leer(tabla)
+            if df is not None and not df.empty:
+                return df
+        except Exception:
+            pass
+        time.sleep(1.5 * (intento + 1))
     return N.leer(tabla)
 
 
@@ -610,10 +619,12 @@ def leer_tabla_cache(tabla):
     k_bk = f"_bk_df_{tabla}"
     try:
         df = _leer_gs_raw(tabla)
-        st.session_state[k_bk] = df
-        return df
+        if df is not None and not df.empty:
+            st.session_state[k_bk] = df
+            return df
     except Exception:
-        return st.session_state.get(k_bk, pd.DataFrame())
+        pass
+    return st.session_state.get(k_bk, pd.DataFrame())
 
 
 def limpiar_cache_mk():
