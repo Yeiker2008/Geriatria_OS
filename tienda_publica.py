@@ -602,6 +602,8 @@ def _render_estudio_vendedor():
                     f2.metric("Envío", fac["envio"])
                     f3.metric("Comisión VitalMarket", f"- {fac['comision']}")
                     f4.metric("💵 Neto pagado a ti", fac["neto_pagado"])
+                    pdf_v4 = MP.generar_factura_liquidacion_vendedor_pdf(o_l, vend, vend.get("Pais", "Colombia"))
+                    st.download_button("📄 Descargar Factura de Liquidación (PDF)", data=pdf_v4, file_name=f"Liquidacion_{fac['orden']}.pdf", mime="application/pdf", type="primary", key=f"pdf_v4_{fac['orden']}")
                     raw_liq = MP.buscar_comprobante_orden(f"LIQ_{fac['orden']}", o_l.get("Comprobante_URL", ""))
                     if raw_liq:
                         st.markdown("**📸 Comprobante oficial de transferencia emitido por Geriatría OS:**")
