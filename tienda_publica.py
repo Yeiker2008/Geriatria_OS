@@ -86,7 +86,97 @@ def _tarjeta_producto_airbnb(p, vends_verif, key_pref="cat"):
             if st.form_submit_button("GENERAR ORDEN PROTEGIDA", type="primary", use_container_width=True):
                 if not (nom.strip() and wa.strip() and ciu_c.strip() and dire_c.strip()):
                     st.error("Completa nombre, WhatsApp, ciudad y dirección.")
-            with tab_ven:
+                else:
+                    try:
+                        oid, tot, com, neto = MP.crear_orden_custodia(pid, nom, wa, pais_c, ciu_c, dire_c, cant)
+                        st.session_state["orden_creada_mk"] = {"id": oid, "total": tot, "producto": p["Nombre"]}
+                        st.rerun()
+                    except Exception as e:
+                        st.error(str(e))
+
+
+def render_marketplace_publico():
+    _inyectar_css_airbnb()
+    LT, GT = chr(60), chr(62)
+    st.markdown(
+        f"{LT}div class='ab-hero'{GT}"
+        f"{LT}div class='ab-pill'{GT}🛡️ COMPRA PROTEGIDA · CUSTODIA GERIATRÍA OS{LT}/div{GT}"
+        f"{LT}div class='ab-hero-t'{GT}Marketplace Geriátrico & Salud{LT}/div{GT}"
+        f"{LT}div class='ab-hero-s'{GT}Insumos médicos, pañales, movilidad y bienestar. Compra seguro o abre tu tienda gratis.{LT}/div{GT}"
+        f"{LT}/div{GT}",
+        unsafe_allow_html=True,
+    )
+    if "orden_creada_mk" in st.session_state:
+        oc = st.session_state["orden_creada_mk"]
+        rec = MP.cuentas_recaudo()
+        st.success(f"✅ Orden **{oc['id']}** generada por **{N.cop(oc['total'])}** ({oc['producto']}).")
+        st.info(f"**Pago en Custodia:** Transfiere a Nequi: **{rec['colombia_nequi']}** · Banco: **{rec['colombia_banco']}** · Int: **{rec['internacional']}** y sube tu comprobante en **📦 Mi Orden** con el código **`{oc['id']}`**.")
+        if st.button("Entendido, seguir explorando", type="primary"):
+            st.session_state.pop("orden_creada_mk")
+            st.rerun()
+
+    tab_exp, tab_ord, tab_ven = st.tabs(["✨ Explorar (Para Ti)", "📦 Mi Orden / Custodia", "🏪 Vender en Geriatría OS"])
+    with tab_exp:
+        pr = N.leer("productos")
+        pr = pr[(pr["Activo"].str.upper() != "NO") & (pr["Stock"].map(N._num) > 0)] if not pr.empty else pr
+        vdf = N.leer("vendedores")
+        vends_verif = set(vdf[vdf["Nivel_Verificacion"] == "Verificado"]["ID"].tolist()) if not vdf.empty and "Nivel_Verificacion" in vdf.columns else set()
+        c1, c2, c3 = st.columns([2.2, 1.4, 1.3])
+        q_busq = c1.text_input("🔍 ¿Qué insumo o servicio buscas?", placeholder="Ej: Pañales, silla de ruedas, Ensure...", key="ab_q")
+        q_ubi = c2.text_input("📍 País o Ciudad", placeholder="Ej: Colombia, Bogotá, Medellín...", key="ab_ubi")
+        q_cat = c3.selectbox("🏷️ Categoría", ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"], key="ab_cat")
+        if pr.empty:
+            st.info("Aún no hay productos publicados. ¡Abre tu tienda gratis en la pestaña **🏪 Vender en Geriatría OS**!")
+        else:
+            df_f = pr.copy()
+            if q_cat != "Todas":
+                df_f = df_f[df_f["Categoria"] == q_cat]
+            if q_busq.strip():
+                df_f = df_f[df_f["Nombre"].str.contains(q_busq.strip(), case=False, na=False)]
+            if q_ubi.strip():
+                df_f = df_f[df_f.get("Ciudad", df_f["Nombre"]).str.contains(q_ubi.strip(), case=False, na=False) | df_f.get("Pais", df_f["Nombre"]).str.contains(q_ubi.strip(), case=False, na=False)]
+            if not q_busq.strip() and not q_ubi.strip() and q_cat == "Todas":
+                st.markdown("#### ✨ Para ti · Destacados y Verificados")
+                cols_pt = st.columns(3)
+                for idx, item in enumerate(df_f.head(3).to_dict("records")):
+                    with cols_pt[idx % 3]:
+                        _tarjeta_producto_airbnb(item, vends_verif, key_pref="pt")
+                st.markdown("#### 🛍️ Todo el catálogo")
+            cols = st.columns(3)
+            for idx, item in enumerate(df_f.to_dict("records")):
+                with cols[idx % 3]:
+                    _tarjeta_producto_airbnb(item, vends_verif, key_pref="all")
+
+    with tab_ord:
+        st.markdown("##### 📦 Consulta, Paga o Confirma la Entrega de tu Orden")
+        oid_in = st.text_input("Código de tu orden (ej: OR-2026...)", key="ord_lookup").strip().upper()
+        if oid_in:
+            od = N.leer("ordenes")
+            f = od[od["ID"].str.upper() == oid_in] if not od.empty else od
+            if f.empty:
+                st.error("No encontramos ninguna orden con ese código.")
+            else:
+                o = next(iter(f.to_dict("records")))
+                st.markdown(f"**Orden:** `{o['ID']}` · **Vendedor:** {o['Vendedor']} · **Total:** {N.cop(N._num(o['Total']))}")
+                st.markdown(f"**Estado de pago:** `{o['Estado_Pago']}` · **Estado de envío:** `{o['Estado_Envio']}`")
+                if o.get("Guia"):
+                    st.success(f"🚚 **Guía de rastreo:** {o.get('Transportadora', '')} · **{o['Guia']}**")
+                if o["Estado_Pago"] == "Pendiente comprobante":
+                    comp = st.file_uploader("Subir comprobante de pago", type=["png", "jpg", "jpeg", "webp"], key="up_comp")
+                    if st.button("📤 Enviar comprobante a custodia", type="primary") and comp:
+                        with st.spinner("Guardando comprobante en Drive..."):
+                            b_img, mime = MP.optimizar_imagen(comp)
+                            url_c = MP.subir_archivo_drive(b_img, f"COMP_{o['ID']}.jpg", mime, subcarpeta="Comprobantes")
+                            MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": "En verificacion", "Comprobante_URL": url_c})
+                        st.success("✅ Comprobante recibido.")
+                        st.rerun()
+                if o["Estado_Envio"] == "Despachado":
+                    if st.button("✅ Confirmar que recibí mi pedido", type="primary"):
+                        MP.actualizar_orden_campo(o["ID"], {"Estado_Envio": "Entregado - Liberar pago"})
+                        st.success("🎉 ¡Gracias! Entrega confirmada.")
+                        st.rerun()
+
+    with tab_ven:
         vend = st.session_state.get("vendedor_auth")
         if not vend:
             st.markdown("##### 🏪 Abre tu tienda gratis o inicia sesión como vendedor")
@@ -115,39 +205,37 @@ def _tarjeta_producto_airbnb(p, vends_verif, key_pref="cat"):
                     wa = f_c.text_input("WhatsApp (con indicativo)")
                     g, h_c = st.columns(2)
                     mail = g.text_input("Correo electrónico")
-                    cta = h_c.text_input("Cuenta donde recibirás tus ganancias (Nequi / Banco / PayPal)")
-                    pwd = st.text_input("Crea una contraseña", type="password")
-                    doc_file = st.file_uploader("Opcional: Sube RUT, Cámara de Comercio o Cédula para obtener insignia ✅ Verificado", type=["png", "jpg", "jpeg", "pdf"])
+                    cta = h_c.text_input("Cuenta para pagos (Nequi / Banco / PayPal)")
+                    pwd = st.text_input("Contraseña", type="password")
+                    doc_file = st.file_uploader("Opcional: RUT, Cámara de Comercio o Cédula (sello ✅ Verificado)", type=["png", "jpg", "jpeg", "pdf"])
                     if st.form_submit_button("CREAR CUENTA DE VENDEDOR GRATIS", type="primary"):
                         if not (n_t.strip() and tit.strip() and doc.strip() and ciu.strip() and mail.strip() and cta.strip() and len(pwd) >= 5):
-                            st.error("Completa todos los campos obligatorios (contraseña mínimo 5 caracteres).")
+                            st.error("Completa todos los campos obligatorios.")
                         else:
                             try:
                                 doc_url = ""
                                 if doc_file:
-                                    with st.spinner("Subiendo documento a Drive..."):
-                                        doc_url = MP.subir_archivo_drive(doc_file.getvalue(), f"KYC_{doc.strip()}_{doc_file.name}", doc_file.type or "application/octet-stream", subcarpeta="Verificacion_Vendedores")
+                                    doc_url = MP.subir_archivo_drive(doc_file.getvalue(), f"KYC_{doc.strip()}_{doc_file.name}", doc_file.type or "application/octet-stream", subcarpeta="Verificacion_Vendedores")
                                 vid, niv = MP.registrar_vendedor(n_t, tit, doc, pais, ciu, mail, wa, cta, pwd, doc_url)
-                                st.success(f"✅ ¡Cuenta creada ({vid})! Nivel: **{niv}**. Ya puedes iniciar sesión.")
+                                st.success(f"✅ Cuenta creada ({vid}) · Nivel: **{niv}**. Inicia sesión en la pestaña de al lado.")
                             except Exception as ex:
                                 st.error(str(ex))
         else:
-            st.success(f"🏪 Panel de **{vend['Nombre_Tienda']}** · Nivel: **{vend.get('Nivel_Verificacion', 'Basico')}** · 📍 {vend.get('Ciudad', '')}, {vend.get('Pais', '')}")
+            st.success(f"🏪 **{vend['Nombre_Tienda']}** · Nivel: **{vend.get('Nivel_Verificacion', 'Basico')}**")
             if st.button("Cerrar sesión vendedor"):
                 st.session_state.pop("vendedor_auth")
                 st.rerun()
-
-            vt1, vt2 = st.tabs(["➕ Subir Producto (500 GB Drive)", "📦 Mis Órdenes y Guías"])
+            vt1, vt2 = st.tabs(["➕ Subir Producto (Drive 500 GB)", "📦 Mis Órdenes y Guías"])
             with vt1:
                 with st.form("form_vendedor_prod", clear_on_submit=True):
                     a, b = st.columns(2)
-                    p_nom = a.text_input("Nombre del producto o servicio")
+                    p_nom = a.text_input("Nombre del producto")
                     p_cat = b.selectbox("Categoría", ["Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"])
-                    p_desc = st.text_area("Descripción clara (sin teléfonos ni correos; protegemos tu venta)", height=90)
+                    p_desc = st.text_area("Descripción (sin teléfonos ni correos)", height=85)
                     c, d = st.columns(2)
-                    p_pre = c.number_input("Precio unitario (COP)", min_value=1000.0, step=1000.0)
-                    p_stk = d.number_input("Unidades disponibles (Stock)", min_value=1, step=1, value=10)
-                    p_foto = st.file_uploader("Foto del producto (se guarda en Google Drive)", type=["png", "jpg", "jpeg", "webp"])
+                    p_pre = c.number_input("Precio (COP)", min_value=1000.0, step=1000.0)
+                    p_stk = d.number_input("Stock disponible", min_value=1, step=1, value=10)
+                    p_foto = st.file_uploader("Foto del producto", type=["png", "jpg", "jpeg", "webp"])
                     e, f_e = st.columns(2)
                     p_env = e.checkbox("Cobrar envío adicional")
                     p_cenv = f_e.number_input("Valor envío (COP)", min_value=0.0, step=1000.0)
@@ -156,33 +244,31 @@ def _tarjeta_producto_airbnb(p, vends_verif, key_pref="cat"):
                             st.error("Nombre, descripción y foto son obligatorios.")
                         else:
                             try:
-                                with st.spinner("Optimizando y subiendo foto a Google Drive..."):
-                                    b_img, mime = MP.optimizar_imagen(p_foto)
-                                    f_url = MP.subir_archivo_drive(b_img, f"PROD_{vend['ID']}_{p_foto.name}", mime, subcarpeta="Productos")
+                                b_img, mime = MP.optimizar_imagen(p_foto)
+                                f_url = MP.subir_archivo_drive(b_img, f"PROD_{vend['ID']}_{p_foto.name}", mime, subcarpeta="Productos")
                                 pid = MP.publicar_producto_vendedor(vend, p_nom, p_cat, p_desc, p_pre, p_stk, f_url, p_env, p_cenv)
-                                st.success(f"🎉 ¡Producto publicado con éxito ({pid})!")
+                                st.success(f"🎉 Producto publicado ({pid}).")
                             except Exception as ex:
                                 st.error(str(ex))
             with vt2:
                 od = N.leer("ordenes")
                 mis_od = od[od["ID_Vendedor"] == vend["ID"]] if not od.empty and "ID_Vendedor" in od.columns else od.iloc[0:0]
                 if mis_od.empty:
-                    st.info("Aún no tienes órdenes registradas.")
+                    st.info("Aún no tienes órdenes.")
                 else:
-                    U.tabla(mis_od[["ID", "Cantidad", "Total", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Guia", "Comprador"]])
-                    sel_o = st.selectbox("Actualizar despacho de orden", mis_od["ID"].tolist())
+                    U.tabla(mis_od[["ID", "Cantidad", "Total", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Guia"]])
+                    sel_o = st.selectbox("Orden a despachar", mis_od["ID"].tolist())
                     with st.form("form_despacho_ven"):
-                        tr = st.text_input("Transportadora (Servientrega, Coordinadora, Interrapidísimo, DHL...)")
+                        tr = st.text_input("Transportadora")
                         gu = st.text_input("Número de guía")
-                        if st.form_submit_button("GUARDAR GUÍA DE DESPACHO", type="primary"):
-                            if tr.strip() and gu.strip():
-                                MP.actualizar_orden_campo(sel_o, {"Transportadora": tr.strip(), "Guia": gu.strip(), "Estado_Envio": "Despachado"})
-                                st.success("✅ Guía registrada.")
-                                st.rerun()
+                        if st.form_submit_button("GUARDAR GUÍA", type="primary") and tr.strip() and gu.strip():
+                            MP.actualizar_orden_campo(sel_o, {"Transportadora": tr.strip(), "Guia": gu.strip(), "Estado_Envio": "Despachado"})
+                            st.success("✅ Guía guardada.")
+                            st.rerun()
 
 
 if __name__ == "__main__":
-    st.set_page_config(page_title="Marketplace · Geriatría OS", page_icon="🛍", layout="wide")
+    st.set_page_config(page_title="Geriatría OS Market · Insumos Médicos y Bienestar", page_icon="🛍", layout="wide")
     cfg = U.cfg()
     N.conectar(cfg)
     render_marketplace_publico()
