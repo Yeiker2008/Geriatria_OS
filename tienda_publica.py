@@ -247,7 +247,7 @@ def _render_estudio_vendedor():
                         st.session_state["reg_otp_ok"] = {"mail": mail_pre.strip().lower(), "cod": cod_r}
                         st.success("📨 ¡Código enviado! Revisa tu bandeja de entrada (o Spam).")
                     else:
-                        st.error("❌ No se pudo enviar el correo. Verifica que el correo exista y que smtp_usuario/smtp_clave estén en Secrets.")
+                        st.error(f"❌ No se pudo enviar el correo ({st.session_state.get('_smtp_err', 'revisa SMTP')}).")
             otp_reg = st.session_state.get("reg_otp_ok")
             if not otp_reg:
                 st.info("👆 Primero verifica tu correo arriba para habilitar el formulario de registro.")

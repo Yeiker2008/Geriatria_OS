@@ -39,20 +39,29 @@ def msg_pago_recibido(residente, monto, mes):
 
 
 def enviar_correo(secretos, destino, asunto, cuerpo):
-    """Envía un correo con Gmail (admite smtp_usuario/smtp_clave o bloque [smtp])."""
+    """Envía un correo con Gmail leyendo U.cfg() y st.secrets (incluyendo [smtp])."""
+    import streamlit as _st
     sec = secretos or {}
-    sub_smtp = sec.get("smtp") if isinstance(sec.get("smtp"), dict) else {}
-    usr = sec.get("smtp_usuario") or sub_smtp.get("user") or sub_smtp.get("smtp_usuario")
-    clave = sec.get("smtp_clave") or sub_smtp.get("password") or sub_smtp.get("smtp_clave")
+    sub = sec.get("smtp")
+    if sub is None:
+        try:
+            sub = _st.secrets.get("smtp")
+        except Exception:
+            sub = None
+    usr = sec.get("smtp_usuario") or (sub.get("user") if hasattr(sub, "get") else "")
+    clave = sec.get("smtp_clave") or (sub.get("password") if hasattr(sub, "get") else "")
     if not (usr and clave and destino):
+        _st.session_state["_smtp_err"] = "Falta smtp.user o smtp.password en Secrets."
         return False
     try:
         m = EmailMessage()
-        m["From"], m["To"], m["Subject"] = usr, destino, asunto
+        m["From"], m["To"], m["Subject"] = str(usr).strip(), str(destino).strip(), asunto
         m.set_content(cuerpo)
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as s:
-            s.login(usr, clave)
+        with smtplib.SMTP_SSL("://gmail.com", 465, timeout=20) as s:
+            s.login(str(usr).strip(), str(clave).strip())
             s.send_message(m)
+        _st.session_state.pop("_smtp_err", None)
         return True
-    except Exception:
+    except Exception as e:
+        _st.session_state["_smtp_err"] = f"{type(e).__name__}: {e}"
         return False
