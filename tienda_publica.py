@@ -548,7 +548,7 @@ def _render_estudio_vendedor():
                     with st.container(border=True):
                         st.markdown(f"**Factura Pedido `{fac['orden']}`** · Vendido: {fac['subtotal']} · Comisión: -{fac['comision']} · **Pagado a ti: {fac['neto_pagado']}**")
                         if o_l.get("Comprobante_URL"):
-                            raw_liq = MP.obtener_bytes_drive(o_l["Comprobante_URL"])
+                            raw_liq = MP.buscar_comprobante_orden(fac["orden"], o_l.get("Comprobante_URL", ""))
                             if raw_liq:
                                 st.image(raw_liq, caption="Soporte de transferencia", width=260)
 
