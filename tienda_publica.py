@@ -184,3 +184,208 @@ def _render_vista_comprador():
 
 
 
+
+
+def _render_mis_ordenes():
+    st.markdown("#### 📦 Rastrear, Pagar o Confirmar mi Orden")
+    oid_in = st.text_input("Escribe el código de tu orden (ej: OR-2026...)", key="vm_ord_q").strip().upper()
+    if not oid_in:
+        return
+    od = N.leer("ordenes")
+    f = od[od["ID"].str.upper() == oid_in] if not od.empty else od
+    if f.empty:
+        st.error("No encontramos ninguna orden con ese código.")
+        return
+    o = next(iter(f.to_dict("records")))
+    st.info(f"**Orden:** `{o['ID']}` · **Tienda:** {o['Vendedor']} · **Total:** {N.cop(N._num(o['Total']))} · **Pago:** `{o['Estado_Pago']}` · **Envío:** `{o['Estado_Envio']}`")
+    if o.get("Guia"):
+        st.success(f"🚚 **Transportadora:** {o.get('Transportadora', '')} · **Guía:** `{o['Guia']}`")
+    if o["Estado_Pago"] == "Pendiente comprobante":
+        comp = st.file_uploader("Sube la foto o captura de tu pago", type=["png", "jpg", "jpeg", "webp"], key="vm_up_c")
+        if st.button("📤 Enviar comprobante a custodia", type="primary") and comp:
+            with st.spinner("Guardando comprobante en la nube..."):
+                b_img, mime = MP.optimizar_imagen(comp)
+                url_c = MP.subir_archivo_drive(b_img, f"COMP_{o['ID']}.jpg", mime, subcarpeta="Comprobantes")
+                MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": "En verificacion", "Comprobante_URL": url_c})
+            st.success("✅ Comprobante recibido.")
+            st.rerun()
+    if o["Estado_Envio"] == "Despachado":
+        if st.button("✅ Ya recibí mi pedido en buen estado", type="primary"):
+            MP.actualizar_orden_campo(o["ID"], {"Estado_Envio": "Entregado - Liberar pago"})
+            st.success("🎉 ¡Gracias! Entrega confirmada y pago liberado al vendedor.")
+            st.rerun()
+
+
+def _render_estudio_vendedor():
+    vend = st.session_state.get("vendedor_auth")
+    if not vend:
+        st.markdown("#### 🏪 Estudio VitalMarket · Portal de Vendedores")
+        m_v = st.radio("Opción", ["🔑 Iniciar sesión", "🆕 Crear cuenta de vendedor", "🔐 Recuperar contraseña"], horizontal=True, label_visibility="collapsed")
+        if m_v == "🔑 Iniciar sesión":
+            with st.form("vm_v_login"):
+                c_mail = st.text_input("Correo electrónico")
+                c_pwd = st.text_input("Contraseña", type="password")
+                if st.form_submit_button("ENTRAR A MI ESTUDIO", type="primary"):
+                    v_ok = MP.autenticar_vendedor(c_mail, c_pwd)
+                    if v_ok:
+                        st.session_state["vendedor_auth"] = v_ok
+                        st.rerun()
+                    else:
+                        st.error("Correo o contraseña incorrectos.")
+        elif m_v == "🆕 Crear cuenta de vendedor":
+            with st.form("vm_v_reg", clear_on_submit=True):
+                a, b = st.columns(2)
+                n_t = a.text_input("Nombre de tu tienda o marca")
+                tit = b.text_input("Nombre completo del representante")
+                c, d = st.columns(2)
+                doc = c.text_input("NIT, Cédula o ID fiscal")
+                pais = d.text_input("País", value="Colombia")
+                e, f_c = st.columns(2)
+                ciu = e.text_input("Ciudad")
+                wa = f_c.text_input("WhatsApp (con indicativo)")
+                g, h_c = st.columns(2)
+                mail = g.text_input("Correo electrónico real")
+                cta = h_c.text_input("Cuenta para recibir ganancias (Nequi / Banco / PayPal)")
+                p1, p2 = st.columns(2)
+                pwd1 = p1.text_input("Crea contraseña (mínimo 6 caracteres)", type="password")
+                pwd2 = p2.text_input("Confirma tu contraseña", type="password")
+                doc_file = st.file_uploader("Opcional: RUT, Cámara de Comercio o Cédula (sello ✅ Verificado)", type=["png", "jpg", "jpeg", "pdf"])
+                if st.form_submit_button("CREAR MI CUENTA GRATIS", type="primary"):
+                    if not MP.correo_valido(mail):
+                        st.error("Ingresa un correo electrónico real válido (ej: nombre@gmail.com).")
+                    elif len(pwd1) < 6 or pwd1 != pwd2:
+                        st.error("Las contraseñas deben coincidir y tener mínimo 6 caracteres.")
+                    elif not (n_t.strip() and tit.strip() and doc.strip() and ciu.strip() and cta.strip()):
+                        st.error("Completa todos los campos obligatorios.")
+                    else:
+                        try:
+                            doc_url = MP.subir_archivo_drive(doc_file.getvalue(), f"KYC_{doc.strip()}_{doc_file.name}", doc_file.type or "application/octet-stream", subcarpeta="Verificacion_Vendedores") if doc_file else ""
+                            vid, niv = MP.registrar_vendedor(n_t, tit, doc, pais, ciu, mail, wa, cta, pwd1, doc_url)
+                            st.success(f"🎉 ¡Cuenta creada ({vid})! Nivel: **{niv}**. Entra en **🔑 Iniciar sesión**.")
+                        except Exception as ex:
+                            st.error(str(ex))
+        else:
+            st.markdown("##### 🔐 Recuperación segura de cuenta")
+            ident = st.text_input("Paso 1: Digita el nombre de tu tienda, tu correo o tu NIT/Cédula", key="rec_id")
+            cta_enc = MP.buscar_cuenta_vendedor(ident) if ident.strip() else None
+            if ident.strip() and not cta_enc:
+                st.warning("No encontramos ninguna cuenta asociada a ese dato.")
+            elif cta_enc:
+                st.info(f"✅ Encontramos **{cta_enc['Nombre_Tienda']}** asociada al correo **{MP.enmascarar_correo(cta_enc['Correo'])}**.")
+                mail_conf = st.text_input("Paso 2: Digita el correo completo por seguridad", key="rec_mail_c")
+                if st.button("📧 Enviar código de verificación", type="primary"):
+                    if mail_conf.strip().lower() != cta_enc["Correo"].strip().lower():
+                        st.error("El correo no coincide.")
+                    else:
+                        ok, cod = MP.enviar_codigo_recuperacion(cta_enc)
+                        st.success("📨 ¡Código enviado a tu correo!") if ok else st.warning(f"Código temporal: `{cod}`")
+            otp_d = st.session_state.get("mk_otp_data")
+            if otp_d:
+                with st.form("form_otp_reset"):
+                    c_in = st.text_input("Paso 3: Código de 6 dígitos")
+                    np1 = st.text_input("Nueva contraseña", type="password")
+                    np2 = st.text_input("Repite contraseña", type="password")
+                    if st.form_submit_button("RESTABLECER CONTRASEÑA", type="primary"):
+                        if c_in.strip() == otp_d["codigo"] and len(np1) >= 6 and np1 == np2:
+                            MP.restablecer_password_vendedor(otp_d["id_vendedor"], np1)
+                            st.session_state.pop("mk_otp_data", None)
+                            st.success("✅ ¡Contraseña actualizada! Ya puedes iniciar sesión.")
+                        else:
+                            st.error("Verifica el código o las contraseñas.")
+        return
+
+    c_top1, c_top2 = st.columns([3, 1])
+    c_top1.success(f"🏪 **{vend['Nombre_Tienda']}** · Nivel: **{vend.get('Nivel_Verificacion', 'Basico')}** · 📍 {vend.get('Ciudad', '')}, {vend.get('Pais', '')}")
+    if c_top2.button("Cerrar sesión", use_container_width=True):
+        st.session_state.pop("vendedor_auth")
+        st.rerun()
+
+    st_v1, st_v2, st_v3 = st.tabs(["➕ Publicar producto", "🖼️ Mis publicaciones", "📦 Órdenes y envíos"])
+    with st_v1:
+        p_fotos = st.file_uploader("1. Selecciona fotos (vista previa abajo)", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="vm_fotos_prev")
+        if p_fotos:
+            pcols = st.columns(min(4, len(p_fotos)))
+            for idx_f, f_up in enumerate(p_fotos[:4]):
+                pcols[idx_f].image(f_up, caption=f_up.name, use_container_width=True)
+        with st.form("vm_form_pub", clear_on_submit=True):
+            a, b = st.columns(2)
+            p_nom = a.text_input("Título de la publicación")
+            p_cat = b.selectbox("Categoría", ["Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"])
+            p_desc = st.text_area("Descripción detallada (sin teléfonos ni correos)", height=85)
+            c, d = st.columns(2)
+            p_pre = c.number_input("Precio (COP)", min_value=1000.0, step=1000.0)
+            p_stk = d.number_input("Stock disponible", min_value=1, step=1, value=10)
+            e, f_e = st.columns(2)
+            p_env = e.checkbox("Cobrar envío adicional")
+            p_cenv = f_e.number_input("Costo envío (COP)", min_value=0.0, step=1000.0)
+            if st.form_submit_button("PUBLICAR EN VITALMARKET", type="primary"):
+                if not (p_nom.strip() and p_desc.strip() and p_fotos):
+                    st.error("Título, descripción y al menos 1 foto son obligatorios.")
+                else:
+                    try:
+                        with st.spinner("Subiendo fotos a Drive..."):
+                            primera = next(iter(p_fotos))
+                            b_img, mime = MP.optimizar_imagen(primera)
+                            f_url = MP.subir_archivo_drive(b_img, f"PROD_{vend['ID']}_{primera.name}", mime, subcarpeta="Productos")
+                        pid = MP.publicar_producto_vendedor(vend, p_nom, p_cat, p_desc, p_pre, p_stk, f_url, p_env, p_cenv)
+                        st.success(f"🎉 ¡Publicación activa en VitalMarket ({pid})!")
+                    except Exception as ex:
+                        st.error(str(ex))
+    with st_v2:
+        pr = N.leer("productos")
+        mios = pr[pr["ID_Vendedor"] == vend["ID"]] if not pr.empty and "ID_Vendedor" in pr.columns else pr.iloc[0:0]
+        if mios.empty:
+            st.info("Aún no tienes publicaciones activas.")
+        else:
+            mcols = st.columns(3)
+            for idx_m, item in enumerate(mios.to_dict("records")):
+                with mcols[idx_m % 3]:
+                    if item.get("Foto_URL"):
+                        st.image(item["Foto_URL"], use_container_width=True)
+                    st.markdown(f"**{item['Nombre']}** · {N.cop(N._num(item['Precio']))} · Stock: {item['Stock']}")
+    with st_v3:
+        od = N.leer("ordenes")
+        mis_od = od[od["ID_Vendedor"] == vend["ID"]] if not od.empty and "ID_Vendedor" in od.columns else od.iloc[0:0]
+        if mis_od.empty:
+            st.info("Aún no tienes ventas registradas.")
+        else:
+            U.tabla(mis_od[["ID", "Cantidad", "Total", "Comision", "Neto_Vendedor", "Estado_Pago", "Estado_Envio", "Guia"]])
+            sel_o = st.selectbox("Orden a despachar", mis_od["ID"].tolist())
+            with st.form("vm_desp"):
+                tr = st.text_input("Transportadora")
+                gu = st.text_input("Número de guía")
+                if st.form_submit_button("GUARDAR GUÍA", type="primary") and tr.strip() and gu.strip():
+                    MP.actualizar_orden_campo(sel_o, {"Transportadora": tr.strip(), "Guia": gu.strip(), "Estado_Envio": "Despachado"})
+                    st.success("✅ Guía guardada.")
+                    st.rerun()
+
+
+def render_marketplace_publico():
+    _inyectar_tema_vitalmarket()
+    LT, GT = chr(60), chr(62)
+    modo = st.session_state.setdefault("vm_modo", "comprar")
+    c_logo, c_b1, c_b2, c_b3 = st.columns([2.4, 1, 1, 1.1])
+    c_logo.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}{LT}div class='vm-sub'{GT}POWERED BY GERIATRÍA OS · COMPRA PROTEGIDA{LT}/div{GT}", unsafe_allow_html=True)
+    if c_b1.button("✨ Explorar", type="primary" if modo == "comprar" else "secondary", use_container_width=True):
+        st.session_state["vm_modo"] = "comprar"
+        st.rerun()
+    if c_b2.button("📦 Mis Órdenes", type="primary" if modo == "ordenes" else "secondary", use_container_width=True):
+        st.session_state["vm_modo"] = "ordenes"
+        st.rerun()
+    if c_b3.button("🏪 Soy Vendedor", type="primary" if modo == "vendedor" else "secondary", use_container_width=True):
+        st.session_state["vm_modo"] = "vendedor"
+        st.rerun()
+    st.markdown("---")
+    if modo == "comprar":
+        _render_vista_comprador()
+    elif modo == "ordenes":
+        _render_mis_ordenes()
+    else:
+        _render_estudio_vendedor()
+
+
+if __name__ == "__main__":
+    st.set_page_config(page_title="VitalMarket · by Geriatría OS", page_icon="🛍️", layout="wide")
+    cfg = U.cfg()
+    N.conectar(cfg)
+    render_marketplace_publico()
