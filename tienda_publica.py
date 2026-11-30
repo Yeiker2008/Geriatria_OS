@@ -233,7 +233,28 @@ def _render_estudio_vendedor():
                     else:
                         st.error("Correo o contraseña incorrectos.")
         elif m_v == "🆕 Crear cuenta de vendedor":
+            st.markdown("##### Paso 1: Verifica tu correo electrónico real")
+            c_v1, c_v2 = st.columns([2.2, 1])
+            mail_pre = c_v1.text_input("Correo electrónico real (sin espacios)", key="reg_mail_pre")
+            if c_v2.button("📧 Enviar código", type="primary", use_container_width=True, key="btn_otp_reg"):
+                if not MP.correo_valido(mail_pre):
+                    st.error("❌ El correo está mal escrito o tiene espacios. Ej válido: tunombre@gmail.com")
+                else:
+                    import notificaciones as NT, secrets as _s
+                    cod_r = "".join(_s.choice("0123456789") for _ in range(6))
+                    ok_m = NT.enviar_correo(U.cfg(), mail_pre.strip().lower(), "Verifica tu correo · VitalMarket by Geriatría OS", f"Tu código para crear tu cuenta de vendedor en VitalMarket es: {cod_r}")
+                    if ok_m:
+                        st.session_state["reg_otp_ok"] = {"mail": mail_pre.strip().lower(), "cod": cod_r}
+                        st.success("📨 ¡Código enviado! Revisa tu bandeja de entrada (o Spam).")
+                    else:
+                        st.error("❌ No se pudo enviar el correo. Verifica que el correo exista y que smtp_usuario/smtp_clave estén en Secrets.")
+            otp_reg = st.session_state.get("reg_otp_ok")
+            if not otp_reg:
+                st.info("👆 Primero verifica tu correo arriba para habilitar el formulario de registro.")
+                return
             with st.form("vm_v_reg", clear_on_submit=True):
+                cod_ing = st.text_input(f"Código de 6 dígitos enviado a {otp_reg['mail']}")
+                mail = otp_reg["mail"]
                 a, b = st.columns(2)
                 n_t = a.text_input("Nombre de tu tienda o marca")
                 tit = b.text_input("Nombre completo del representante")
@@ -244,14 +265,16 @@ def _render_estudio_vendedor():
                 ciu = e.text_input("Ciudad")
                 wa = f_c.text_input("WhatsApp (con indicativo)")
                 g, h_c = st.columns(2)
-                mail = g.text_input("Correo electrónico real")
+                g.text_input("Correo verificado", value=mail, disabled=True)
                 cta = h_c.text_input("Cuenta para recibir ganancias (Nequi / Banco / PayPal)")
                 p1, p2 = st.columns(2)
                 pwd1 = p1.text_input("Crea contraseña (mínimo 6 caracteres)", type="password")
                 pwd2 = p2.text_input("Confirma tu contraseña", type="password")
                 doc_file = st.file_uploader("Opcional: RUT, Cámara de Comercio o Cédula (sello ✅ Verificado)", type=["png", "jpg", "jpeg", "pdf"])
                 if st.form_submit_button("CREAR MI CUENTA GRATIS", type="primary"):
-                    if not MP.correo_valido(mail):
+                    if cod_ing.strip() != otp_reg["cod"]:
+                        st.error("❌ El código de verificación del correo es incorrecto.")
+                    elif not MP.correo_valido(mail):
                         st.error("Ingresa un correo electrónico real válido (ej: nombre@gmail.com).")
                     elif len(pwd1) < 6 or pwd1 != pwd2:
                         st.error("Las contraseñas deben coincidir y tener mínimo 6 caracteres.")
@@ -261,6 +284,7 @@ def _render_estudio_vendedor():
                         try:
                             doc_url = MP.subir_archivo_drive(doc_file.getvalue(), f"KYC_{doc.strip()}_{doc_file.name}", doc_file.type or "application/octet-stream", subcarpeta="Verificacion_Vendedores") if doc_file else ""
                             vid, niv = MP.registrar_vendedor(n_t, tit, doc, pais, ciu, mail, wa, cta, pwd1, doc_url)
+                            st.session_state.pop("reg_otp_ok", None)
                             st.success(f"🎉 ¡Cuenta creada ({vid})! Nivel: **{niv}**. Entra en **🔑 Iniciar sesión**.")
                         except Exception as ex:
                             st.error(str(ex))

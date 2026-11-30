@@ -227,7 +227,10 @@ _EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 
 
 def correo_valido(correo):
-    c = (correo or "").strip().lower()
+    raw = (correo or "").strip()
+    if not raw or " " in raw:
+        return False
+    c = raw.lower()
     if not _EMAIL_RE.match(c):
         return False
     return c.split("@")[-1] not in ("mail.com", "test.com", "example.com", "a.com", "1.com", "correo.com")
