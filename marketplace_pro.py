@@ -1,0 +1,222 @@
+# -*- coding: utf-8 -*-
+# marketplace_pro.py - Motor Multi-Vendedor estilo Airbnb con 500GB Drive y Custodia Anti-Estafa.
+import hashlib
+import io
+import json
+import re
+import secrets as _sec
+import streamlit as st
+
+import nucleo as N
+import nucleo_extra as X
+import ui as U
+
+COMISION_PCT_DEFAULT = 10.0  # 10% por venta protegida
+
+_PATRON_CONTACTO = re.compile(
+    r"(\+?\d[\d\s\-\(\)]{7,}\d|wa\.me|whatsapp|@|gmail\.com|hotmail\.com|outlook\.com|instagram\.com|facebook\.com|http://|https://)",
+    re.IGNORECASE,
+)
+
+
+def contiene_contacto_directo(texto):
+    if not texto:
+        return False
+    return bool(_PATRON_CONTACTO.search(str(texto)))
+
+
+def _hash_pwd(pwd, salt=None):
+    salt = salt or _sec.token_hex(8)
+    h = hashlib.pbkdf2_hmac("sha256", pwd.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"{salt}${h}"
+
+
+def _verificar_pwd(pwd, guardado):
+    if "$" not in str(guardado):
+        return False
+    salt, _ = str(guardado).split("$", 1)
+    return _hash_pwd(pwd, salt) == str(guardado)
+
+
+def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcarpeta="Productos"):
+    """Sube imagen o documento a los 500 GB de Google Drive y devuelve URL pública directa."""
+    cfg = U.cfg()
+    auth = N._auth(cfg)
+    drive = auth["drive"]
+    raiz_id = cfg.get("google_folder_id") or N._asegurar_carpeta(drive, N.NOMBRE_CARPETA)
+    mk_id = N._asegurar_carpeta(drive, "GeriatriaOS_Marketplace", raiz_id)
+    sub_id = N._asegurar_carpeta(drive, subcarpeta, mk_id)
+
+    meta = json.dumps({"name": nombre_archivo, "parents": [sub_id]}).encode("utf-8")
+    boundary = "===GOS_BOUNDARY_777==="
+    cuerpo = (
+        f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode("utf-8")
+        + meta
+        + f"\r\n--{boundary}\r\nContent-Type: {mime}\r\n\r\n".encode("utf-8")
+        + archivo_bytes
+        + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    )
+    upload_url = "https://" + "://googleapis.com"
+    r = N._chk(drive.post(upload_url, headers={"Content-Type": f"multipart/related; boundary={boundary}"}, data=cuerpo))
+    fid = r.json()["id"]
+
+    perm_url = f"https://googleapis.com{fid}/permissions"
+    drive.post(perm_url, json={"role": "reader", "type": "anyone"})
+    return f"https://googleusercontent.com{fid}=w1000"
+
+
+def optimizar_imagen(uploaded_file, max_px=1080):
+    """Comprime fotos pesadas de celular a JPEG ligero manteniendo nitidez."""
+    raw = uploaded_file.getvalue()
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(raw)).convert("RGB")
+        im.thumbnail((max_px, max_px))
+        buf = io.BytesIO()
+        im.save(buf, format="JPEG", quality=82, optimize=True)
+        return buf.getvalue(), "image/jpeg"
+    except Exception:
+        return raw, uploaded_file.type or "image/jpeg"
+
+
+def cuentas_recaudo():
+    """Lee cuentas de custodia desde Secrets (sin quemar datos privados en el repo)."""
+    cfg = U.cfg()
+    return {
+        "colombia_nequi": cfg.get("recaudo_nequi", "Configurar en Secrets: recaudo_nequi"),
+        "colombia_banco": cfg.get("recaudo_banco", "Configurar en Secrets: recaudo_banco"),
+        "internacional": cfg.get("recaudo_internacional", "PayPal / Transferencia Internacional (solicitar enlace en soporte)"),
+        "whatsapp_custodia": cfg.get("whatsapp_plataforma", "573113775432"),
+        "comision_pct": float(cfg.get("marketplace_comision_pct", COMISION_PCT_DEFAULT)),
+    }
+
+
+def registrar_vendedor(nombre_tienda, titular, documento, pais, ciudad, correo, whatsapp, cuenta_pago, password, doc_verif_url=""):
+    df = N.leer("vendedores")
+    if not df.empty and (df["Correo"].str.lower() == correo.strip().lower()).any():
+        raise ValueError("Ya existe una cuenta de vendedor con este correo.")
+    vid = N.nueva_id("VD")
+    verif_estado = "Verificado" if doc_verif_url else "Basico"
+    N.agregar("vendedores", {
+        "ID": vid,
+        "Nombre_Tienda": nombre_tienda.strip(),
+        "Titular": titular.strip(),
+        "Documento": documento.strip(),
+        "Pais": pais.strip() or "Colombia",
+        "Ciudad": ciudad.strip(),
+        "Correo": correo.strip().lower(),
+        "WhatsApp": "".join(c for c in whatsapp if c.isdigit()),
+        "Cuenta_Pago": cuenta_pago.strip(),
+        "Password_Hash": _hash_pwd(password),
+        "Doc_Verif_URL": doc_verif_url,
+        "Nivel_Verificacion": verif_estado,
+        "Calificacion": "5.0",
+        "Ventas_OK": "0",
+        "Activo": "SI",
+        "Creado": N.fmt_fh(),
+    })
+    return vid, verif_estado
+
+
+def autenticar_vendedor(correo, password):
+    df = N.leer("vendedores")
+    if df.empty:
+        return None
+    f = df[(df["Correo"].str.lower() == correo.strip().lower()) & (df["Activo"].str.upper() != "NO")]
+    if f.empty:
+        return None
+    row = f.iloc[0].to_dict()
+    if _verificar_pwd(password, row.get("Password_Hash", "")):
+        return row
+    return None
+
+
+def publicar_producto_vendedor(vendedor_row, nombre, categoria, descripcion, precio, stock, foto_url, cobra_envio=False, costo_envio=0.0):
+    if contiene_contacto_directo(nombre) or contiene_contacto_directo(descripcion):
+        raise ValueError("Por seguridad y protección de compra no se permiten teléfonos, WhatsApp, correos ni enlaces en la publicación.")
+    pid = N.nueva_id("PD")
+    destacado = "SI" if vendedor_row.get("Nivel_Verificacion") == "Verificado" else "NO"
+    N.agregar("productos", {
+        "ID": pid,
+        "Vendedor": vendedor_row["Nombre_Tienda"],
+        "ID_Vendedor": vendedor_row["ID"],
+        "Nombre": nombre.strip(),
+        "Categoria": categoria,
+        "Descripcion": descripcion.strip(),
+        "Pais": vendedor_row.get("Pais", "Colombia"),
+        "Ciudad": vendedor_row.get("Ciudad", ""),
+        "Precio": float(precio),
+        "Stock": int(stock),
+        "Foto_URL": foto_url,
+        "Cobra_Envio": "SI" if cobra_envio else "NO",
+        "Costo_Envio": float(costo_envio),
+        "Destacado": destacado,
+        "Activo": "SI",
+    })
+    return pid
+
+
+def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_pais, comprador_ciudad, direccion, cantidad=1):
+    pr = N.leer("productos")
+    f = pr[pr["ID"] == id_producto]
+    if f.empty:
+        raise ValueError("Producto no encontrado.")
+    p = next(iter(f.to_dict("records")))
+    cant = int(cantidad)
+    stk = int(N._num(p.get("Stock", 0)))
+    if cant > stk:
+        raise ValueError(f"Solo quedan {stk} unidades disponibles.")
+    envio = N._num(p.get("Costo_Envio", 0)) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0.0
+    subtotal = N._num(p.get("Precio", 0)) * cant
+    pct = cuentas_recaudo()["comision_pct"]
+    comision = round(subtotal * (pct / 100.0), 2)
+    neto_vendedor = round((subtotal - comision) + envio, 2)
+    total = round(subtotal + envio, 2)
+    oid = N.nueva_id("OR")
+    datos_comp = f"{comprador_nombre.strip()} | WA:{comprador_wa.strip()} | {comprador_pais.strip()}, {comprador_ciudad.strip()} | Dir:{direccion.strip()}"
+    N.agregar("ordenes", {
+        "ID": oid,
+        "ID_Producto": id_producto,
+        "Vendedor": p.get("Vendedor", ""),
+        "ID_Vendedor": p.get("ID_Vendedor", ""),
+        "Comprador": datos_comp,
+        "Cantidad": cant,
+        "Total": total,
+        "Comision": comision,
+        "Neto_Vendedor": neto_vendedor,
+        "Envio": envio,
+        "Estado_Pago": "Pendiente comprobante",
+        "Comprobante_URL": "",
+        "Estado_Envio": "Esperando pago en custodia",
+        "Guia": "",
+        "Transportadora": "",
+        "Fecha_Hora": N.fmt_fh(),
+    })
+    return oid, total, comision, neto_vendedor
+
+
+def actualizar_orden_campo(oid, cambios):
+    df = N.leer("ordenes")
+    if df.empty or oid not in df["ID"].values:
+        return False
+    idx = df.index[df["ID"] == oid].tolist()
+    first_idx = next(iter(idx))
+    for k, v in cambios.items():
+        if k in df.columns:
+            df.at[first_idx, k] = v
+    N.guardar("ordenes", df)
+    return True
+
+
+def reportar_producto(id_producto, motivo):
+    rid = N.nueva_id("RP")
+    N.agregar("reportes_mk", {"ID": rid, "ID_Producto": id_producto, "Motivo": motivo.strip(), "Fecha_Hora": N.fmt_fh()})
+    rp = N.leer("reportes_mk")
+    if not rp.empty:
+        cnt = len(rp[rp["ID_Producto"] == id_producto])
+        if cnt >= 3:
+            pr = N.leer("productos")
+            if not pr.empty and id_producto in pr["ID"].values:
+                i = next(iter(pr.index[pr["ID"] == id_producto].tolist()))
+                pr.at[i, "Activo"] = "NO"
+                N.guardar("productos", pr)

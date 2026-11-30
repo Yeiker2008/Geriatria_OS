@@ -1,3 +1,4 @@
+import tienda_publica as TP
 # -*- coding: utf-8 -*-
 """vistas_publicas.py · Tienda, directorio de hogares y portal de familias DENTRO de la app principal.
 Se abren con enlaces: ?vista=tienda  ·  ?vista=directorio  ·  ?vista=familia

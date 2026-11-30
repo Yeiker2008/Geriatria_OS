@@ -53,6 +53,8 @@ ESQUEMA_EXTRA_TENANT = {
 }
 
 ESQUEMA_EXTRA_CONTROL = {
+    "vendedores": ["ID", "Nombre_Tienda", "Titular", "Documento", "Pais", "Ciudad", "Correo", "WhatsApp", "Cuenta_Pago", "Password_Hash", "Doc_Verif_URL", "Nivel_Verificacion", "Calificacion", "Ventas_OK", "Activo", "Creado"],
+    "reportes_mk": ["ID", "ID_Producto", "Motivo", "Fecha_Hora"],
     "directorio_hogares": ["Codigo", "Nombre", "Ciudad", "Barrio", "Tarifa_Desde", "Servicios",
                            "Cupos", "Destacado", "Puntaje_Interno", "Telefono", "WhatsApp",
                            "Foto_URL", "Activo"],
