@@ -159,7 +159,7 @@ def _gemini(historial, system):
     if not key:
         return None
     disp = _modelos_gemini(key)
-    pref = [m for m in [_secreto("gemini_modelo"), "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview"] if m]
+    pref = [m for m in [_secreto("gemini_modelo"), "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"] if m]
     modelos = [m for m in pref if not disp or m in disp] + [m for m in disp if m not in pref][:4]
     if not modelos:
         modelos = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]
@@ -205,7 +205,7 @@ def diagnostico():
         return "❌ No se encontró gemini_api_key en Secrets."
     prefijo = key[:8] + "..."
     detalles = [f"Llave detectada: **{prefijo}** (longitud {len(key)})"]
-    for mod in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"):
+    for mod in ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"):
         try:
             r = _llamar_gemini_api(mod, {"contents": [{"role": "user", "parts": [{"text": "Di ok"}]}]}, key)
             if r.status_code == 200:
