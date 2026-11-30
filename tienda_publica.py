@@ -553,6 +553,8 @@ def _render_estudio_vendedor():
                     fac = MP.resumen_factura_liquidacion(o_l, vend.get("Pais", "Colombia"))
                     with st.container(border=True):
                         st.markdown(f"**Factura Pedido `{fac['orden']}`** · Vendido: {fac['subtotal']} · Comisión: -{fac['comision']} · **Pagado a ti: {fac['neto_pagado']}**")
+                        pdf_v = MP.generar_factura_cliente_pdf(o_l, f"Liquidación Tienda {vend.get('Nombre_Tienda', '')}", vend.get("Pais", "Colombia"))
+                        st.download_button("📄 Descargar Factura de Liquidación (PDF)", data=pdf_v, file_name=f"Liquidacion_{fac['orden']}.pdf", mime="application/pdf", key=f"pdfv_{fac['orden']}")
                         if o_l.get("Comprobante_URL"):
                             raw_liq = MP.buscar_comprobante_orden(fac["orden"], o_l.get("Comprobante_URL", ""))
                             if raw_liq:
