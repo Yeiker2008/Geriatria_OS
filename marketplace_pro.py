@@ -220,3 +220,93 @@ def reportar_producto(id_producto, motivo):
                 i = next(iter(pr.index[pr["ID"] == id_producto].tolist()))
                 pr.at[i, "Activo"] = "NO"
                 N.guardar("productos", pr)
+
+
+
+_EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+
+
+def correo_valido(correo):
+    c = (correo or "").strip().lower()
+    if not _EMAIL_RE.match(c):
+        return False
+    return c.split("@")[-1] not in ("mail.com", "test.com", "example.com", "a.com", "1.com", "correo.com")
+
+
+def enmascarar_correo(correo):
+    if "@" not in str(correo):
+        return "***"
+    u, dom = str(correo).split("@", 1)
+    vis = u[:2] if len(u) > 2 else u[:1]
+    return f"{vis}{'*' * max(3, len(u) - len(vis))}@{dom}"
+
+
+def buscar_cuenta_vendedor(identificador):
+    q = (identificador or "").strip().lower()
+    if not q:
+        return None
+    df = N.leer("vendedores")
+    if df.empty:
+        return None
+    for row in df.to_dict("records"):
+        if str(row.get("Activo", "SI")).upper() == "NO":
+            continue
+        if q in (str(row.get("Correo", "")).strip().lower(), str(row.get("Nombre_Tienda", "")).strip().lower(),
+                 str(row.get("Documento", "")).strip().lower(), "".join(c for c in str(row.get("WhatsApp", "")) if c.isdigit())):
+            return row
+    return None
+
+
+def enviar_codigo_recuperacion(vendedor_row):
+    import notificaciones as NT
+    codigo = "".join(_sec.choice("0123456789") for _ in range(6))
+    st.session_state["mk_otp_data"] = {"id_vendedor": vendedor_row["ID"], "correo": vendedor_row["Correo"], "codigo": codigo}
+    cuerpo = f"Hola {vendedor_row.get('Titular', '')},\n\nTu código de recuperación para VitalMarket by Geriatría OS es: {codigo}\n\nSi no solicitaste esto, ignora este correo."
+    ok = NT.enviar_correo(U.cfg(), vendedor_row["Correo"], "Código de recuperación · VitalMarket by Geriatría OS", cuerpo)
+    return ok, codigo
+
+
+def restablecer_password_vendedor(id_vendedor, nueva_pwd):
+    df = N.leer("vendedores")
+    if df.empty or id_vendedor not in df["ID"].values:
+        return False
+    idx = next(iter(df.index[df["ID"] == id_vendedor].tolist()))
+    df.at[idx, "Password_Hash"] = _hash_pwd(nueva_pwd)
+    N.guardar("vendedores", df)
+    return True
+
+
+def agregar_comentario_producto(id_producto, autor, texto):
+    if contiene_contacto_directo(texto):
+        raise ValueError("Por seguridad no se permiten teléfonos, WhatsApp, correos ni enlaces en los comentarios.")
+    cid = N.nueva_id("CM")
+    N.agregar("comentarios_mk", {"ID": cid, "ID_Producto": id_producto, "Autor": autor.strip()[:60], "Comentario": texto.strip()[:400], "Fecha_Hora": N.fmt_fh()})
+    return cid
+
+
+def obtener_comentarios_producto(id_producto):
+    df = N.leer("comentarios_mk")
+    if df.empty or "ID_Producto" not in df.columns:
+        return []
+    return df[df["ID_Producto"] == id_producto].iloc[::-1].to_dict("records")
+
+
+def sugerencias_busqueda(texto):
+    base = {
+        "panal": ["Pañales adulto talla L", "Pañales adulto talla M", "Pañales tipo calzón", "Pañales nocturnos", "Toallas húmedas adulto"],
+        "silla": ["Silla de ruedas plegable", "Silla de ruedas neurológica", "Silla sanitaria para baño", "Cojín antiescaras"],
+        "cama": ["Cama hospitalaria eléctrica", "Colchón antiescaras con motor", "Barandas de seguridad"],
+        "suplemento": ["Ensure Advance", "Glucerna líquido", "Proteína modular", "Espesante para líquidos"],
+        "tensiometro": ["Tensiómetro digital brazo", "Oxímetro de pulso", "Termómetro infrarrojo", "Glucómetro"],
+        "aseo": ["Crema antipañalitis", "Jabón líquido neutro", "Guantes de nitrilo", "Sábanas desechables"],
+    }
+    q = (texto or "").strip().lower().replace("ñ", "n")
+    if not q:
+        return ["Pañales adulto", "Silla de ruedas", "Colchón antiescaras", "Ensure Advance", "Tensiómetro digital"]
+    res = [item for k, lista in base.items() if (k in q or q in k) for item in lista]
+    pr = N.leer("productos")
+    if not pr.empty:
+        for nom in pr["Nombre"].dropna().unique().tolist():
+            if q in nom.lower().replace("ñ", "n") and nom not in res:
+                res.append(nom)
+    return res[:5]
