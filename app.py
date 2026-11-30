@@ -9,6 +9,7 @@ import time
 import streamlit as st
 
 import nucleo as N
+import nucleo_extra  # noqa: F401  (registra tablas y páginas nuevas; debe ir antes de conectar)
 
 st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", initial_sidebar_state="collapsed")
 
@@ -18,6 +19,8 @@ import shell as S  # noqa: E402  (tema, cabecera y menú únicos)
 import vistas_enfermeria as VE  # noqa: E402
 import vistas_owner as VO  # noqa: E402
 import vistas_servicios as VS  # noqa: E402
+import vistas_extra as VX  # noqa: E402
+import chatbot as CB  # noqa: E402
 from ui import KW, chip, h  # noqa: E402
 
 MIN_INACTIVIDAD = 20     # minutos sin tocar nada → se cierra la sesión
@@ -353,13 +356,14 @@ if st.session_state.get("forzar_terminos", False) and not ES_OWNER:
 SEC_DE = {"Novedades": "Hub", "Residentes": "Enfermeria", "Medicamentos": "Enfermeria", "Vitales": "Enfermeria",
           "SOAPIE": "Enfermeria", "Kardex": "Enfermeria", "Pertenencias": "Enfermeria", "Salidas": "Enfermeria",
           "Escalas": "Enfermeria", "Cocina": "Cocina", "Aseo": "Aseo", "Familias": "Familias", "Contratos": "Familias",
-          "Archivos": "Admin", "Monitor": "Admin", "Destinatarios": "Admin", "Admin": "Admin"}
+          "Archivos": "Admin", "Monitor": "Admin", "Destinatarios": "Admin", "Admin": "Admin",
+          "Protocolos": "Enfermeria", "Actividades": "Enfermeria", "PortalFamilia": "Familias", "Chatbot": "Hub"}
 SEC_ROL = {N.R_ENF: "Enfermeria", N.R_AUX: "Enfermeria", N.R_MED: "Enfermeria", N.R_COC: "Cocina", N.R_AUXC: "Cocina",
            N.R_ASEO: "Aseo", N.R_FAM: "Familias", N.R_ADMIN: "Admin"}
 
 if ES_OWNER:
     PAGINAS = [("OwnerHub", "📈", "Resumen"), ("Ranking", "🏆", "Mejores geriátricos"), ("Clientes", "🏢", "Clientes"),
-               ("NuevoCliente", "➕", "Nuevo cliente"), ("Pagos", "💳", "Pagos"), ("OwnerSistema", "🛠", "Sistema")]
+               ("NuevoCliente", "➕", "Nuevo cliente"), ("Pagos", "💳", "Pagos"), ("OwnerSistema", "🛠", "Sistema")] + VX.PAGINAS_OWNER
     MARCA = "Panel de propietarios"
 else:
     PAGINAS = N.paginas_permitidas(st.session_state.rol, CLI)
@@ -550,9 +554,13 @@ RUTAS = {"Hub": pagina_hub, "Novedades": _render_novedades, "Destinatarios": _re
          "Contratos": VS.pagina_contratos, "Archivos": VS.pagina_archivos, "Monitor": VS.pagina_monitor, "Admin": VS.pagina_admin,
          "OwnerHub": VO.pagina_owner_hub, "Ranking": VO.pagina_ranking, "Clientes": VO.pagina_clientes,
          "NuevoCliente": VO.pagina_nuevo_cliente, "Pagos": VO.pagina_pagos, "OwnerSistema": VO.pagina_owner_sistema}
+RUTAS.update(VX.PAGINAS)
+RUTAS["Chatbot"] = CB.pagina_chatbot
 
 try:
     RUTAS[PAG]()
+    if not ES_OWNER:
+        CB.ayuda_contextual(PAG)
 except N.ErrorNube as err:
     st.error(f"⚠️ Problema con la bóveda de datos: {err}")
     st.caption("Sus datos no se perdieron. Espere unos segundos y vuelva a intentar la acción.")
