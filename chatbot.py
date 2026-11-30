@@ -89,7 +89,7 @@ def _norm(t):
 def _respuesta_respaldo(pregunta, dentro_app):
     q = _norm(pregunta).strip()
     palabras = set(re.findall(r"[a-z0-9]+", q))
-    if any(k in q for k in ("contratar", "precio", "plan", "planes", "costo", "valor", "suscri", "demo", "adquirir", "servicio", "comprar", "cotiz")):
+    if any(k in q for k in ("contrat", "contart", "precio", "plan", "planes", "costo", "valor", "suscri", "demo", "adquirir", "servicio", "comprar", "cotiz")):
         return (
             "¡Qué alegría que quieras trabajar con nosotros! 🙌 Contratar **Geriatría OS** es súper rápido:\n"
             "1. Tenemos planes **Básico, Estándar y Premium** adaptados al número de residentes y equipo de tu hogar geriátrico.\n"
@@ -137,7 +137,7 @@ def _url_groq():
 
 def _historial_valido(hist):
     h = hist[-MAX_HISTORIAL:]
-    while h and h["role"] != "user":
+    while h and next(iter(h))["role"] != "user":
         h = h[1:]
     return h
 
@@ -158,7 +158,7 @@ def _gemini(historial, system):
             if r.status_code == 200:
                 cands = r.json().get("candidates") or []
                 if cands:
-                    partes = cands.get("content", {}).get("parts", [])
+                    partes = next(iter(cands)).get("content", {}).get("parts", [])
                     txt_out = "".join(p.get("text", "") for p in partes).strip()
                     if txt_out:
                         return txt_out
@@ -177,7 +177,7 @@ def _groq(historial, system):
         if r.status_code == 200:
             choices = r.json().get("choices") or []
             if choices:
-                return (choices.get("message", {}).get("content") or "").strip() or None
+                return (next(iter(choices)).get("message", {}).get("content") or "").strip() or None
     except Exception:
         pass
     return None
