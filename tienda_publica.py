@@ -14,19 +14,38 @@ def _inyectar_tema_vitalmarket():
     LT, GT = chr(60), chr(62)
     css = """
     @import url('https://googleapis.com');
-    html, body, .stApp { background-color: #F8FAFC !important; font-family: 'Inter', sans-serif !important; color: #0F172A !important; }
+    html, body, .stApp { background: radial-gradient(circle at top left, #FFF1F2 0%, #F8FAFC 45%, #F1F5F9 100%) !important; font-family: 'Inter', sans-serif !important; color: #0F172A !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
     div[data-testid="InputInstructions"] { display: none !important; }
     .block-container { padding-top: 1rem !important; max-width: 1140px !important; }
-    .vm-brand { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.5rem; font-weight: 800; background: linear-gradient(135deg, #E11D48 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.2; }
-    div[data-testid="stSegmentedControl"] { background: #F1F5F9 !important; padding: 4px !important; border-radius: 14px !important; }
-    div[data-testid="stSegmentedControl"] button { border-radius: 10px !important; font-weight: 600 !important; font-size: 0.84rem !important; border: none !important; }
-    div[data-testid="stSegmentedControl"] button[aria-selected="true"] { background: #FFFFFF !important; color: #0F172A !important; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important; }
-    .stButton > button { border-radius: 12px !important; font-weight: 600 !important; font-size: 0.85rem !important; border: 1px solid #E2E8F0 !important; background: #FFFFFF !important; color: #0F172A !important; transition: all 0.18s ease !important; }
-    .stButton > button:hover { border-color: #CBD5E1 !important; background: #F8FAFC !important; transform: translateY(-1px) !important; }
-    .stButton > button[kind="primary"] { background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important; color: #FFFFFF !important; border: none !important; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25) !important; }
-    .vm-card { background: #FFFFFF; border-radius: 18px; overflow: hidden; border: 1px solid #E2E8F0; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); transition: all 0.2s ease; cursor: pointer; }
-    .vm-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.09); border-color: #FDA4AF; }
+    .vm-brand { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.55rem; font-weight: 800; background: linear-gradient(135deg, #E11D48 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.2; }
+
+    /* Botones tipo moneda / pildora 3D con efecto tactil al seleccionar */
+    div[data-testid="stSegmentedControl"] { background: rgba(255,255,255,0.75) !important; backdrop-filter: blur(10px) !important; padding: 6px !important; border-radius: 999px !important; border: 1px solid #E2E8F0 !important; box-shadow: inset 0 2px 4px rgba(15,23,42,0.04) !important; }
+    div[data-testid="stSegmentedControl"] button { border-radius: 999px !important; font-weight: 700 !important; font-size: 0.83rem !important; border: none !important; padding: 7px 16px !important; color: #475569 !important; transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+    div[data-testid="stSegmentedControl"] button:hover { transform: translateY(-2px) !important; color: #0F172A !important; }
+    div[data-testid="stSegmentedControl"] button[aria-selected="true"] {
+        background: linear-gradient(145deg, #FFFFFF 0%, #F8FAFC 100%) !important;
+        color: #E11D48 !important;
+        transform: translateY(-2px) scale(1.03) !important;
+        box-shadow: 0 6px 14px rgba(225, 29, 72, 0.18), 0 2px 0 #CBD5E1 !important;
+    }
+
+    .stButton > button { border-radius: 999px !important; font-weight: 700 !important; font-size: 0.84rem !important; border: 1px solid #E2E8F0 !important; background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%) !important; color: #0F172A !important; box-shadow: 0 3px 0 #CBD5E1, 0 6px 12px rgba(15,23,42,0.05) !important; transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+    .stButton > button:hover { transform: translateY(-2px) !important; box-shadow: 0 5px 0 #CBD5E1, 0 10px 18px rgba(15,23,42,0.08) !important; }
+    .stButton > button:active { transform: translateY(2px) !important; box-shadow: 0 1px 0 #CBD5E1 !important; }
+    .stButton > button[kind="primary"] { background: linear-gradient(145deg, #FF385C 0%, #E11D48 100%) !important; color: #FFFFFF !important; border: none !important; box-shadow: 0 4px 0 #9F1239, 0 8px 18px rgba(225, 29, 72, 0.28) !important; }
+    .stButton > button[kind="primary"]:hover { transform: translateY(-2px) !important; box-shadow: 0 6px 0 #9F1239, 0 12px 24px rgba(225, 29, 72, 0.36) !important; }
+
+    /* Tarjeta estilo Google Sign-In con animacion de entrada */
+    @keyframes vmFadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    .vm-auth-head { text-align: center; padding: 14px 10px 6px; animation: vmFadeUp 0.35s ease; }
+    .vm-auth-badge { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 16px; background: linear-gradient(135deg, #FF385C 0%, #F97316 100%); color: #FFF; font-size: 1.5rem; font-weight: 800; box-shadow: 0 8px 20px rgba(225, 29, 72, 0.25); margin-bottom: 8px; }
+    .vm-auth-title { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.35rem; font-weight: 800; color: #0F172A; }
+    .vm-auth-sub { font-size: 0.84rem; color: #64748B; margin-top: 2px; }
+
+    .vm-card { background: #FFFFFF; border-radius: 20px; overflow: hidden; border: 1px solid #E2E8F0; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05); transition: all 0.22s ease; cursor: pointer; }
+    .vm-card:hover { transform: translateY(-4px); box-shadow: 0 16px 30px rgba(15, 23, 42, 0.1); border-color: #FDA4AF; }
     .vm-img { width: 100%; height: 185px; background: #F1F5F9; overflow: hidden; display: flex; align-items: center; justify-content: center; }
     .vm-img img { width: 100%; height: 100%; object-fit: cover; }
     .vm-body { padding: 12px 14px 14px; }
@@ -39,7 +58,7 @@ def _inyectar_tema_vitalmarket():
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] { position: absolute !important; inset: 0 !important; z-index: 20 !important; margin: 0 !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] > button { width: 100% !important; height: 100% !important; opacity: 0 !important; border: none !important; background: transparent !important; cursor: pointer !important; }
     .vm-cmt { background: #F1F5F9; border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; font-size: 0.85rem; }
-    .vm-user-pill { display: inline-flex; align-items: center; gap: 7px; background: #FFFFFF; border: 1px solid #E2E8F0; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 600; font-size: 0.8rem; }
+    .vm-user-pill { display: inline-flex; align-items: center; gap: 7px; background: #FFFFFF; border: 1px solid #E2E8F0; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; box-shadow: 0 3px 10px rgba(15,23,42,0.06); }
     .vm-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #E11D48; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; }
     @media (max-width: 768px) { .block-container { padding: 0.7rem 0.65rem 4rem !important; } .vm-img { height: 165px !important; } }
     """
@@ -291,132 +310,153 @@ def _render_mis_ordenes():
 
 
 def _render_acceso_cuenta():
-    st.markdown("#### 👤 Tu cuenta en VitalMarket (Comprador y Vendedor)")
-    m_v = st.radio("Acceso", ["🔑 Iniciar sesión", "🆕 Crear cuenta", "🔐 Recuperar contraseña"], horizontal=True, label_visibility="collapsed")
-    if m_v == "🔑 Iniciar sesión":
-        with st.form("vm_v_login"):
-            c_mail = st.text_input("Correo electrónico")
-            c_pwd = st.text_input("Contraseña", type="password")
-            if st.form_submit_button("INICIAR SESIÓN", type="primary"):
-                v_ok = MP.autenticar_vendedor(c_mail, c_pwd)
-                if v_ok:
-                    st.session_state["vendedor_auth"] = v_ok
-                    st.session_state["vm_modo"] = "comprar"
-                    st.rerun()
-                else:
-                    st.error("Correo o contraseña incorrectos.")
-    elif m_v == "🆕 Crear cuenta":
-        st.markdown("##### Paso 1: Verifica tu correo real")
-        c_v1, c_v2 = st.columns([2.2, 1])
-        mail_pre = c_v1.text_input("Correo electrónico real (sin espacios)", key="reg_mail_pre")
-        if c_v2.button("📧 Enviar código", type="primary", use_container_width=True, key="btn_otp_reg"):
-            if not MP.correo_valido(mail_pre):
-                st.error("❌ El correo está mal escrito o tiene espacios.")
-            else:
-                import notificaciones as NT, secrets as _s
-                cod_r = "".join(_s.choice("0123456789") for _ in range(6))
-                ok_m = NT.enviar_correo(U.cfg(), mail_pre.strip().lower(), "Verifica tu correo · VitalMarket", f"Tu código de verificación es: {cod_r}")
-                if ok_m:
-                    st.session_state["reg_otp_ok"] = {"mail": mail_pre.strip().lower(), "cod": cod_r}
-                    st.success("📨 ¡Código enviado a tu correo!")
-                else:
-                    st.error("❌ No se pudo enviar el correo.")
-        otp_reg = st.session_state.get("reg_otp_ok")
-        if not otp_reg:
-            st.info("👆 Primero verifica tu correo arriba para completar tu perfil.")
-            return
-        p_sel = st.selectbox("País (configura automáticamente tu moneda y bancos disponibles)", list(MP.GEOGRAFIA_MONEDA.keys()), key="reg_pais_sel")
-        info_p = MP.GEOGRAFIA_MONEDA[p_sel]
-        bancos_p = MP.bancos_de_pais(p_sel)
-        b_reg = st.session_state.setdefault("reg_banco_sel", next(iter(bancos_p))["nombre"])
-        st.markdown(f"**Selecciona tu banco o billetera principal en {p_sel}** *(Moneda: {info_p['moneda']})*:")
-        bcols = st.columns(len(bancos_p))
-        for ib, bit in enumerate(bancos_p):
-            if bcols[ib].button(f"{bit['icon']} {bit['nombre']}", type="primary" if b_reg == bit["nombre"] else "secondary", use_container_width=True, key=f"reg_b_{ib}"):
-                st.session_state["reg_banco_sel"] = bit["nombre"]
-                st.rerun()
-        b_info = next((x for x in bancos_p if x["nombre"] == st.session_state["reg_banco_sel"]), bancos_p)
-        with st.form("vm_v_reg", clear_on_submit=True):
-            cod_ing = st.text_input(f"Código de 6 dígitos enviado a {otp_reg['mail']}")
-            foto_perfil = st.file_uploader("Foto de perfil o logo de tienda (opcional)", type=["png", "jpg", "jpeg", "webp"])
-            a, b = st.columns(2)
-            tit = a.text_input("Tu nombre completo")
-            n_t = b.text_input("Nombre de tu tienda (opcional, si vas a vender)")
-            c, d = st.columns(2)
-            dep_sel = c.selectbox("Departamento / Estado", list(info_p["regiones"].keys()))
-            mun_sel = d.selectbox("Ciudad / Municipio", info_p["regiones"][dep_sel])
-            INDICATIVOS = {
-                "Colombia": "🇨🇴 +57", "México": "🇲🇽 +52", "Estados Unidos": "🇺🇸 +1",
-                "España": "🇪🇸 +34", "Ecuador": "🇪🇨 +593", "Perú": "🇵🇪 +51", "Chile": "🇨🇱 +56",
-            }
-            lista_ind = list(INDICATIVOS.values())
-            def_ind = INDICATIVOS.get(p_sel, "🇨🇴 +57")
-            e, f_ind, f_num = st.columns([1.2, 0.85, 1.15])
-            from datetime import date as _dt
-            f_nac = st.date_input("Fecha de nacimiento (validación de mayoría de edad)", value=_dt(1995, 1, 1), min_value=_dt(1920, 1, 1), max_value=_dt.today())
-            doc = e.text_input("Cédula, NIT o ID")
-            ind_sel = f_ind.selectbox("Indicativo", lista_ind, index=lista_ind.index(def_ind) if def_ind in lista_ind else 0)
-            num_wa = f_num.text_input("Número WhatsApp", placeholder="311 377 5432")
-            wa = f"{ind_sel.split('+')[-1]}{''.join(c for c in num_wa if c.isdigit())}"
-            cta_num = st.text_input(f"Cuenta {b_info['nombre']} ({b_info['placeholder']})")
-            p1, p2 = st.columns(2)
-            pwd1 = p1.text_input("Crea contraseña (mínimo 6 caracteres)", type="password")
-            pwd2 = p2.text_input("Confirma tu contraseña", type="password")
-            st.markdown("##### 📜 Términos, Condiciones y Exención de Responsabilidad")
-            st.markdown(MP.TYC_VITALMARKET)
-            f_col1, f_col2 = st.columns([1.4, 1])
-            firma_txt = f_col1.text_input("Firma digital (escribe tu nombre completo tal como aparece en tu documento)")
-            acepto_tyc = f_col2.checkbox("He leído y acepto los TyC, la política de datos y la exención de responsabilidad")
-            if st.form_submit_button("FIRMAR Y CREAR MI CUENTA", type="primary"):
-                es_mayor, edad_u, min_e = MP.validar_mayoria_edad(f_nac, p_sel)
-                if not es_mayor:
-                    st.error(f"⛔ Lo sentimos: en **{p_sel}** debes tener al menos **{min_e} años** para registrarte (tienes {edad_u} años).")
-                elif cod_ing.strip() != otp_reg["cod"]:
-                    st.error("❌ Código de verificación incorrecto.")
-                elif not acepto_tyc or len(firma_txt.strip()) < 4:
-                    st.error("❌ Debes leer, aceptar los Términos y escribir tu firma digital completa.")
-                elif len(pwd1) < 6 or pwd1 != pwd2:
-                    st.error("Las contraseñas deben coincidir (mínimo 6 caracteres).")
-                elif not (tit.strip() and doc.strip() and cta_num.strip()):
-                    st.error("Completa nombre, documento y número de cuenta.")
-                else:
-                    try:
-                        av_url = ""
-                        if foto_perfil:
-                            bi, mm = MP.optimizar_imagen(foto_perfil, max_px=400)
-                            av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
-                        vid, niv = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}", pwd1, av_url)
+    LT, GT = chr(60), chr(62)
+    _, col_c, _ = st.columns([0.55, 1.5, 0.55])
+    with col_c:
+        with st.container(border=True):
+            st.markdown(
+                f"{LT}div class='vm-auth-head'{GT}"
+                f"{LT}div class='vm-auth-badge'{GT}V{LT}/div{GT}"
+                f"{LT}div class='vm-auth-title'{GT}Accede a VitalMarket{LT}/div{GT}"
+                f"{LT}div class='vm-auth-sub'{GT}Usa tu cuenta única para comprar o gestionar tu tienda{LT}/div{GT}"
+                f"{LT}/div{GT}",
+                unsafe_allow_html=True,
+            )
+            m_v = st.segmented_control("Modo", ["🔑 Iniciar sesión", "🆕 Crear cuenta", "🔐 Recuperar"], default="🔑 Iniciar sesión", label_visibility="collapsed", key="vm_auth_seg") or "🔑 Iniciar sesión"
+
+            if m_v == "🔑 Iniciar sesión":
+                with st.form("vm_v_login"):
+                    c_mail = st.text_input("Correo electrónico", placeholder="tu@correo.com")
+                    c_pwd = st.text_input("Contraseña", type="password", placeholder="••••••••")
+                    if st.form_submit_button("Continuar →", type="primary", use_container_width=True):
+                        v_ok = MP.autenticar_vendedor(c_mail, c_pwd)
+                        if v_ok:
+                            st.session_state["vendedor_auth"] = v_ok
+                            st.session_state["vm_nav_radio"] = "✨ Para ti"
+                            st.rerun()
+                        else:
+                            st.error("Correo o contraseña incorrectos.")
+
+            elif m_v == "🆕 Crear cuenta":
+                otp_reg = st.session_state.get("reg_otp_ok")
+                verif_ok = bool(otp_reg and otp_reg.get("validado"))
+                paso_act = 3 if verif_ok else (2 if otp_reg else 1)
+                st.caption(f"**Progreso:** {'🟢' if paso_act>=1 else '⚪'} 1. Correo  →  {'🟢' if paso_act>=2 else '⚪'} 2. Código OTP  →  {'🟢' if paso_act>=3 else '⚪'} 3. Perfil y Firma")
+
+                if not otp_reg:
+                    mail_pre = st.text_input("Paso 1 · Tu correo electrónico real", placeholder="ejemplo@gmail.com", key="reg_mail_pre")
+                    if st.button("📧 Enviar código de verificación", type="primary", use_container_width=True, key="btn_otp_reg"):
+                        if not MP.correo_valido(mail_pre):
+                            st.error("❌ Escribe un correo válido y sin espacios.")
+                        else:
+                            import notificaciones as NT, secrets as _s
+                            cod_r = "".join(_s.choice("0123456789") for _ in range(6))
+                            if NT.enviar_correo(U.cfg(), mail_pre.strip().lower(), "Código de verificación · VitalMarket", f"Tu código de 6 dígitos es: {cod_r}"):
+                                st.session_state["reg_otp_ok"] = {"mail": mail_pre.strip().lower(), "cod": cod_r, "validado": False}
+                                st.rerun()
+                            else:
+                                st.error("❌ No se pudo enviar el correo.")
+                    return
+
+                if not verif_ok:
+                    st.info(f"📨 Enviamos un código de 6 dígitos a **{otp_reg['mail']}**")
+                    c_in1, c_in2 = st.columns([1.6, 1])
+                    cod_ing = c_in1.text_input("Código de 6 dígitos", placeholder="123456", label_visibility="collapsed", key="cod_otp_step2")
+                    if c_in2.button("✅ Verificar", type="primary", use_container_width=True, key="btn_val_otp2"):
+                        if cod_ing.strip() == otp_reg["cod"]:
+                            st.session_state["reg_otp_ok"]["validado"] = True
+                            st.rerun()
+                        else:
+                            st.error("❌ Código incorrecto.")
+                    if st.button("Cambiar correo", key="btn_chg_mail"):
                         st.session_state.pop("reg_otp_ok", None)
-                        st.success(f"🎉 ¡Cuenta creada ({vid})! Ya puedes iniciar sesión.")
-                    except Exception as ex:
-                        st.error(str(ex))
-    else:
-        st.markdown("##### 🔐 Recuperación segura de cuenta")
-        ident = st.text_input("Paso 1: Digita tu correo, nombre de tienda o documento", key="rec_id")
-        cta_enc = MP.buscar_cuenta_vendedor(ident) if ident.strip() else None
-        if cta_enc:
-            st.info(f"✅ Cuenta encontrada: **{cta_enc['Nombre_Tienda']}** ({MP.enmascarar_correo(cta_enc['Correo'])})")
-            mail_conf = st.text_input("Paso 2: Confirma el correo completo", key="rec_mail_c")
-            if st.button("📧 Enviar código OTP", type="primary"):
-                if mail_conf.strip().lower() == cta_enc["Correo"].strip().lower():
-                    ok, _ = MP.enviar_codigo_recuperacion(cta_enc)
-                    if ok:
-                        st.success("📨 ¡Código enviado a tu correo!")
-                else:
-                    st.error("El correo no coincide.")
-        otp_d = st.session_state.get("mk_otp_data")
-        if otp_d:
-            with st.form("form_otp_reset"):
-                c_in = st.text_input("Paso 3: Código de 6 dígitos")
-                np1 = st.text_input("Nueva contraseña", type="password")
-                np2 = st.text_input("Repite contraseña", type="password")
-                if st.form_submit_button("RESTABLECER CONTRASEÑA", type="primary"):
-                    if c_in.strip() == otp_d["codigo"] and len(np1) >= 6 and np1 == np2:
-                        MP.restablecer_password_vendedor(otp_d["id_vendedor"], np1)
-                        st.session_state.pop("mk_otp_data", None)
-                        st.success("✅ ¡Contraseña actualizada! Ya puedes iniciar sesión.")
-                    else:
-                        st.error("Verifica el código o las contraseñas.")
+                        st.rerun()
+                    return
+                st.success(f"✅ Correo verificado: **{otp_reg['mail']}**")
+                p_sel = st.selectbox("País (moneda, mayoría de edad y bancos)", list(MP.GEOGRAFIA_MONEDA.keys()), key="reg_pais_sel")
+                info_p = MP.GEOGRAFIA_MONEDA[p_sel]
+                bancos_p = MP.bancos_de_pais(p_sel)
+                b_reg = st.session_state.setdefault("reg_banco_sel", next(iter(bancos_p))["nombre"])
+                bcols = st.columns(len(bancos_p))
+                for ib, bit in enumerate(bancos_p):
+                    if bcols[ib].button(f"{bit['icon']} {bit['nombre']}", type="primary" if b_reg == bit["nombre"] else "secondary", use_container_width=True, key=f"reg_b_{ib}"):
+                        st.session_state["reg_banco_sel"] = bit["nombre"]
+                        st.rerun()
+                b_info = next((x for x in bancos_p if x["nombre"] == st.session_state["reg_banco_sel"]), next(iter(bancos_p)))
+                with st.form("vm_v_reg", clear_on_submit=True):
+                    from datetime import date as _dt
+                    foto_perfil = st.file_uploader("Foto de perfil o logo (opcional)", type=["png", "jpg", "jpeg", "webp"])
+                    a, b = st.columns(2)
+                    tit = a.text_input("Nombre completo")
+                    n_t = b.text_input("Nombre de tienda (opcional)")
+                    f_nac = st.date_input("Fecha de nacimiento", value=_dt(1995, 1, 1), min_value=_dt(1920, 1, 1), max_value=_dt.today())
+                    c, d = st.columns(2)
+                    dep_sel = c.selectbox("Departamento / Estado", list(info_p["regiones"].keys()))
+                    mun_sel = d.selectbox("Ciudad / Municipio", info_p["regiones"][dep_sel])
+                    INDICATIVOS = {"Colombia": "🇨🇴 +57", "México": "🇲🇽 +52", "Estados Unidos": "🇺🇸 +1", "España": "🇪🇸 +34", "Ecuador": "🇪🇨 +593", "Perú": "🇵🇪 +51", "Chile": "🇨🇱 +56"}
+                    lista_ind = list(INDICATIVOS.values())
+                    def_ind = INDICATIVOS.get(p_sel, "🇨🇴 +57")
+                    e, f_ind, f_num = st.columns([1.2, 0.9, 1.1])
+                    doc = e.text_input("Cédula / NIT / ID")
+                    ind_sel = f_ind.selectbox("Indicativo", lista_ind, index=lista_ind.index(def_ind) if def_ind in lista_ind else 0)
+                    num_wa = f_num.text_input("WhatsApp", placeholder="311 377 5432")
+                    wa = f"{ind_sel.split('+')[-1]}{''.join(ch for ch in num_wa if ch.isdigit())}"
+                    cta_num = st.text_input(f"Cuenta {b_info['nombre']} ({b_info['placeholder']})")
+                    p1, p2 = st.columns(2)
+                    pwd1 = p1.text_input("Contraseña (mín. 6)", type="password")
+                    pwd2 = p2.text_input("Repite contraseña", type="password")
+                    with st.expander("📜 Leer Términos, Condiciones y Exención de Responsabilidad"):
+                        st.markdown(MP.TYC_VITALMARKET)
+                    firma_txt = st.text_input("Firma digital (escribe tu nombre completo)")
+                    acepto_tyc = st.checkbox("Acepto los TyC, tratamiento de datos y exención de responsabilidad")
+                    if st.form_submit_button("Firmar y finalizar registro →", type="primary", use_container_width=True):
+                        es_mayor, edad_u, min_e = MP.validar_mayoria_edad(f_nac, p_sel)
+                        if not es_mayor:
+                            st.error(f"⛔ En **{p_sel}** debes tener al menos **{min_e} años** (tienes {edad_u}).")
+                        elif not acepto_tyc or len(firma_txt.strip()) < 4:
+                            st.error("❌ Debes aceptar los TyC y escribir tu firma digital.")
+                        elif len(pwd1) < 6 or pwd1 != pwd2:
+                            st.error("Las contraseñas deben coincidir (mín. 6 caracteres).")
+                        elif not (tit.strip() and doc.strip() and cta_num.strip()):
+                            st.error("Completa nombre, documento y cuenta.")
+                        else:
+                            try:
+                                av_url = ""
+                                if foto_perfil:
+                                    bi, mm = MP.optimizar_imagen(foto_perfil, max_px=400)
+                                    av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
+                                cta_full = f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}"
+                                vid, _ = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, cta_full, pwd1, av_url)
+                                st.session_state.pop("reg_otp_ok", None)
+                                st.success(f"🎉 ¡Cuenta creada ({vid})! Ya puedes iniciar sesión.")
+                            except Exception as ex:
+                                st.error(str(ex))
+            else:
+                ident = st.text_input("Correo, tienda o documento", key="rec_id")
+                cta_enc = MP.buscar_cuenta_vendedor(ident) if ident.strip() else None
+                if cta_enc:
+                    st.info(f"Cuenta: **{cta_enc['Nombre_Tienda']}** ({MP.enmascarar_correo(cta_enc['Correo'])})")
+                    mail_conf = st.text_input("Confirma el correo completo", key="rec_mail_c")
+                    if st.button("📧 Enviar código OTP", type="primary", use_container_width=True):
+                        if mail_conf.strip().lower() == cta_enc["Correo"].strip().lower():
+                            ok, _ = MP.enviar_codigo_recuperacion(cta_enc)
+                            if ok:
+                                st.success("📨 ¡Código enviado!")
+                        else:
+                            st.error("El correo no coincide.")
+                otp_d = st.session_state.get("mk_otp_data")
+                if otp_d:
+                    with st.form("form_otp_reset"):
+                        c_in = st.text_input("Código de 6 dígitos")
+                        np1 = st.text_input("Nueva contraseña", type="password")
+                        np2 = st.text_input("Repite contraseña", type="password")
+                        if st.form_submit_button("Restablecer contraseña", type="primary", use_container_width=True):
+                            if c_in.strip() == otp_d["codigo"] and len(np1) >= 6 and np1 == np2:
+                                MP.restablecer_password_vendedor(otp_d["id_vendedor"], np1)
+                                st.session_state.pop("mk_otp_data", None)
+                                st.success("✅ ¡Contraseña actualizada!")
+                            else:
+                                st.error("Verifica el código o las contraseñas.")
 
 
 def _render_estudio_vendedor():
