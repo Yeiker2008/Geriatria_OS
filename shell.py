@@ -292,33 +292,35 @@ _SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Fami
 
 _SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Owner": "👑"}
 
+_SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Owner": "👑"}
+
 def cabecera(pagina_txt, marca, alias, rol, conectado):
     st_cls, st_txt = ("ok", "Conectado") if conectado else ("crit", "Modo local")
-    st.markdown(
-        f"<div class='gh' style='margin-bottom:6px'><div class='gh-left'>{_logo_html('gh-logo')}"
+    c1, c2 = st.columns([6.2, 1], vertical_alignment="center")
+    c1.markdown(
+        f"<div class='gh' style='margin-bottom:4px'><div class='gh-left'>{_logo_html('gh-logo')}"
         f"<div class='gh-main'><div class='gh-brand'><b>Geriatría OS</b> · {escape(alias)} ({escape(rol)})</div>"
         f"<div class='gh-page'>{escape(pagina_txt)}</div></div></div>"
         f"<div class='gh-meta'><span class='gh-time'>{escape(marca)} · {ahora_utc5().strftime('%d/%m %H:%M')}</span>"
-        f"<span class='gh-pill {st_cls}'><i></i><span>{st_txt}</span></span>"
-        f"<a class='gos-pill3d sub' href='?salir=1' target='_self' style='margin-left:6px;padding:5px 10px'>🚪 Salir</a></div></div>",
+        f"<span class='gh-pill {st_cls}'><i></i><span>{st_txt}</span></span></div></div>",
         unsafe_allow_html=True)
+    if c2.button("🚪 Salir", key="btn_salir_top", **KW):
+        st.session_state._pedir_salir = True
 def barra_navegacion_3d(secciones, actual):
     sec_act = next((s for s, items in secciones.items() if any(k == actual for k, _, _ in items)), next(iter(secciones), "Inicio"))
-    html_s = "<div class='gos-rail'>"
-    for s, items in secciones.items():
-        if not items: continue
-        k0 = next(iter(items))
-        cls = "gos-pill3d act" if s == sec_act else "gos-pill3d"
-        html_s += f"<a class='{cls}' href='?p={k0}' target='_self'>{_SEC_ICO.get(s, '📌')} {escape(s)}</a>"
-    html_s += "</div>"
+    secs_v = [(s, items) for s, items in secciones.items() if items]
+    if len(secs_v) > 1:
+        cols = st.columns(len(secs_v))
+        for col, (s, items) in zip(cols, secs_v):
+            k0 = next(iter(items))
+            col.button(f"{_SEC_ICO.get(s, '📌')} {s}", key=f"sec_{s}", on_click=ir, args=(k0,),
+                       type="primary" if s == sec_act else "secondary", **KW)
     sub = secciones.get(sec_act, [])
     if len(sub) > 1:
-        html_s += "<div class='gos-rail' style='padding-top:0'>"
-        for k, ico, nom in sub:
-            cls = "gos-pill3d sub act" if k == actual else "gos-pill3d sub"
-            html_s += f"<a class='{cls}' href='?p={k}' target='_self'>{ico} {escape(nom)}</a>"
-        html_s += "</div>"
-    st.markdown(html_s, unsafe_allow_html=True)
+        cols2 = st.columns(len(sub))
+        for col, (k, ico, nom) in zip(cols2, sub):
+            col.button(f"{ico} {nom}", key=f"sub_{k}", on_click=ir, args=(k,),
+                       type="primary" if k == actual else "secondary", **KW)
 
 def panel_menu(paginas, actual, sec_de, es_owner):
-    return False
+    return bool(st.session_state.pop("_pedir_salir", False))
