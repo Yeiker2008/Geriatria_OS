@@ -539,7 +539,7 @@ def _render_estudio_vendedor():
             st.warning("⚠️ **Filtro de seguridad:** Cuéntanos por qué te vas para ayudarnos a mejorar:")
             mot = st.selectbox("Motivo principal", ["Ya no vendo insumos ni servicios", "Preocupación por privacidad de datos", "Prefiero otra plataforma", "Otro motivo"])
             od_c = MP.leer_tabla_cache("ordenes")
-            act_o = od_c[(od_c.get("ID_Vendedor", "") == vend["ID"]) & (~od_c.get("Estado", "").str.contains("Liquidado|Cancelado", case=False, na=False))] if not od_c.empty else od_c
+            act_o = od_c[(od_c.get("ID_Vendedor", pd.Series("", index=od_c.index)).astype(str) == str(vend["ID"])) & (~od_c.get("Estado", pd.Series("", index=od_c.index)).astype(str).str.contains("Liquidado|Cancelado", case=False, na=False))] if not od_c.empty else od_c
             if not act_o.empty:
                 st.error("⛔ Tienes órdenes en custodia sin liquidar. Debes finalizarlas antes de borrar tu cuenta.")
             elif st.button("Entiendo lo que perderé, ir al paso final →", type="primary"):
