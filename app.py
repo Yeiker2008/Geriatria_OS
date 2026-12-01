@@ -427,9 +427,9 @@ if ES_OWNER:
     _g1 = {"OwnerHub", "Clientes", "NuevoCliente", "Pagos"}
     _g2 = {"OwnerMk", "OwnerServ", "OwnerRef"}
     _secs = {
-        "Clientes": [p for p in PAGINAS if p in _g1],
-        "Ecosistema": [p for p in PAGINAS if p in _g2],
-        "Sistema": [p for p in PAGINAS if p not in _g1 and p not in _g2],
+        "Clientes": [p for p in PAGINAS if next(iter(p)) in _g1],
+        "Ecosistema": [p for p in PAGINAS if next(iter(p)) in _g2],
+        "Sistema": [p for p in PAGINAS if next(iter(p)) not in _g1 and next(iter(p)) not in _g2],
     }
 else:
     _secs = N.secciones_permitidas(st.session_state.rol, CLI)
