@@ -189,7 +189,7 @@ def _render_vista_comprador():
         st.success(f"✅ Orden **{oc['id']}** creada por **{tot_fmt}**. Ve a **📦 Mis Compras** para subir tu comprobante.")
         if st.button("Ir a 📦 Mis Compras", type="primary"):
             st.session_state.pop("orden_creada_mk")
-            st.session_state["vm_nav_radio"] = "📦 Mis Compras"
+            st.query_params["sec"] = "compras"
             st.rerun()
 
     b1, b2 = st.columns([3.2, 1])
@@ -368,7 +368,7 @@ def _render_acceso_cuenta():
                         v_ok = MP.autenticar_vendedor(c_mail, c_pwd)
                         if v_ok:
                             st.session_state["vendedor_auth"] = v_ok
-                            st.session_state["vm_nav_radio"] = "✨ Para ti"
+                            st.query_params["sec"] = "parati"
                             st.rerun()
                         else:
                             st.error("Correo o contraseña incorrectos.")
