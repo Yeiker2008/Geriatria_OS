@@ -526,37 +526,31 @@ _ES_A_ISO = {"Colombia": "CO", "México": "MX", "Estados Unidos": "US", "España
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def paises_catalogo():
+    import geonamescache
     base = list(GEOGRAFIA_MONEDA.keys())
-    try:
-        import geonamescache
-        gc = geonamescache.GeonamesCache(min_city_population=500)
-        extras = sorted([v["name"] for v in gc.get_countries().values() if v.get("name") and v["name"] not in base])
-        return base + extras
-    except Exception:
-        return base
+    gc = geonamescache.GeonamesCache(min_city_population=500)
+    extras = sorted([v["name"] for v in gc.get_countries().values() if v.get("name") and v["name"] not in base])
+    return base + extras
 
 @st.cache_data(ttl=86400, show_spinner=False)
-def regiones_pais(pais):
-    base = GEOGRAFIA_MONEDA.get(pais, GEOGRAFIA_MONEDA["Colombia"])["regiones"]
-    try:
-        import geonamescache
-        gc = geonamescache.GeonamesCache(min_city_population=500)
-        iso = _ES_A_ISO.get(pais) or next((k for k, v in gc.get_countries().items() if v.get("name", "").lower() == pais.lower()), "CO")
-        ests = gc.get_us_states() if iso == "US" else {v["code"]: v for v in gc.get_admin1_divisions().values() if v.get("countrycode") == iso}
-        cod_a_nom = {}
-        for k, v in ests.items():
-            c_adm = k if iso == "US" else str(v.get("code", "")).split(".")[-1]
-            cod_a_nom[c_adm] = v.get("name", c_adm)
-        out = {}
-        for c in gc.get_cities().values():
-            if c.get("countrycode") == iso:
-                dep = cod_a_nom.get(str(c.get("admin1code", "")), "General")
-                out.setdefault(dep, set()).add(c.get("name", ""))
-        if out:
-            return {d: sorted(list(m)) for d, m in sorted(out.items())}
-    except Exception:
-        pass
-    return base
+def regiones_mundo(pais):
+    import geonamescache
+    gc = geonamescache.GeonamesCache(min_city_population=500)
+    iso = _ES_A_ISO.get(pais) or next((k for k, v in gc.get_countries().items() if v.get("name", "").lower() == pais.lower()), "CO")
+    adm1 = gc.get_admin1_divisions()
+    us_st = gc.get_us_states() if iso == "US" else {}
+    out = {}
+    for c in gc.get_cities().values():
+        if c.get("countrycode") == iso:
+            code1 = str(c.get("admin1code", ""))
+            if iso == "US":
+                dep = us_st.get(code1, {}).get("name", code1 or "General")
+            else:
+                dep = adm1.get(f"{iso}.{code1}", {}).get("name", code1 or "General")
+            out.setdefault(dep, set()).add(c.get("name", ""))
+    return {d: sorted(list(m)) for d, m in sorted(out.items())} if out else {"General": [pais]}
+
+regiones_pais = regiones_mundo
 
 def bancos_de_pais(pais):
     return BANCOS_POR_PAIS.get(pais, [

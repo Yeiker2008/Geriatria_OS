@@ -128,7 +128,7 @@ def _modal_producto(p, es_verif):
             st.markdown(f"##### 🛡️ Comprar como **{usr.get('Titular', usr.get('Nombre_Tienda', ''))}**")
             g_b1, g_b2, g_b3 = st.columns(3)
             pais_c = g_b1.selectbox("País de entrega", MP.paises_catalogo(), index=MP.paises_catalogo().index(usr.get("Pais", "Colombia")) if usr.get("Pais") in MP.GEOGRAFIA_MONEDA else 0, key=f"bp_{pid}")
-            regs_b = MP.regiones_pais(pais_c)
+            regs_b = MP.regiones_mundo(pais_c)
             dep_c = g_b2.selectbox("Estado / Departamento", list(regs_b.keys()), key=f"bd_{pid}")
             mun_c = g_b3.selectbox("Ciudad / Municipio", regs_b[dep_c], key=f"bm_{pid}")
             ciu_c = f"{mun_c} ({dep_c})"
@@ -451,8 +451,8 @@ def _render_acceso_cuenta():
                         st.rerun()
                 b_info = next((x for x in bancos_p if x["nombre"] == st.session_state["reg_banco_sel"]), next(iter(bancos_p)))
                 g1, g2 = st.columns(2)
-                dep_sel = g1.selectbox("Departamento / Estado", list(MP.regiones_pais(p_sel).keys()), key="reg_dep_dyn")
-                mun_sel = g2.selectbox("Ciudad / Municipio", MP.regiones_pais(p_sel)[dep_sel], key="reg_mun_dyn")
+                dep_sel = g1.selectbox("Departamento / Estado", list(MP.regiones_mundo(p_sel).keys()), key="reg_dep_dyn")
+                mun_sel = g2.selectbox("Ciudad / Municipio", MP.regiones_mundo(p_sel)[dep_sel], key="reg_mun_dyn")
                 act_reg = st.radio("¿Qué vas a hacer en VitalMarket?", ["🛒 Comprar", "🏪 Vender Productos", "👩‍⚕️ Prestador de Servicios"], horizontal=True, key="reg_act_dyn")
                 with st.form("vm_v_reg", clear_on_submit=True):
                     from datetime import date as _dt
