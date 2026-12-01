@@ -423,7 +423,16 @@ S.inyectar_tema()
 _e = N.estado_control() if ES_OWNER else N.estado_nube()
 _nombre_pag = next((f"{i} {n}" for k, i, n in PAGINAS if k == PAG), "")
 S.cabecera(_nombre_pag, MARCA, st.session_state.alias, st.session_state.rol, _e["conectado"])
-_secs = {"Owner": PAGINAS} if ES_OWNER else N.secciones_permitidas(st.session_state.rol, CLI)
+if ES_OWNER:
+    _g1 = {"OwnerHub", "Clientes", "NuevoCliente", "Pagos"}
+    _g2 = {"OwnerMk", "OwnerServ", "OwnerRef"}
+    _secs = {
+        "Clientes": [p for p in PAGINAS if p in _g1],
+        "Ecosistema": [p for p in PAGINAS if p in _g2],
+        "Sistema": [p for p in PAGINAS if p not in _g1 and p not in _g2],
+    }
+else:
+    _secs = N.secciones_permitidas(st.session_state.rol, CLI)
 S.barra_navegacion_3d(_secs, PAG)
 if S.panel_menu(PAGINAS, PAG, SEC_DE, ES_OWNER):
     if ES_OWNER:
