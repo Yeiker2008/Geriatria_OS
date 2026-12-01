@@ -534,20 +534,22 @@ def paises_catalogo():
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def regiones_mundo(pais):
-    import geonamescache
+    import geonamescache, pycountry
     gc = geonamescache.GeonamesCache(min_city_population=500)
     iso = _ES_A_ISO.get(pais) or next((k for k, v in gc.get_countries().items() if v.get("name", "").lower() == pais.lower()), "CO")
-    adm1 = gc.get_admin1_divisions()
-    us_st = gc.get_us_states() if iso == "US" else {}
+    subs = {}
+    for s in pycountry.subdivisions.get(country_code=iso) or []:
+        cod = s.code.split("-")[-1]
+        subs[cod] = s.name
+        subs[cod.lstrip("0")] = s.name
     out = {}
     for c in gc.get_cities().values():
         if c.get("countrycode") == iso:
-            code1 = str(c.get("admin1code", ""))
-            if iso == "US":
-                dep = us_st.get(code1, {}).get("name", code1 or "General")
-            else:
-                dep = adm1.get(f"{iso}.{code1}", {}).get("name", code1 or "General")
+            code1 = str(c.get("admin1code", "")).strip()
+            dep = subs.get(code1) or subs.get(code1.lstrip("0")) or code1 or "General"
             out.setdefault(dep, set()).add(c.get("name", ""))
+    for nom_dep in subs.values():
+        out.setdefault(nom_dep, {nom_dep})
     return {d: sorted(list(m)) for d, m in sorted(out.items())} if out else {"General": [pais]}
 
 regiones_pais = regiones_mundo
