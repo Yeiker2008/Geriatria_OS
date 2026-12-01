@@ -147,7 +147,7 @@ def autenticar_vendedor(correo, password):
     return None
 
 
-def publicar_producto_vendedor(vendedor_row, nombre, categoria, descripcion, precio, stock, foto_url, cobra_envio=False, costo_envio=0.0):
+def publicar_producto_vendedor(vendedor_row, nombre, categoria, descripcion, precio, stock, foto_url, cobra_envio=False, costo_envio=0.0, tipo="Producto", modalidad=""):
     if contiene_contacto_directo(nombre) or contiene_contacto_directo(descripcion):
         raise ValueError("Por seguridad y protección de compra no se permiten teléfonos, WhatsApp, correos ni enlaces en la publicación.")
     pid = N.nueva_id("PD")
@@ -167,8 +167,9 @@ def publicar_producto_vendedor(vendedor_row, nombre, categoria, descripcion, pre
         "Cobra_Envio": "SI" if cobra_envio else "NO",
         "Costo_Envio": float(costo_envio),
         "Destacado": destacado,
-        "Activo": "SI",
+        "Activo": "SI", "Tipo": tipo, "Modalidad": modalidad,
     })
+    _asegurar_columnas_hoja("productos", ["Tipo", "Modalidad"])
     return pid
 
 
@@ -637,8 +638,8 @@ def enriquecer_fechas_df(df, col="Fecha_Hora"):
     if col not in d.columns:
         col = next((c for c in d.columns if "fecha" in c.lower()), None)
     fechas = pd.to_datetime(d[col], errors="coerce") if col else pd.Series(pd.NaT, index=d.index)
-    d["Anio"] = fechas.dt.year.fillna(N.hoy().year).astype(int)
-    d["Mes"] = fechas.dt.month.fillna(N.hoy().month).astype(int)
-    d["Semana"] = fechas.dt.isocalendar().week.fillna(1).astype(int)
-    d["Dia"] = fechas.dt.day.fillna(N.hoy().day).astype(int)
+    d["_Anio"] = d["Anio"] = fechas.dt.year.fillna(N.hoy().year).astype(int)
+    d["_Mes"] = d["Mes"] = fechas.dt.month.fillna(N.hoy().month).astype(int)
+    d["_Semana"] = d["Semana"] = fechas.dt.isocalendar().week.fillna(1).astype(int)
+    d["_Dia"] = d["Dia"] = fechas.dt.day.fillna(N.hoy().day).astype(int)
     return d

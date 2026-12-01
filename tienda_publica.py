@@ -196,11 +196,18 @@ def _render_vista_comprador():
     q_busq = b1.text_input("Buscar", value=st.session_state.get("vm_q_val", ""), placeholder="🔍 Buscar en VitalMarket (pañales, silla, Ensure...)", label_visibility="collapsed", key="vm_q_in")
     st.session_state["vm_q_val"] = q_busq
     LT, GT = chr(60), chr(62)
-    cats_list = [("Todas", "✨ Para ti"), ("Pañales", "🩲 Pañales"), ("Movilidad", "🦽 Movilidad"), ("Salud", "🩺 Salud"), ("Aseo", "🧴 Aseo"), ("Alimentación", "🥗 Nutrición")]
+    mundo = st.query_params.get("mundo", "productos")
+    es_serv = (mundo == "servicios")
+    m1, m2 = st.columns(2)
+    if m1.button("🛒 Productos & Insumos", key="vm_m_prod", type="secondary" if es_serv else "primary", use_container_width=True):
+        st.query_params["mundo"] = "productos"; st.query_params["cat"] = "Todas"; st.rerun()
+    if m2.button("👩‍⚕️ Talento & Servicios", key="vm_m_serv", type="primary" if es_serv else "secondary", use_container_width=True):
+        st.query_params["mundo"] = "servicios"; st.query_params["cat"] = "Todas"; st.rerun()
+    cats_list = [("Todas", "✨ Todos"), ("Enfermería por Turno", "🩺 Enfermería"), ("Fisioterapia", "🤸 Fisioterapia"), ("Médico Geriatra", "👨‍⚕️ Médico"), ("Cuidador/a", "🤝 Cuidador/a"), ("Mantenimiento & Aseo", "🧹 Aseo/Mant.")] if es_serv else [("Todas", "✨ Para ti"), ("Pañales", "🩲 Pañales"), ("Movilidad", "🦽 Movilidad"), ("Salud", "🩺 Salud"), ("Aseo", "🧴 Aseo"), ("Alimentación", "🥗 Nutrición")]
     q_cat = st.query_params.get("cat", "Todas")
     if q_cat not in dict(cats_list):
         q_cat = "Todas"
-    pills_c = "".join(f"{LT}a href='?sec=parati&cat={k}' target='_self' class='vm-cat-pill {'act' if q_cat==k else ''}'{GT}{lbl}{LT}/a{GT}" for k, lbl in cats_list)
+    pills_c = "".join(f"{LT}a href='?sec=parati&mundo={mundo}&cat={k}' target='_self' class='vm-cat-pill {'act' if q_cat==k else ''}'{GT}{lbl}{LT}/a{GT}" for k, lbl in cats_list)
     st.markdown(f"{LT}div class='vm-bar-scroll'{GT}{pills_c}{LT}/div{GT}", unsafe_allow_html=True)
 
     with b2.popover("🎛️ Filtros", use_container_width=True):
@@ -215,7 +222,9 @@ def _render_vista_comprador():
         st.info("Aún no hay productos publicados en VitalMarket.")
         return
 
-    df_f = pr.copy()
+    if "Tipo" not in pr.columns:
+        pr["Tipo"] = "Producto"
+    df_f = pr[pr["Tipo"].fillna("Producto").eq("Servicio" if es_serv else "Producto")].copy()
     if q_cat != "Todas":
         df_f = df_f[df_f["Categoria"] == q_cat]
     if q_busq.strip():
@@ -509,10 +518,12 @@ def _render_estudio_vendedor():
             for idx_f, f_up in enumerate(p_fotos[:4]):
                 pcols[idx_f].image(f_up, width=150)
         mon_v = MP.GEOGRAFIA_MONEDA.get(vend.get("Pais", "Colombia"), MP.GEOGRAFIA_MONEDA["Colombia"])["moneda"]
+        pub_tipo = st.radio("¿Qué vas a publicar?", ["Producto", "Servicio"], horizontal=True, key="vm_pub_tipo")
+        pub_mod = st.selectbox("Modalidad del servicio", ["Turno 12h", "Turno 24h", "Por hora", "Por sesión", "Visita domiciliaria"]) if pub_tipo == "Servicio" else ""
         with st.form("vm_form_pub", clear_on_submit=True):
             a, b = st.columns(2)
             p_nom = a.text_input("Título de la publicación")
-            p_cat = b.selectbox("Categoría", ["Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"])
+            p_cat = b.selectbox("Categoría", ["Enfermería por Turno", "Fisioterapia", "Médico Geriatra", "Cuidador/a", "Mantenimiento & Aseo"] if pub_tipo == "Servicio" else ["Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"])
             p_desc = st.text_area("Descripción detallada (sin teléfonos ni correos)", height=85)
             c, d = st.columns(2)
             p_pre = c.number_input(f"Precio ({mon_v})", min_value=1.0, step=100.0)
@@ -529,7 +540,7 @@ def _render_estudio_vendedor():
                             primera = next(iter(p_fotos))
                             b_img, mime = MP.optimizar_imagen(primera)
                             f_url = MP.subir_archivo_drive(b_img, f"PROD_{vend['ID']}_{primera.name}", mime, subcarpeta="Productos")
-                        pid = MP.publicar_producto_vendedor(vend, p_nom, p_cat, p_desc, p_pre, p_stk, f_url, p_env, p_cenv)
+                        pid = MP.publicar_producto_vendedor(vend, p_nom, p_cat, p_desc, p_pre, p_stk, f_url, p_env, p_cenv, tipo=pub_tipo, modalidad=pub_mod)
                         st.success(f"🎉 ¡Publicación activa en VitalMarket ({pid})!")
                     except Exception as ex:
                         st.error(str(ex))
