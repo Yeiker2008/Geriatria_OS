@@ -532,28 +532,32 @@ def paises_catalogo():
     extras = sorted([v["name"] for v in gc.get_countries().values() if v.get("name") and v["name"] not in base])
     return base + extras
 
+_FIPS_CO = {"01":"Amazonas","02":"Antioquia","03":"Arauca","04":"Atlántico","08":"Caquetá","09":"Cauca","10":"Cesar","11":"Chocó","12":"Córdoba","14":"Guaviare","15":"Guainía","16":"Huila","17":"La Guajira","19":"Meta","20":"Nariño","21":"Norte de Santander","22":"Putumayo","23":"Quindío","24":"Risaralda","25":"San Andrés y Providencia","26":"Santander","27":"Sucre","28":"Tolima","29":"Valle del Cauca","30":"Vaupés","31":"Vichada","32":"Casanare","33":"Cundinamarca","34":"Bogotá D.C.","35":"Bolívar","36":"Boyacá","37":"Caldas","38":"Magdalena"}
+
 @st.cache_data(ttl=86400, show_spinner=False)
-def regiones_mundo(pais):
-    import geonamescache, os, json
+def regiones_geo_v2(pais):
+    import geonamescache
     gc = geonamescache.GeonamesCache(min_city_population=500)
     iso = _ES_A_ISO.get(pais) or next((k for k, v in gc.get_countries().items() if v.get("name", "").lower() == pais.lower()), "CO")
-    ruta_adm = os.path.join(os.path.dirname(geonamescache.__file__), "data", "admin1CodesASCII.json")
-    adm1 = json.load(open(ruta_adm, encoding="utf-8")) if os.path.exists(ruta_adm) else {}
     us_st = gc.get_us_states() if iso == "US" else {}
-    out = {}
+    grupos = {}
     for c in gc.get_cities().values():
         if c.get("countrycode") == iso:
-            code1 = str(c.get("admin1code", "")).strip()
-            if iso == "US":
-                dep = us_st.get(code1, {}).get("name", code1 or "General")
-            else:
-                info_a = adm1.get(f"{iso}.{code1}") or adm1.get(f"{iso}.{code1.zfill(2)}") or {}
-                dep = info_a.get("name") if isinstance(info_a, dict) else (str(info_a) if info_a else "")
-                dep = dep or code1 or "General"
-            out.setdefault(dep, set()).add(c.get("name", ""))
-    return {d: sorted(list(m)) for d, m in sorted(out.items())} if out else {"General": [pais]}
+            k1 = str(c.get("admin1code", "")).strip().zfill(2) if iso != "US" else str(c.get("admin1code", "")).strip()
+            grupos.setdefault(k1, []).append(c)
+    out = {}
+    for k1, cs in grupos.items():
+        if iso == "CO" and k1 in _FIPS_CO:
+            dep = _FIPS_CO[k1]
+        elif iso == "US" and k1 in us_st:
+            dep = us_st[k1].get("name", k1)
+        else:
+            top = max(cs, key=lambda x: x.get("population", 0))
+            dep = f"Región {top.get('name', k1)}"
+        out[dep] = sorted({x.get("name", "") for x in cs if x.get("name")})
+    return dict(sorted(out.items())) if out else {"General": [pais]}
 
-regiones_pais = regiones_mundo
+regiones_pais = regiones_mundo = regiones_geo_v2
 
 def bancos_de_pais(pais):
     return BANCOS_POR_PAIS.get(pais, [
