@@ -425,7 +425,7 @@ _nombre_pag = next((f"{i} {n}" for k, i, n in PAGINAS if k == PAG), "")
 S.cabecera(_nombre_pag, MARCA, st.session_state.alias, st.session_state.rol, _e["conectado"])
 if ES_OWNER:
     _g1 = {"OwnerHub", "Clientes", "NuevoCliente", "Pagos"}
-    _g2 = {"OwnerMk", "OwnerServ", "OwnerRef"}
+    _g2 = {"Marketplace", "Servicios", "Referidos", "Paquetes"}
     _secs = {
         "Clientes": [p for p in PAGINAS if next(iter(p)) in _g1],
         "Ecosistema": [p for p in PAGINAS if next(iter(p)) in _g2],

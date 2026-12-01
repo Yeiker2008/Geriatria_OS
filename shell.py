@@ -312,7 +312,7 @@ def barra_navegacion_3d(secciones, actual):
     if len(secs_v) > 1:
         cols = st.columns(len(secs_v))
         for col, (s, items) in zip(cols, secs_v):
-            k0 = next(iter(items))
+            k0 = next(iter(next(iter(items))))
             col.button(f"{_SEC_ICO.get(s, '📌')} {s}", key=f"sec_{s}", on_click=ir, args=(k0,),
                        type="primary" if s == sec_act else "secondary", **KW)
     sub = secciones.get(sec_act, [])
