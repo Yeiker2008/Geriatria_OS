@@ -713,8 +713,8 @@ def evaluar_elegibilidad_verificacion(vend):
     vid = str(vend.get("ID", ""))
     pr = leer_tabla_cache("productos")
     od = leer_tabla_cache("ordenes")
-    pubs = len(pr[(pr["ID_Vendedor"].astype(str) == vid) & (pr["Activo"].str.upper() != "NO")]) if not pr.empty else 0
-    ventas = len(od[(od["ID_Vendedor"].astype(str) == vid) & (od.get("Estado", od.get("Estado_Pago", pd.Series("", index=od.index))).str.contains("Aprobado|Liquidado", case=False, na=False))]) if not od.empty else 0
+    pubs = len(pr[(pr.get("ID_Vendedor", pd.Series("", index=pr.index)).astype(str) == vid) & (pr.get("Activo", pd.Series("SI", index=pr.index)).str.upper() != "NO")]) if not pr.empty else 0
+    ventas = len(od[(od.get("ID_Vendedor", pd.Series("", index=od.index)).astype(str) == vid) & (od.get("Estado", pd.Series("", index=od.index)).str.contains("Aprobado|Liquidado", case=False, na=False))]) if not od.empty else 0
     f_reg = N.parsear_fecha(vend.get("Fecha_Registro", ""))
     dias = (N.hoy() - f_reg).days if f_reg else 0
     tiene_foto = bool(str(vend.get("Doc_Verif_URL", "")).strip())
