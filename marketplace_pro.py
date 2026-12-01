@@ -522,15 +522,26 @@ BANCOS_POR_PAIS = {
 }
 
 
-_ISO_PAIS = {"Colombia": "CO", "México": "MX", "Estados Unidos": "US", "España": "ES", "Ecuador": "EC", "Perú": "PE", "Chile": "CL"}
+_ES_A_ISO = {"Colombia": "CO", "México": "MX", "Estados Unidos": "US", "España": "ES", "Ecuador": "EC", "Perú": "PE", "Chile": "CL", "Argentina": "AR", "Brasil": "BR", "Panamá": "PA", "Costa Rica": "CR", "Venezuela": "VE", "Bolivia": "BO", "Paraguay": "PY", "Uruguay": "UY", "Guatemala": "GT", "Honduras": "HN", "El Salvador": "SV", "Nicaragua": "NI", "República Dominicana": "DO", "Canadá": "CA"}
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def paises_catalogo():
+    base = list(GEOGRAFIA_MONEDA.keys())
+    try:
+        import geonamescache
+        gc = geonamescache.GeonamesCache(min_city_population=500)
+        extras = sorted([v["name"] for v in gc.get_countries().values() if v.get("name") and v["name"] not in base])
+        return base + extras
+    except Exception:
+        return base
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def regiones_pais(pais):
     base = GEOGRAFIA_MONEDA.get(pais, GEOGRAFIA_MONEDA["Colombia"])["regiones"]
     try:
         import geonamescache
-        gc = geonamescache.GeonamesCache()
-        iso = _ISO_PAIS.get(pais, "CO")
+        gc = geonamescache.GeonamesCache(min_city_population=500)
+        iso = _ES_A_ISO.get(pais) or next((k for k, v in gc.get_countries().items() if v.get("name", "").lower() == pais.lower()), "CO")
         ests = gc.get_us_states() if iso == "US" else {v["code"]: v for v in gc.get_admin1_divisions().values() if v.get("countrycode") == iso}
         cod_a_nom = {}
         for k, v in ests.items():

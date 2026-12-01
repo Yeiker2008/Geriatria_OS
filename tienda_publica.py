@@ -127,7 +127,7 @@ def _modal_producto(p, es_verif):
         else:
             st.markdown(f"##### 🛡️ Comprar como **{usr.get('Titular', usr.get('Nombre_Tienda', ''))}**")
             g_b1, g_b2, g_b3 = st.columns(3)
-            pais_c = g_b1.selectbox("País de entrega", list(MP.GEOGRAFIA_MONEDA.keys()), index=list(MP.GEOGRAFIA_MONEDA.keys()).index(usr.get("Pais", "Colombia")) if usr.get("Pais") in MP.GEOGRAFIA_MONEDA else 0, key=f"bp_{pid}")
+            pais_c = g_b1.selectbox("País de entrega", MP.paises_catalogo(), index=MP.paises_catalogo().index(usr.get("Pais", "Colombia")) if usr.get("Pais") in MP.GEOGRAFIA_MONEDA else 0, key=f"bp_{pid}")
             regs_b = MP.regiones_pais(pais_c)
             dep_c = g_b2.selectbox("Estado / Departamento", list(regs_b.keys()), key=f"bd_{pid}")
             mun_c = g_b3.selectbox("Ciudad / Municipio", regs_b[dep_c], key=f"bm_{pid}")
@@ -219,7 +219,7 @@ def _render_vista_comprador():
             st.session_state["vm_cat_act"] = k; st.rerun()
 
     with b2.popover("🎛️ Filtros", use_container_width=True):
-        q_pais = st.selectbox("🌎 País", ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys()), key="vm_pais")
+        q_pais = st.selectbox("🌎 País", ["Todos"] + MP.paises_catalogo(), key="vm_pais")
         q_ubi = st.text_input("📍 Ciudad / Municipio", placeholder="Ej: Bogotá...", key="vm_ubi")
 
     pr = MP.leer_tabla_cache("productos")
@@ -440,8 +440,8 @@ def _render_acceso_cuenta():
                         st.rerun()
                     return
                 st.success(f"✅ Correo verificado: **{otp_reg['mail']}**")
-                p_sel = st.selectbox("País (moneda, mayoría de edad y bancos)", list(MP.GEOGRAFIA_MONEDA.keys()), key="reg_pais_sel")
-                info_p = MP.GEOGRAFIA_MONEDA[p_sel]
+                p_sel = st.selectbox("País (moneda, mayoría de edad y bancos)", MP.paises_catalogo(), key="reg_pais_sel")
+                info_p = MP.GEOGRAFIA_MONEDA.get(p_sel, {"edad_minima": 18, "moneda": "USD", "simbolo": "$", "decimales": 2, "sep_miles": ","})
                 bancos_p = MP.bancos_de_pais(p_sel)
                 b_reg = st.session_state.setdefault("reg_banco_sel", next(iter(bancos_p))["nombre"])
                 bcols = st.columns(len(bancos_p))
