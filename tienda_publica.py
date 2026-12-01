@@ -664,7 +664,10 @@ def render_marketplace_publico():
     if not usr:
         tabs_top.append(("cuenta", "👤 Entrar"))
 
-    coins_html = "".join(f"{LT}a href='?sec={k}' target='_self' class='vm-coin {'act' if sec_q==k else ''}'{GT}{lbl}{LT}/a{GT}" for k, lbl in tabs_top)
+    st.session_state.setdefault("vm_sec_act", sec_q)
+    if "sec" in st.query_params:
+        st.session_state["vm_sec_act"] = st.query_params["sec"]
+    sec_q = st.session_state["vm_sec_act"]
 
     if usr:
         av_uri = MP.obtener_data_uri_drive(usr.get("Doc_Verif_URL", ""))
@@ -679,7 +682,11 @@ def render_marketplace_publico():
     else:
         st.markdown(f"{LT}div class='vm-brand' style='margin-bottom:4px;'{GT}VitalMarket{LT}/div{GT}", unsafe_allow_html=True)
 
-    st.markdown(f"{LT}div class='vm-bar-scroll'{GT}{coins_html}{LT}/div{GT}", unsafe_allow_html=True)
+    t_cols = st.columns(len(tabs_top))
+    for t_c, (k, lbl) in zip(t_cols, tabs_top):
+        if t_c.button(lbl, key=f"vm_top_{k}", type="primary" if sec_q == k else "secondary", use_container_width=True):
+            st.session_state["vm_sec_act"] = k
+            st.rerun()
 
     mapa_sec = {"parati": "✨ Para ti", "compras": "📦 Mis Compras", "tienda": "🏪 Mi Tienda", "soporte": "📞 Soporte", "cuenta": "👤 Mi Cuenta"}
     nav_sel = mapa_sec.get(sec_q, "✨ Para ti")
