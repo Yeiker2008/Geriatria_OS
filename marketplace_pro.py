@@ -629,3 +629,16 @@ def leer_tabla_cache(tabla):
 
 def limpiar_cache_mk():
     _leer_gs_raw.clear()
+
+def enriquecer_fechas_df(df, col="Fecha_Hora"):
+    if df is None or df.empty:
+        return pd.DataFrame()
+    d = df.copy()
+    if col not in d.columns:
+        col = next((c for c in d.columns if "fecha" in c.lower()), None)
+    fechas = pd.to_datetime(d[col], errors="coerce") if col else pd.Series(pd.NaT, index=d.index)
+    d["Anio"] = fechas.dt.year.fillna(N.hoy().year).astype(int)
+    d["Mes"] = fechas.dt.month.fillna(N.hoy().month).astype(int)
+    d["Semana"] = fechas.dt.isocalendar().week.fillna(1).astype(int)
+    d["Dia"] = fechas.dt.day.fillna(N.hoy().day).astype(int)
+    return d
