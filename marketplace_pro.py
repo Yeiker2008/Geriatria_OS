@@ -534,22 +534,23 @@ def paises_catalogo():
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def regiones_mundo(pais):
-    import geonamescache, pycountry
+    import geonamescache, os, json
     gc = geonamescache.GeonamesCache(min_city_population=500)
     iso = _ES_A_ISO.get(pais) or next((k for k, v in gc.get_countries().items() if v.get("name", "").lower() == pais.lower()), "CO")
-    subs = {}
-    for s in pycountry.subdivisions.get(country_code=iso) or []:
-        cod = s.code.split("-")[-1]
-        subs[cod] = s.name
-        subs[cod.lstrip("0")] = s.name
+    ruta_adm = os.path.join(os.path.dirname(geonamescache.__file__), "data", "admin1CodesASCII.json")
+    adm1 = json.load(open(ruta_adm, encoding="utf-8")) if os.path.exists(ruta_adm) else {}
+    us_st = gc.get_us_states() if iso == "US" else {}
     out = {}
     for c in gc.get_cities().values():
         if c.get("countrycode") == iso:
             code1 = str(c.get("admin1code", "")).strip()
-            dep = subs.get(code1) or subs.get(code1.lstrip("0")) or code1 or "General"
+            if iso == "US":
+                dep = us_st.get(code1, {}).get("name", code1 or "General")
+            else:
+                info_a = adm1.get(f"{iso}.{code1}") or adm1.get(f"{iso}.{code1.zfill(2)}") or {}
+                dep = info_a.get("name") if isinstance(info_a, dict) else (str(info_a) if info_a else "")
+                dep = dep or code1 or "General"
             out.setdefault(dep, set()).add(c.get("name", ""))
-    for nom_dep in subs.values():
-        out.setdefault(nom_dep, {nom_dep})
     return {d: sorted(list(m)) for d, m in sorted(out.items())} if out else {"General": [pais]}
 
 regiones_pais = regiones_mundo
