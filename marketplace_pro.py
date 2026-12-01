@@ -632,6 +632,7 @@ def limpiar_cache_mk():
     _leer_gs_raw.clear()
 
 def enriquecer_fechas_df(df, col="Fecha_Hora"):
+    import pandas as pd
     if df is None or df.empty:
         return pd.DataFrame()
     d = df.copy()
