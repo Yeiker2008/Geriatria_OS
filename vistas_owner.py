@@ -17,21 +17,30 @@ def _exigir_owner():
 
 
 def _planes_ficha():
-    cols = st.columns(len(PLANES) - 1)
-    for c, (nom, p) in zip(cols, [(k, v) for k, v in N.PLANES.items() if k != "Personalizado"]):
-        c.markdown(U.bloque(f"<div class='kpi'><div class='n' style='font-size:1.4rem'>{h(nom)}</div>"
-                            f"<div class='l'>👥 {p['max_usuarios']} usuarios · 👴 {p['max_residentes']} residentes</div>"
+    vis = [(k, v) for k, v in N.PLANES.items() if k != "A la Medida"]
+    cols = st.columns(len(vis))
+    for c, (nom, p) in zip(cols, vis):
+        pr = f"{N.cop(p['precio'])}/mes · Anual {N.cop(p['precio_anual'])}"
+        c.markdown(U.bloque(f"<div class='kpi'><div class='n' style='font-size:1.3rem'>{h(nom)}</div>"
+                            f"<div class='l' style='color:#0D9488;font-weight:800'>{h(pr)}</div>"
                             f"<div class='l' style='font-weight:500'>{'<br>'.join('• ' + h(b) for b in p['beneficios'])}</div></div>"), unsafe_allow_html=True)
-
-
 def _campos_plan(plan, cod, v, cli=None):
-    """Controles de límites, módulos y roles, que arrancan con los valores del plan elegido."""
-    p = N.PLANES[plan]
-    mu = int(N._num(cli["Max_Usuarios"], p["max_usuarios"])) if cli else p["max_usuarios"]
-    mr = int(N._num(cli["Max_Residentes"], p["max_residentes"])) if cli and cli.get("Max_Residentes") else p["max_residentes"]
-    mods = sorted(N.modulos_cliente(cli)) if cli else p["modulos"]
-    roles = N.roles_cliente(cli) if cli else p["roles"]
+    p = N.resolver_plan(plan)
     k = f"{cod}_{plan}_{v}"
+    ads = st.multiselect("🧩 Arma tu Plan (Add-ons extra)", list(N.ADDONS_CATALOGO),
+                         format_func=lambda x: f"{N.ADDONS_CATALOGO[x]['nombre']} (+{N.cop(N.ADDONS_CATALOGO[x]['precio'])}/mes)", key=f"pl_ad_{k}")
+    ex_m, ex_r, ex_u, ex_res, ex_p = set(), set(), 0, 0, 0
+    for x in ads:
+        ad = N.ADDONS_CATALOGO[x]
+        ex_m.update(ad["modulos"]); ex_r.update(ad["roles"]); ex_u += ad["usuarios"]; ex_res += ad["residentes"]; ex_p += ad["precio"]
+    tot = p["precio"] + ex_p
+    st.info(f"💰 **Cotización calculada:** {N.cop(tot)}/mes · **Anual (2 meses gratis):** {N.cop(tot * 10)} (Migración asistida $90.000 **GRATIS**)")
+    if plan == "Profesional" and len(ads) >= 2:
+        st.warning("💡 Con 2+ Add-ons te conviene más el **Plan Institucional** ($259.900/mes) con TODO y cupos ilimitados.")
+    mu = int(N._num(cli["Max_Usuarios"], p["max_usuarios"])) if cli else p["max_usuarios"] + ex_u
+    mr = int(N._num(cli["Max_Residentes"], p["max_residentes"])) if cli and cli.get("Max_Residentes") else p["max_residentes"] + ex_res
+    mods = sorted((set(N.modulos_cliente(cli)) if cli else set(p["modulos"])) | ex_m)
+    roles = list(dict.fromkeys((N.roles_cliente(cli) if cli else list(p["roles"])) + list(ex_r)))
     a, b = st.columns(2)
     mxu = a.number_input("Máximo de usuarios activos", min_value=1, max_value=2000, value=mu, key=f"pl_mu_{k}")
     mxr = b.number_input("Máximo de residentes activos", min_value=1, max_value=5000, value=mr, key=f"pl_mr_{k}")

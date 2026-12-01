@@ -388,6 +388,12 @@ if ES_OWNER:
 else:
     PAGINAS = N.paginas_permitidas(st.session_state.rol, CLI)
     MARCA = CLI["Nombre"]
+if st.query_params.get("salir") == "1":
+    st.query_params.clear()
+    _cerrar_sesion()
+_qp = st.query_params.get("p")
+if _qp and _qp in [p[0] for p in PAGINAS]:
+    st.session_state.pagina = _qp
 if st.session_state.pagina not in [p[0] for p in PAGINAS]:
     if st.session_state.pagina not in ("Hub", "OwnerHub"):
         try:
@@ -417,6 +423,8 @@ S.inyectar_tema()
 _e = N.estado_control() if ES_OWNER else N.estado_nube()
 _nombre_pag = next((f"{i} {n}" for k, i, n in PAGINAS if k == PAG), "")
 S.cabecera(_nombre_pag, MARCA, st.session_state.alias, st.session_state.rol, _e["conectado"])
+_secs = {"Owner": PAGINAS} if ES_OWNER else N.secciones_permitidas(st.session_state.rol, CLI)
+S.barra_navegacion_3d(_secs, PAG)
 if S.panel_menu(PAGINAS, PAG, SEC_DE, ES_OWNER):
     if ES_OWNER:
         N.log_control(st.session_state.usuario, "LOGOUT_PROPIETARIO")

@@ -1003,53 +1003,58 @@ MODULOS = {"Enfermeria": "🩺 Enfermería", "Nutrición & Cocina": "🍳 Cocina
            "Monitor": "🖥 Monitor de actividad"}
 
 R_ADMIN, R_ENF, R_AUX, R_MED = "Administrador", "Enfermero/a", "Auxiliar de enfermería", "Médico/a"
-R_COC, R_AUXC, R_ASEO, R_FAM = "Cocinero/a", "Auxiliar de cocina", "Higiene & Planta", "Trabajo social / Familias"
-ROLES_TODOS = [R_ADMIN, R_ENF, R_AUX, R_MED, R_COC, R_AUXC, R_ASEO, R_FAM]
+R_COC, R_AUXC, R_ASEO, R_FAM = "Cocinero/a", "Auxiliar de cocina", "Aseo & Mantenimiento", "Trabajo social / Familias"
+R_SEG = "Seguridad / Portería"
+ROLES_TODOS = [R_ADMIN, R_ENF, R_AUX, R_MED, R_COC, R_AUXC, R_ASEO, R_SEG, R_FAM]
 
-PLANES = {
-    "Básico": {"max_usuarios": 7, "max_residentes": 15, "modulos": ["Enfermeria"],
-               "roles": [R_ADMIN, R_ENF, R_AUX],
-               "beneficios": ["Hasta 15 residentes y 7 usuarios", "Enfermería completa (notas, kardex, signos)"]},
-    "Estándar": {"max_usuarios": 15, "max_residentes": 30, "modulos": ["Enfermeria", "Nutrición & Cocina", "Aseo"],
-                 "roles": [R_ADMIN, R_ENF, R_AUX, R_COC, R_AUXC, R_ASEO],
-                 "beneficios": ["Hasta 30 residentes y 15 usuarios", "Cocina y servicios generales"]},
-    "Pro": {"max_usuarios": 30, "max_residentes": 60,
-            "modulos": ["Enfermeria", "Nutrición & Cocina", "Aseo", "Portal & Cartera", "Bóveda Documental"],
-            "roles": [R_ADMIN, R_ENF, R_AUX, R_MED, R_COC, R_AUXC, R_ASEO, R_FAM],
-            "beneficios": ["Hasta 60 residentes y 30 usuarios", "Familias: alertas y reportes por WhatsApp",
-                           "Explorador de archivos", "Rol de médico"]},
-    "Premium": {"max_usuarios": 80, "max_residentes": 150, "modulos": list(MODULOS),
-                "roles": list(ROLES_TODOS),
-                "beneficios": ["Hasta 150 residentes y 80 usuarios", "Generador de contratos",
-                               "Monitor de actividad en tiempo real", "Aparece en el ranking de recomendados",
-                               "Soporte prioritario"]},
-    "Personalizado": {"max_usuarios": 10, "max_residentes": 25, "modulos": ["Enfermeria"],
-                      "roles": [R_ADMIN, R_ENF, R_AUX], "beneficios": ["Se arma a la medida"]},
+ADDONS_CATALOGO = {
+    "medico": {"nombre": "Rol Médico / Evolución Clínica", "precio": 45000, "modulos": [], "roles": [R_MED], "usuarios": 0, "residentes": 0},
+    "familias": {"nombre": "Portal de Familias & Cartera", "precio": 55000, "modulos": ["Portal & Cartera"], "roles": [R_FAM], "usuarios": 0, "residentes": 0},
+    "nutricion": {"nombre": "Nutrición & Cocina", "precio": 35000, "modulos": ["Nutrición & Cocina"], "roles": [R_COC, R_AUXC], "usuarios": 0, "residentes": 0},
+    "operacion": {"nombre": "Aseo, Mantenimiento & Portería", "precio": 30000, "modulos": ["Aseo"], "roles": [R_ASEO, R_SEG], "usuarios": 0, "residentes": 0},
+    "boveda": {"nombre": "Bóveda Digital & Contratos", "precio": 40000, "modulos": ["Acuerdos & Contratos", "Bóveda Documental"], "roles": [], "usuarios": 0, "residentes": 0},
+    "expansion": {"nombre": "Expansión (+5 usuarios y +10 residentes)", "precio": 35000, "modulos": [], "roles": [], "usuarios": 5, "residentes": 10},
 }
-
-# Qué roles entran a cada pantalla. El Administrador entra a todas (si el plan incluye el módulo).
+PLANES = {
+    "Micro": {"precio": 69900, "precio_anual": 699000, "max_usuarios": 2, "max_residentes": 6,
+              "modulos": ["Enfermeria"], "roles": [R_ADMIN, R_ENF, R_AUX],
+              "beneficios": ["Hasta 6 residentes · 2 usuarios (hogares pequeños)", "Signos, notas y Kardex conectado a VitalMarket"]},
+    "Esencial": {"precio": 119900, "precio_anual": 1199000, "max_usuarios": 5, "max_residentes": 15,
+                 "modulos": ["Enfermeria"], "roles": [R_ADMIN, R_ENF, R_AUX],
+                 "beneficios": ["Hasta 15 residentes · 5 usuarios", "Kardex completo + Migración $90k (GRATIS anual)"]},
+    "Profesional": {"precio": 179900, "precio_anual": 1799000, "max_usuarios": 12, "max_residentes": 40,
+                    "modulos": ["Enfermeria", "Monitor", "Bóveda Documental"], "roles": [R_ADMIN, R_ENF, R_AUX],
+                    "beneficios": ["Hasta 40 residentes · 12 usuarios (Plan Ancla)", "Alertas correo + Reportes Secretaría + Drive"]},
+    "Institucional": {"precio": 259900, "precio_anual": 2599000, "max_usuarios": 999, "max_residentes": 9999,
+                      "modulos": list(MODULOS), "roles": list(ROLES_TODOS),
+                      "beneficios": ["Residentes y usuarios ilimitados", "Todos los roles y Portal de Familias incluidos"]},
+    "A la Medida": {"precio": 99900, "precio_anual": 999000, "max_usuarios": 6, "max_residentes": 20,
+                    "modulos": ["Enfermeria"], "roles": [R_ADMIN, R_ENF, R_AUX],
+                    "beneficios": ["Cupos, roles y precio ajustados a tu hogar o red"]},
+}
+_ALIAS_PLAN = {"Básico": "Esencial", "Estándar": "Profesional", "Pro": "Profesional", "Premium": "Institucional", "Personalizado": "A la Medida"}
+def resolver_plan(nombre):
+    return PLANES.get(_ALIAS_PLAN.get(nombre, nombre), PLANES["Esencial"])
 PAGINAS_GERIATRICO = [
-    # clave, icono, nombre, módulo, roles permitidos (None = todos)
-    ("Hub", "🏠", "Centro de Mando", None, None),
-    ("Novedades", "📣", "Incidencias & Turno", None, None),
-    ("Directorio Clínico", "👴", "Directorio Clínico", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED, R_FAM}),
-    ("Medicamentos", "💊", "Control de Dosis", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
-    ("Vitales", "🩺", "Monitoreo Vital", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
-    ("SOAPIE", "📝", "Bitácora SOAPIE", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
-    ("Kardex", "📋", "Kardex & Farmacia", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
-    ("Pertenencias", "🎒", "Custodia & Enseres", "Enfermeria", {R_ADMIN, R_ENF, R_AUX}),
-    ("Salidas", "🚪", "Permisos & Salidas", "Enfermeria", {R_ADMIN, R_ENF, R_AUX}),
-    ("Escalas", "📊", "Valoración Geriátrica", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}),
-    ("Nutrición & Cocina", "🍳", "Nutrición & Cocina", "Nutrición & Cocina", {R_ADMIN, R_COC, R_AUXC}),
-    ("Aseo", "🧹", "Higiene & Planta", "Aseo", {R_ADMIN, R_ASEO}),
-    ("Portal & Cartera", "👨‍👩‍👧", "Portal & Cartera", "Portal & Cartera", {R_ADMIN, R_FAM}),
-    ("Acuerdos & Contratos", "📄", "Acuerdos & Contratos", "Acuerdos & Contratos", {R_ADMIN, R_FAM}),
-    ("Bóveda Documental", "🗂", "Bóveda Documental", "Bóveda Documental", {R_ADMIN}),
-    ("Monitor", "🖥", "Auditoría & Trazas", "Monitor", {R_ADMIN}),
-    ("Destinatarios", "✉️", "Centro de Correos", None, {R_ADMIN}),
-    ("Admin", "⚙️", "Configuración Sede", None, {R_ADMIN}),
+    ("Hub", "🏠", "Inicio", None, None, "Inicio"),
+    ("Novedades", "📣", "Novedades", None, None, "Inicio"),
+    ("Directorio Clínico", "👴", "Residentes", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED, R_FAM}, "Clínica"),
+    ("Medicamentos", "💊", "Dosis", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
+    ("Vitales", "🩺", "Vitales", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
+    ("SOAPIE", "📝", "SOAPIE", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
+    ("Kardex", "📋", "Kardex", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
+    ("Escalas", "📊", "Escalas", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
+    ("Pertenencias", "🎒", "Enseres", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_SEG}, "Operación"),
+    ("Salidas", "🚪", "Salidas", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_SEG}, "Operación"),
+    ("Nutrición & Cocina", "🍳", "Nutrición", "Nutrición & Cocina", {R_ADMIN, R_COC, R_AUXC}, "Operación"),
+    ("Aseo", "🧹", "Aseo & Mant.", "Aseo", {R_ADMIN, R_ASEO}, "Operación"),
+    ("Portal & Cartera", "👨‍👩‍👧", "Familias", "Portal & Cartera", {R_ADMIN, R_FAM}, "Familias"),
+    ("Acuerdos & Contratos", "📄", "Contratos", "Acuerdos & Contratos", {R_ADMIN, R_FAM}, "Dirección"),
+    ("Bóveda Documental", "🗂", "Bóveda", "Bóveda Documental", {R_ADMIN}, "Dirección"),
+    ("Monitor", "🖥", "Auditoría", "Monitor", {R_ADMIN}, "Dirección"),
+    ("Destinatarios", "✉️", "Correos", None, {R_ADMIN}, "Dirección"),
+    ("Admin", "⚙️", "Sede & Plan", None, {R_ADMIN}, "Dirección"),
 ]
-
 
 def modulos_cliente(cli):
     """Módulos que el plan del geriátrico incluye (Enfermería siempre)."""
@@ -1069,10 +1074,29 @@ def roles_cliente(cli):
     return r if R_ADMIN in r else [R_ADMIN] + r
 
 
+def capacidades_hogar(cli):
+    p = resolver_plan((cli or {}).get("Plan", "Esencial"))
+    mods = set(p["modulos"]) | set(modulos_cliente(cli))
+    roles = set(p["roles"]) | set(roles_cliente(cli))
+    max_u = int((cli or {}).get("Max_Usuarios") or p["max_usuarios"])
+    max_r = int((cli or {}).get("Max_Residentes") or p["max_residentes"])
+    for k in str((cli or {}).get("Addons", "")).split(","):
+        ad = ADDONS_CATALOGO.get(k.strip())
+        if ad:
+            mods.update(ad["modulos"]); roles.update(ad["roles"])
+            max_u += ad["usuarios"]; max_r += ad["residentes"]
+    return {"plan": p, "modulos": mods, "roles": roles, "max_usuarios": max_u, "max_residentes": max_r}
 def paginas_permitidas(rol, cli):
-    mods = modulos_cliente(cli)
-    return [(k, i, n) for k, i, n, m, roles in PAGINAS_GERIATRICO
-            if (m is None or m in mods) and (roles is None or rol in roles)]
+    mods = capacidades_hogar(cli)["modulos"]
+    return [tuple(x[:3]) for x in PAGINAS_GERIATRICO if (x[3] is None or x[3] in mods) and (rol == R_ADMIN or x[4] is None or rol in x[4])]
+
+def secciones_permitidas(rol, cli):
+    mods = capacidades_hogar(cli)["modulos"]
+    secs = {}
+    for x in PAGINAS_GERIATRICO:
+        if (x[3] is None or x[3] in mods) and (rol == R_ADMIN or x[4] is None or rol in x[4]):
+            secs.setdefault(x[5] if len(x) > 5 else "Inicio", []).append(tuple(x[:3]))
+    return secs
 
 
 def puede_ver(rol, cli, pagina):

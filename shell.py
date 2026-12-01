@@ -234,6 +234,8 @@ border:1px solid var(--glass-brd);border-radius:26px;box-shadow:var(--sh-hi);pad
 _EXTRA_IOS = """@media(max-width:680px){[data-testid='stMainBlockContainer'],.block-container{padding:.5rem .7rem 4rem!important}[data-testid='stHorizontalBlock']:has(.bento-kpi),[data-testid='stHorizontalBlock']:has([class*='st-key-qa_']){flex-wrap:wrap!important;gap:.55rem!important}[data-testid='stHorizontalBlock']:has(.bento-kpi)>[data-testid='stColumn'],[data-testid='stHorizontalBlock']:has([class*='st-key-qa_'])>[data-testid='stColumn']{flex:1 1 calc(50% - .55rem)!important;min-width:calc(50% - .55rem)!important;width:calc(50% - .55rem)!important}.bento-kpi{padding:11px 13px!important}.bk-val{font-size:1.55rem!important}.login-hero{padding:1.4rem 1.2rem!important;border-radius:18px!important}.login-hero h1{font-size:1.35rem!important}.login-panel{padding:1.3rem 1.1rem!important;border-radius:18px!important}}.bento-kpi{background:#FFFFFF!important;border:1px solid #E2E8F0!important;border-radius:18px!important;padding:14px 18px!important;box-shadow:0 4px 14px rgba(15,23,42,.05)!important;margin-bottom:8px!important}.bk-lbl{font-size:.78rem!important;font-weight:700!important;color:#64748B!important;text-transform:uppercase;letter-spacing:.03em}.bk-val{font-size:1.95rem!important;font-weight:800!important;color:#0B132B!important;line-height:1.1!important;margin:4px 0!important}.bk-sub{font-size:.78rem!important;color:#64748B!important;font-weight:500!important}button[data-testid='stBaseButton-secondary']{background:#FFFFFF!important;border:1px solid #E2E8F0!important;border-radius:14px!important;box-shadow:0 3px 10px rgba(15,23,42,.04)!important;color:#0B132B!important;font-weight:700!important;min-height:48px!important}button[data-testid='stBaseButton-secondary']:hover{border-color:#007AFF!important;color:#007AFF!important;transform:translateY(-1px)}.res-row{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;padding:12px 16px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 10px rgba(15,23,42,.04)}.res-av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#007AFF,#0F9D7A);color:#FFFFFF;font-weight:800;font-size:.95rem;display:flex;align-items:center;justify-content:center;flex:0 0 auto}.login-hero{background:linear-gradient(155deg,#0B132B 0%,#1C2541 100%)!important;color:#FFFFFF!important;border-radius:24px;padding:2.4rem 2rem;box-shadow:0 20px 40px rgba(11,19,43,.28)}.login-hero h1,.login-hero p,.login-hero div,.login-hero b{color:#FFFFFF!important}.login-panel{background:#FFFFFF!important;border:1px solid #E2E8F0;border-radius:24px;padding:2rem 1.8rem;box-shadow:0 8px 30px rgba(0,0,0,.06)}"""
 
 
+_CSS += '\n/* === ESTILO 3D CLINICO + CINTAS DESLIZANTES (ESTILO VITALMARKET) === */\ndiv.stButton > button, div.stFormSubmitButton > button, div.stDownloadButton > button {\n    border-radius: 14px !important; font-weight: 700 !important;\n    transition: transform .12s ease, box-shadow .12s ease !important;\n}\ndiv.stButton > button[kind="secondary"] {\n    background: #FFFFFF !important; color: #0A1A33 !important;\n    border: 1.5px solid #CBD5E1 !important; box-shadow: 0 4px 0 #CBD5E1 !important;\n}\ndiv.stButton > button[kind="secondary"]:active { transform: translateY(3px) !important; box-shadow: 0 1px 0 #CBD5E1 !important; }\ndiv.stButton > button[kind="primary"], div.stFormSubmitButton > button {\n    background: linear-gradient(135deg, #12C48B 0%, #14B4E0 100%) !important; color: #FFFFFF !important;\n    border: none !important; box-shadow: 0 4px 0 #0D9488 !important;\n}\ndiv.stButton > button[kind="primary"]:active { transform: translateY(3px) !important; box-shadow: 0 1px 0 #0D9488 !important; }\n.gos-rail { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 6px 2px 10px 2px; scrollbar-width: none; }\n.gos-rail::-webkit-scrollbar { display: none; }\n.gos-pill3d {\n    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;\n    border-radius: 999px; background: rgba(255,255,255,.92); color: #0A1A33 !important;\n    font-size: .83rem; font-weight: 700; text-decoration: none !important; white-space: nowrap;\n    border: 1.5px solid #CBD5E1; box-shadow: 0 4px 0 #CBD5E1; transition: all .12s ease;\n}\n.gos-pill3d:active { transform: translateY(3px); box-shadow: 0 1px 0 #CBD5E1; }\n.gos-pill3d.act {\n    background: linear-gradient(135deg, #12C48B 0%, #14B4E0 100%); color: #FFFFFF !important;\n    border-color: #0D9488; box-shadow: 0 4px 0 #087F5B;\n}\n.gos-pill3d.sub { padding: 6px 12px; font-size: .80rem; }\n.gos-pill3d.sub.act { background: #0A1A33; border-color: #0A1A33; box-shadow: 0 4px 0 #020617; }\n'
+
 def inyectar_tema():
     css = _CSS.replace("__HEART__", _SVG_CORAZON).replace("__ECG__", _SVG_ECG)
     css = "\n".join(l.strip() for l in css.splitlines() if l.strip())  # sin líneas en blanco: Markdown no lo corta
@@ -286,39 +288,36 @@ def marca_login(subtitulo="Gestión geriátrica inteligente"):
 # ══════════════════════════════════════════════════════════════
 # Cabecera de cristal (logo, página, usuario/rol, estado de conexión)
 # ══════════════════════════════════════════════════════════════
+_SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Owner": "👑"}
+
 def cabecera(pagina_txt, marca, alias, rol, conectado):
-    abierto = st.session_state.get("menu_abierto", False)
-    with contenedor("barra_top"):
-        c1, c2 = st.columns([1, 6])
-        c1.button("✕ Cerrar" if abierto else "☰ Menú", key="btn_menu", on_click=_alternar_menu,
-                  type="primary" if abierto else "secondary", **KW)
-        estado = ("ok", "Conectado") if conectado else ("crit", "Modo local")
-        c2.markdown(
-            f"<div class='gh'><div class='gh-left'>{_logo_html('gh-logo')}"
-            f"<div class='gh-main'>"
-            f"<div class='gh-brand'><b>Geriatría OS</b> · {escape(alias)} ({escape(rol)})</div>"
-            f"<div class='gh-page'>{escape(pagina_txt)}</div></div></div>"
-            f"<div class='gh-meta'><span class='gh-time'>{escape(marca)} · {ahora_utc5().strftime('%d/%m %H:%M')} UTC-5</span>"
-            f"<span class='gh-pill {estado[0]}' title='{estado[1]}'><i></i><span>{estado[1]}</span></span></div></div>",
-            unsafe_allow_html=True)
+    st_cls, st_txt = ("ok", "Conectado") if conectado else ("crit", "Modo local")
+    st.markdown(
+        f"<div class='gh' style='margin-bottom:6px'><div class='gh-left'>{_logo_html('gh-logo')}"
+        f"<div class='gh-main'><div class='gh-brand'><b>Geriatría OS</b> · {escape(alias)} ({escape(rol)})</div>"
+        f"<div class='gh-page'>{escape(pagina_txt)}</div></div></div>"
+        f"<div class='gh-meta'><span class='gh-time'>{escape(marca)} · {ahora_utc5().strftime('%d/%m %H:%M')}</span>"
+        f"<span class='gh-pill {st_cls}'><i></i><span>{st_txt}</span></span>"
+        f"<a class='gos-pill3d sub' href='?salir=1' target='_self' style='margin-left:6px;padding:5px 10px'>🚪 Salir</a></div></div>",
+        unsafe_allow_html=True)
 
+def barra_navegacion_3d(secciones, actual):
+    sec_act = next((s for s, items in secciones.items() if any(k == actual for k, _, _ in items)), next(iter(secciones), "Inicio"))
+    html_s = "<div class='gos-rail'>"
+    for s, items in secciones.items():
+        if not items: continue
+        k0 = next(iter(items))[0]
+        cls = "gos-pill3d act" if s == sec_act else "gos-pill3d"
+        html_s += f"<a class='{cls}' href='?p={k0}' target='_self'>{_SEC_ICO.get(s, '📌')} {escape(s)}</a>"
+    html_s += "</div>"
+    sub = secciones.get(sec_act, [])
+    if len(sub) > 1:
+        html_s += "<div class='gos-rail' style='padding-top:0'>"
+        for k, ico, nom in sub:
+            cls = "gos-pill3d sub act" if k == actual else "gos-pill3d sub"
+            html_s += f"<a class='{cls}' href='?p={k}' target='_self'>{ico} {escape(nom)}</a>"
+        html_s += "</div>"
+    st.markdown(html_s, unsafe_allow_html=True)
 
-# ══════════════════════════════════════════════════════════════
-# Panel de menú único (se abre/cierra desde la cabecera; nunca queda atrapado)
-# ══════════════════════════════════════════════════════════════
 def panel_menu(paginas, actual, sec_de, es_owner):
-    """Dibuja el menú si está abierto. Devuelve True si se pulsó 'Cerrar sesión'."""
-    if not st.session_state.get("menu_abierto", False):
-        return False
-    grupos = {}
-    for clave, icono, nombre in paginas:
-        sec = "Owner" if es_owner else ("Hub" if clave == "Hub" else sec_de.get(clave, "Admin"))
-        grupos.setdefault(sec, []).append((clave, icono, nombre))
-    with contenedor("menu_panel"):
-        st.markdown("<div class='mn-title'>Menú</div>", unsafe_allow_html=True)
-        for sec in ORDEN_SECCIONES:
-            if sec in grupos:
-                st.markdown(f"<div class='mn-sec'>{ETIQUETA_SECCION[sec]}</div>", unsafe_allow_html=True)
-                rejilla(grupos[sec], "nav_", actual)
-        st.markdown("<div class='mn-sec'>Sesión</div>", unsafe_allow_html=True)
-        return bool(st.button("🚪 Cerrar sesión", key="nav_salir", **KW))
+    return False
