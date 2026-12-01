@@ -57,6 +57,28 @@ def _inyectar_tema_vitalmarket():
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) { position: relative !important; border: none !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] { position: absolute !important; inset: 0 !important; z-index: 20 !important; margin: 0 !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] > button { width: 100% !important; height: 100% !important; opacity: 0 !important; border: none !important; background: transparent !important; cursor: pointer !important; }
+    
+    div[data-baseweb="button-group"] { background: #E2E8F0 !important; padding: 5px !important; border-radius: 999px !important; gap: 6px !important; box-shadow: inset 0 2px 5px rgba(15,23,42,0.08) !important; }
+    div[data-baseweb="button-group"] button { border-radius: 999px !important; font-weight: 700 !important; font-size: 0.83rem !important; border: none !important; background: transparent !important; color: #475569 !important; padding: 7px 16px !important; transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+    div[data-baseweb="button-group"] button[aria-checked="true"], div[data-baseweb="button-group"] button[aria-selected="true"] {
+        background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%) !important;
+        color: #E11D48 !important;
+        transform: translateY(-2px) scale(1.04) !important;
+        box-shadow: 0 4px 0 #CBD5E1, 0 8px 16px rgba(225, 29, 72, 0.2) !important;
+    }
+    .vm-card { background: #FFFFFF; border-radius: 22px; overflow: hidden; border: 1px solid #E2E8F0; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06); transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); cursor: pointer; }
+    .vm-card:hover { transform: translateY(-6px); box-shadow: 0 20px 36px rgba(15, 23, 42, 0.12); border-color: #FDA4AF; }
+    .vm-img { position: relative; width: 100%; height: 205px; background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .vm-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
+    .vm-card:hover .vm-img img { transform: scale(1.05); }
+    .vm-badge-top { position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.92); backdrop-filter: blur(6px); padding: 4px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; color: #0F172A; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .vm-badge-verif { position: absolute; top: 10px; right: 10px; background: #ECFDF5; color: #059669; padding: 4px 9px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .vm-body { padding: 14px 16px 16px; }
+    .vm-title { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.04rem; font-weight: 800; color: #0F172A; margin: 0 0 6px; line-height: 1.25; }
+    .vm-price-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 10px; border-top: 1px solid #F1F5F9; }
+    .vm-price { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.18rem; font-weight: 800; color: #E11D48; }
+    .vm-pill-buy { background: linear-gradient(135deg, #FF385C 0%, #E11D48 100%); color: #FFFFFF; font-size: 0.76rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; box-shadow: 0 3px 0 #9F1239; }
+
     .vm-cmt { background: #F1F5F9; border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; font-size: 0.85rem; }
     .vm-user-pill { display: inline-flex; align-items: center; gap: 7px; background: #FFFFFF; border: 1px solid #E2E8F0; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; box-shadow: 0 3px 10px rgba(15,23,42,0.06); }
     .vm-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #E11D48; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; }
@@ -129,25 +151,27 @@ def _modal_producto(p, es_verif):
         st.markdown(f"{LT}div class='vm-cmt'{GT}{LT}b{GT}{escape(cm['Autor'])}{LT}/b{GT} · {LT}span style='font-size:0.72rem;color:#71717A;'{GT}{escape(cm['Fecha_Hora'])}{LT}/span{GT}{LT}br{GT}{escape(cm['Comentario'])}{LT}/div{GT}", unsafe_allow_html=True)
 
 
-def _pintar_card_vm(p, es_verif, pref):
+def _pintar_card_vm(item, verif, prefijo):
     LT, GT = chr(60), chr(62)
-    pid = p["ID"]
-    foto_uri = MP.obtener_data_uri_drive(p.get("Foto_URL", ""))
-    img_h = f"{LT}img src='{foto_uri}'{GT}" if foto_uri.startswith("data:") else f"{LT}span style='font-size:3rem;'{GT}🩺{LT}/span{GT}"
-    badge = f"{LT}span class='vm-verif'{GT}✅ Verificado{LT}/span{GT}" if es_verif else f"{LT}span class='vm-loc'{GT}⭐ Nuevo{LT}/span{GT}"
-    ubic = f"{p.get('Ciudad', '')}, {p.get('Pais', 'Colombia')}".strip(", ")
-    precio = MP.formatear_precio_pais(N._num(p.get("Precio", 0)), p.get("Pais", "Colombia"))
+    uri = MP.obtener_data_uri_drive(item.get("Foto_URL", ""))
+    img_h = f"{LT}img src='{uri}'{GT}" if uri.startswith("data:") else f"{LT}span style='font-size:3.2rem;'{GT}🩺{LT}/span{GT}"
+    badge_v = f"{LT}span class='vm-badge-verif'{GT}✅ Verificado{LT}/span{GT}" if verif else ""
+    pais_i = item.get("Pais", "Colombia")
+    ubi = escape(f"{item.get('Ciudad', '')}, {pais_i}".strip(", "))
+    precio = MP.formatear_precio_pais(N._num(item["Precio"]), pais_i)
     with st.container(border=True):
         st.markdown(
-            f"{LT}div class='vm-card'{GT}{LT}div class='vm-img'{GT}{img_h}{LT}/div{GT}"
+            f"{LT}div class='vm-card'{GT}"
+            f"{LT}div class='vm-img'{GT}{img_h}{LT}span class='vm-badge-top'{GT}📍 {ubi}{LT}/span{GT}{badge_v}{LT}/div{GT}"
             f"{LT}div class='vm-body'{GT}"
-            f"{LT}div style='display:flex;justify-content:space-between;align-items:center;'{GT}{LT}span class='vm-loc'{GT}📍 {escape(ubic)}{LT}/span{GT}{badge}{LT}/div{GT}"
-            f"{LT}div class='vm-title'{GT}{escape(p['Nombre'])}{LT}/div{GT}"
-            f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}{LT}div class='vm-cta'{GT}{LT}span{GT}Ver detalle y comprar{LT}/span{GT}{LT}span{GT}→{LT}/span{GT}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}",
+            f"{LT}div class='vm-title'{GT}{escape(item['Nombre'])}{LT}/div{GT}"
+            f"{LT}div style='font-size:0.78rem;color:#64748B;'{GT}🏪 {escape(item.get('Vendedor', 'VitalMarket'))}{LT}/div{GT}"
+            f"{LT}div class='vm-price-row'{GT}{LT}span class='vm-price'{GT}{precio}{LT}/span{GT}{LT}span class='vm-pill-buy'{GT}Comprar →{LT}/span{GT}{LT}/div{GT}"
+            f"{LT}/div{GT}{LT}/div{GT}",
             unsafe_allow_html=True,
         )
-        if st.button(" ", key=f"card_btn_{pref}_{pid}", use_container_width=True):
-            _modal_producto(p, es_verif)
+        if st.button("Ver", key=f"{prefijo}_{item['ID']}", use_container_width=True):
+            _ver_detalle_producto(item["ID"])
 
 
 def _render_vista_comprador():
@@ -637,8 +661,6 @@ def render_marketplace_publico():
         _render_mis_ordenes()
     elif nav_sel == "👤 Mi Cuenta":
         _render_acceso_cuenta()
-    elif nav_sel == "📞 Soporte":
-        modo = "soporte"
     elif nav_sel == "📞 Soporte":
         st.markdown("#### 📞 Soporte, Dudas y PQRS · VitalMarket by Geriatría OS")
         st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
