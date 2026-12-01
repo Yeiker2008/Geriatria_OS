@@ -248,7 +248,7 @@ def purgar_evidencia_familia(borrar_archivo=None):
         borrar_fotos(viejas["Archivo_ID"].tolist())
     if not hasattr(N, "reescribir_tabla"):
         raise RuntimeError("Falta añadir reescribir_tabla() a nucleo.py (ver GUIA.md, paso 3).")
-    N.reescribir_tabla("evidencia_familia", df[df["Fecha"] >= N.hoy().isoformat()])
+    _reescribir_tabla("evidencia_familia", df[df["Fecha"] >= N.hoy().isoformat()])
     return len(viejas)
 
 
@@ -492,11 +492,11 @@ def borrar_fotos(ids):
                 pass
     ft = N.leer("fotos", fresco=True)
     if not ft.empty and ft["ID"].isin(ids).any():
-        N.reescribir_tabla("fotos", ft[~ft["ID"].isin(ids)])
+        _reescribir_tabla("fotos", ft[~ft["ID"].isin(ids)])
     # `archivos` puede ser protegida (auditoría); si lo es, se deja el índice y solo se borra el contenido
     try:
         if ar["ID"].isin(ids).any():
-            N.reescribir_tabla("archivos", ar[~ar["ID"].isin(ids)])
+            _reescribir_tabla("archivos", ar[~ar["ID"].isin(ids)])
     except PermissionError:
         pass
 

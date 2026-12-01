@@ -214,7 +214,7 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
 
 def _asegurar_columnas_hoja(tabla, columnas_req):
     try:
-        sh = N._hoja_control()
+        sh = N._hoja()
         ws = sh.worksheet(tabla)
         headers = ws.row_values(1)
         faltan = [c for c in columnas_req if c not in headers]
@@ -644,3 +644,38 @@ def enriquecer_fechas_df(df, col="Fecha_Hora"):
     d["_Semana"] = d["Semana"] = fechas.dt.isocalendar().week.fillna(1).astype(int)
     d["_Dia"] = d["Dia"] = fechas.dt.day.fillna(N.hoy().day).astype(int)
     return d
+
+def generar_factura_cliente_pdf(orden, pais="Colombia"):
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    buf = BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(45, 790, f"COMPROBANTE DE COMPRA PROTEGIDA - VITALMARKET")
+    c.setFont("Helvetica", 10)
+    y = 760
+    for k in ["ID", "Fecha_Hora", "Producto", "Cantidad", "Comprador", "Pais", "Ciudad", "Direccion", "Total", "Estado", "Transportadora", "Guia"]:
+        c.drawString(45, y, f"{k}: {orden.get(k, '')}")
+        y -= 18
+    c.save()
+    return buf.getvalue()
+
+def generar_factura_liquidacion_vendedor_pdf(orden, vend, pais="Colombia"):
+    from io import BytesIO
+    from reportlab.pdfgen import canvas
+    buf = BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(45, 790, "COMPROBANTE DE LIQUIDACION - VITALMARKET ESCROW")
+    c.setFont("Helvetica", 10)
+    tot = float(N._num(orden.get("Total", 0)))
+    com = float(N._num(orden.get("Comision", round(tot * 0.08, 2))))
+    neto = max(0.0, tot - com)
+    filas = [("Orden", orden.get("ID", "")), ("Producto / Servicio", orden.get("Producto", "")),
+             ("Tienda / Profesional", vend.get("Nombre_Tienda", "")), ("Banco destino", f"{vend.get('Banco', '')} · {vend.get('Cuenta', '')}"),
+             ("Total pagado cliente", f"{tot:,.2f}"), ("Comision plataforma", f"-{com:,.2f}"), ("NETO TRANSFERIDO", f"{neto:,.2f}")]
+    y = 755
+    for k, v in filas:
+        c.drawString(45, y, f"{k}: {v}"); y -= 20
+    c.save()
+    return buf.getvalue()

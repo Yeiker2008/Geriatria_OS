@@ -1517,3 +1517,6 @@ def sincronizar_acudiente(cedula, nom_residente, nom_acudiente, correo_acudiente
                 "ID": nueva_id("DST"), "Correo": correo, "Area": "Acudientes",
                 "Nombre": ref, "Activo": "SI", "Creado": fmt_fh(), "Autor": autor or "Sistema",
             })
+
+def limpiar_cache():
+    st.cache_data.clear()
