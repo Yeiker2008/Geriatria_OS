@@ -430,7 +430,7 @@ def _render_acceso_cuenta():
                 b_info = next((x for x in bancos_p if x["nombre"] == st.session_state["reg_banco_sel"]), next(iter(bancos_p)))
                 with st.form("vm_v_reg", clear_on_submit=True):
                     from datetime import date as _dt
-                    foto_perfil = st.file_uploader("Foto de perfil o logo (opcional)", type=["png", "jpg", "jpeg", "webp"])
+                    foto_perfil = st.file_uploader("📸 Foto de perfil (rostro real obligatorio)", type=["png", "jpg", "jpeg", "webp"])
                     a, b = st.columns(2)
                     tit = a.text_input("Nombre completo")
                     n_t = b.text_input("Nombre de tienda (opcional)")
@@ -466,10 +466,15 @@ def _render_acceso_cuenta():
                             st.error("Completa nombre, documento y cuenta.")
                         else:
                             try:
-                                av_url = ""
-                                if foto_perfil:
-                                    bi, mm = MP.optimizar_imagen(foto_perfil, max_px=400)
-                                    av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
+                                if not foto_perfil:
+                                    st.error("📸 Debes subir una foto real de tu rostro para crear tu cuenta.")
+                                    st.stop()
+                                bi, mm = MP.optimizar_imagen(foto_perfil, max_px=400)
+                                ok_rostro, msg_r = MP.validar_rostro_ia(bi, mm)
+                                if not ok_rostro:
+                                    st.error(f"⛔ {msg_r}")
+                                    st.stop()
+                                av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
                                 cta_full = f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}"
                                 vid, _ = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, cta_full, pwd1, av_url)
                                 st.session_state.pop("reg_otp_ok", None)
@@ -509,8 +514,29 @@ def _render_estudio_vendedor():
     if not vend:
         _render_acceso_cuenta()
         return
-    st.markdown(f"#### 🏪 Mi Tienda: **{vend['Nombre_Tienda']}** · 📍 {vend.get('Ciudad', '')}, {vend.get('Pais', '')}")
-    st_v1, st_v2, st_v3, st_v4 = st.tabs(["➕ Publicar producto", "🖼️ Mis publicaciones", "📦 Mis ventas y envíos", "💳 Pagos y Facturas"])
+    b_azul = MP.BADGE_AZUL_SVG if vend.get("Nivel_Verificacion") == "Verificado" else ""
+    st.markdown(f"<h4>🏪 Mi Tienda: <b>{escape(vend['Nombre_Tienda'])}</b>{b_azul} · 📍 {escape(vend.get('Ciudad', ''))}</h4>", unsafe_allow_html=True)
+    st_v1, st_v2, st_v3, st_v4, st_v5 = st.tabs(["➕ Publicar", "🖼️ Publicaciones", "📦 Ventas", "💳 Facturas", "🔵 Insignia Azul"])
+    with st_v5:
+        if vend.get("Nivel_Verificacion") == "Verificado":
+            st.success("🔵 ¡Tu cuenta ya tiene la Insignia Azul Verificada activa!")
+        else:
+            ok_el, reqs = MP.evaluar_elegibilidad_verificacion(vend)
+            for lbl_r, ok_r in reqs:
+                st.write(f"{'✅' if ok_r else '⏳'} {lbl_r}")
+            if not ok_el:
+                st.info("Completa los requisitos anteriores para habilitar la solicitud de Insignia Azul.")
+            else:
+                sop_v = st.file_uploader("Sube tu Cédula y Diploma/Tarjeta (si prestas servicios de salud)", type=["png", "jpg", "jpeg", "webp"], key="vm_sop_v")
+                esp_v = st.text_input("Especialidad o actividad principal", placeholder="Ej: Enfermería Jefe / Insumos Geriátricos")
+                if st.button("🔵 Solicitar Insignia Azul Verificada", type="primary") and sop_v:
+                    bs, mms = MP.optimizar_imagen(sop_v, max_px=900)
+                    us = MP.subir_archivo_drive(bs, f"SOP_{vend['ID']}.jpg", mms, subcarpeta="Verificaciones")
+                    nota_aud = MP.auditar_soporte_interno(bs, mms, vend.get("Titular", ""), vend.get("Documento", ""))
+                    MP._asegurar_columnas_hoja("vendedores", ["Soporte_Verif_URL", "Especialidad", "Nota_Auditoria"])
+                    N.actualizar("vendedores", "ID", vend["ID"], {"Soporte_Verif_URL": us, "Especialidad": esp_v, "Nota_Auditoria": nota_aud, "Nivel_Verificacion": "En revisión"})
+                    MP.limpiar_cache_mk()
+                    st.success("✅ Solicitud enviada. Revisaremos tu soporte a la brevedad.")
     with st_v1:
         p_fotos = st.file_uploader("1. Selecciona fotos (vista previa compacta)", type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True, key="vm_fotos_prev")
         if p_fotos:

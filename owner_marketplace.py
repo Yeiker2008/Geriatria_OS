@@ -88,6 +88,14 @@ def render_owner_mk():
         if not vd.empty:
             U.tabla(vd[[c for c in ("ID", "Nombre_Tienda", "Titular", "Pais", "Ciudad", "Correo", "Cuenta_Pago", "Nivel_Verificacion", "Activo") if c in vd.columns]])
             sv = st.selectbox("Regular tienda", vd["ID"].tolist())
+            row_v = vd[vd["ID"] == sv].iloc[0].to_dict()
+            if row_v.get("Nota_Auditoria"):
+                st.info(f"🔎 Pre-análisis interno: {row_v['Nota_Auditoria']}")
+            c_img1, c_img2 = st.columns(2)
+            b_av = MP.obtener_bytes_drive(row_v.get("Doc_Verif_URL", ""))
+            b_sp = MP.obtener_bytes_drive(row_v.get("Soporte_Verif_URL", ""))
+            if b_av: c_img1.image(b_av, caption="Foto de perfil (Rostro)", width=180)
+            if b_sp: c_img2.image(b_sp, caption=f"Soporte ({row_v.get('Especialidad', 'General')})", width=260)
             ca, cb = st.columns(2)
             if ca.button("✅ Aprobar Sello Verificado", type="primary"):
                 N.actualizar("vendedores", "ID", sv, {"Nivel_Verificacion": "Verificado", "Activo": "SI"})

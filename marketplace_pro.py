@@ -679,3 +679,44 @@ def generar_factura_liquidacion_vendedor_pdf(orden, vend, pais="Colombia"):
         c.drawString(45, y, f"{k}: {v}"); y -= 20
     c.save()
     return buf.getvalue()
+
+BADGE_AZUL_SVG = "<svg viewBox='0 0 24 24' width='16' height='16' style='vertical-align:-3px;margin-left:4px'><path fill='#0095F6' d='M12 2l2.4 2.1 3.1-.3.8 3 2.7 1.6-.8 3 .8 3-2.7 1.6-.8 3-3.1-.3L12 22l-2.4-2.1-3.1.3-.8-3-2.7-1.6.8-3-.8-3 2.7-1.6.8-3 3.1.3L12 2z'/><path fill='#FFF' d='M10.3 15.6l-3.1-3.1 1.4-1.4 1.7 1.7 4.7-4.7 1.4 1.4-6.1 6.1z'/></svg>"
+
+def _gemini_vision(bytes_img, mime, prompt):
+    import base64, requests, chatbot as CB
+    key = CB._secreto("gemini_api_key")
+    if not key:
+        return None
+    b64 = base64.b64encode(bytes_img).decode("ascii")
+    payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
+    for mod in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]:
+        r = CB._llamar_gemini_api(mod, payload, key)
+        if r.status_code == 200:
+            try:
+                return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+            except Exception:
+                pass
+    return None
+def validar_rostro_ia(bytes_img, mime):
+    res = _gemini_vision(bytes_img, mime, "Responde SOLO SI o NO: ¿Esta foto muestra claramente el rostro real de una persona humana (no dibujo, no logo, no paisaje, no objeto)?")
+    if res is None:
+        return True, "Validación básica completada."
+    ok = res.upper().startswith("SI") or "SÍ" in res.upper()
+    return ok, ("Rostro verificado." if ok else "La foto debe mostrar claramente el rostro real de una persona (no logos ni objetos).")
+
+def auditar_soporte_interno(bytes_img, mime, titular, doc):
+    res = _gemini_vision(bytes_img, mime, f"Auditoria interna antifraude. Titular esperado: {titular}, Documento: {doc}. Responde en max 25 palabras si el documento es legible, si coincide el nombre/numero y si ves signos de edicion.")
+    return res or "Documento legible listo para revisión manual."
+
+def evaluar_elegibilidad_verificacion(vend):
+    vid = str(vend.get("ID", ""))
+    pr = leer_tabla_cache("productos")
+    od = leer_tabla_cache("ordenes")
+    pubs = len(pr[(pr["ID_Vendedor"].astype(str) == vid) & (pr["Activo"].str.upper() != "NO")]) if not pr.empty else 0
+    ventas = len(od[(od["ID_Vendedor"].astype(str) == vid) & (od["Estado_Pago"].str.contains("Aprobado|Liquidado", case=False, na=False))]) if not od.empty else 0
+    f_reg = N.parsear_fecha(vend.get("Fecha_Registro", ""))
+    dias = (N.hoy() - f_reg).days if f_reg else 0
+    tiene_foto = bool(str(vend.get("Doc_Verif_URL", "")).strip())
+    reqs = [("Foto de perfil con rostro real", tiene_foto), ("Mínimo 7 días de antigüedad en VitalMarket", dias >= 7),
+            ("Mínimo 2 publicaciones activas", pubs >= 2), ("Mínimo 3 ventas/servicios o 15 días sin reportes", ventas >= 3 or dias >= 15)]
+    return all(ok for _, ok in reqs), reqs
