@@ -312,7 +312,7 @@ def enviar_codigo_recuperacion(vendedor_row):
     codigo = "".join(_sec.choice("0123456789") for _ in range(6))
     st.session_state["mk_otp_data"] = {"id_vendedor": vendedor_row["ID"], "correo": vendedor_row["Correo"], "codigo": codigo}
     cuerpo = f"Hola {vendedor_row.get('Titular', '')},\n\nTu código de recuperación para VitalMarket by Geriatría OS es: {codigo}\n\nSi no solicitaste esto, ignora este correo."
-    ok = NT.enviar_correo(U.cfg(), vendedor_row["Correo"], "Código de recuperación · VitalMarket by Geriatría OS", cuerpo)
+    ok = NT.enviar_correo(U.cfg(), vendedor_row["Correo"], "Código de recuperación · VitalMarket by Geriatría OS", cuerpo, html=NT.html_codigo_otp(vendedor_row.get("Titular", ""), codigo, "restablecer tu contraseña"))
     return ok, codigo
 
 
@@ -721,3 +721,25 @@ def evaluar_elegibilidad_verificacion(vend):
     reqs = [("Foto de perfil con rostro real", tiene_foto), ("Mínimo 7 días de antigüedad en VitalMarket", dias >= 7),
             ("Mínimo 2 publicaciones activas", pubs >= 2), ("Mínimo 3 ventas/servicios o 15 días sin reportes", ventas >= 3 or dias >= 15)]
     return all(ok for _, ok in reqs), reqs
+
+def eliminar_archivo_drive(url_o_id):
+    fid = _extraer_file_id(url_o_id)
+    if not fid: return False
+    try:
+        N._drive().files().delete(fileId=fid).execute()
+        return True
+    except Exception:
+        return False
+
+def eliminar_cuenta_completa(vend):
+    vid = str(vend.get("ID", ""))
+    for col_f in ("Doc_Verif_URL", "Soporte_Verif_URL"):
+        eliminar_archivo_drive(vend.get(col_f, ""))
+    pr = N.leer("productos")
+    if not pr.empty and "ID_Vendedor" in pr.columns:
+        for r in pr[pr["ID_Vendedor"].astype(str) == vid].to_dict("records"):
+            eliminar_archivo_drive(r.get("Foto_URL", ""))
+            N.eliminar("productos", "ID", r["ID"])
+    N.eliminar("vendedores", "ID", vid)
+    limpiar_cache_mk()
+    return True

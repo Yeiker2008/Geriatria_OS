@@ -58,7 +58,7 @@ def _enviar_gmail_api(sub, usr, destino, raw_bytes):
     return True
 
 
-def enviar_correo(secretos, destino, asunto, cuerpo):
+def enviar_correo(secretos, destino, asunto, cuerpo, html=None):
     """Envía correo via STARTTLS (587), SSL (465) o Gmail API HTTPS (443)."""
     import streamlit as _st
     sec = secretos or {}
@@ -77,6 +77,8 @@ def enviar_correo(secretos, destino, asunto, cuerpo):
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = str(usr).strip(), str(destino).strip(), asunto
     m.set_content(cuerpo)
+    if html:
+        m.add_alternative(html, subtype='html')
     host = ".".join(["smtp", "gmail", "com"])
     ultimo_err = ""
 
@@ -114,3 +116,19 @@ def enviar_correo(secretos, destino, asunto, cuerpo):
 
     _st.session_state["_smtp_err"] = ultimo_err or "Verifica contraseña de aplicación Gmail."
     return False
+
+def html_codigo_otp(nombre, codigo, accion="verificar tu correo"):
+    cajas = "".join(f"<span style='display:inline-block;width:38px;height:46px;line-height:46px;margin:0 4px;background:#F0FDF4;border:2px solid #10B981;border-radius:10px;font-size:22px;font-weight:800;color:#065F46;font-family:monospace'>{d}</span>" for d in str(codigo))
+    return f"""<div style='max-width:520px;margin:auto;font-family:Arial,sans-serif;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;background:#FFFFFF'>
+    <div style='background:linear-gradient(135deg,#0F172A,#0D9488);padding:22px;text-align:center;color:#FFFFFF'>
+      <div style='font-size:20px;font-weight:800;letter-spacing:.5px'>🛡️ VitalMarket · Geriatría OS</div>
+      <div style='font-size:12px;opacity:.85;margin-top:4px'>Protección de Cuenta y Compra Segura</div></div>
+    <div style='padding:24px;color:#1E293B;line-height:1.6'>
+      <p style='margin-top:0'>Hola <b>{nombre or 'Usuario'}</b>,</p>
+      <p>Gracias por confiar en <b>VitalMarket by Geriatría OS</b>. Usa el siguiente código de seguridad para <b>{accion}</b>:</p>
+      <div style='text-align:center;margin:22px 0'>{cajas}</div>
+      <p style='font-size:13px;color:#475569;background:#F8FAFC;padding:12px;border-radius:10px;border-left:4px solid #0D9488'>
+      🔒 <b>Aviso de seguridad:</b> Este código es personal y expira pronto. Nuestro equipo <b>nunca</b> te lo pedirá por WhatsApp ni llamada. Si no solicitaste este código, <b>haz caso omiso de este mensaje</b>; tu cuenta permanece protegida.</p>
+      <hr style='border:none;border-top:1px solid #E2E8F0;margin:18px 0'>
+      <p style='font-size:12px;color:#64748B;margin-bottom:0'>¿Necesitas ayuda? Escríbenos a <a href='mailto:geriatriaos0@gmail.com' style='color:#0D9488'>geriatriaos0@gmail.com</a> · Soporte Oficial VitalMarket.</p>
+    </div></div>"""

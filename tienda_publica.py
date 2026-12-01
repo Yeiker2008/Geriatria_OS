@@ -354,6 +354,11 @@ def _render_mis_ordenes():
             st.rerun()
 
 
+def _input_otp_6_cuadros(prefijo):
+    st.markdown("<style>@keyframes otpPop{0%{transform:scale(.85);opacity:.4}100%{transform:scale(1);opacity:1}} div[data-testid='stTextInput'] input[maxlength='1']{text-align:center!important;font-size:1.35rem!important;font-weight:900!important;border:2px solid #10B981!important;border-radius:12px!important;box-shadow:0 4px 0 #A7F3D0!important;animation:otpPop .25s ease!important}</style>", unsafe_allow_html=True)
+    cols = st.columns(6)
+    return "".join(c.text_input(f"D{i+1}", max_chars=1, label_visibility="collapsed", key=f"{prefijo}_d{i}") for i, c in enumerate(cols))
+
 def _render_acceso_cuenta():
     LT, GT = chr(60), chr(62)
     _, col_c, _ = st.columns([0.55, 1.5, 0.55])
@@ -396,7 +401,7 @@ def _render_acceso_cuenta():
                         else:
                             import notificaciones as NT, secrets as _s
                             cod_r = "".join(_s.choice("0123456789") for _ in range(6))
-                            if NT.enviar_correo(U.cfg(), mail_pre.strip().lower(), "Código de verificación · VitalMarket", f"Tu código de 6 dígitos es: {cod_r}"):
+                            if NT.enviar_correo(U.cfg(), mail_pre.strip().lower(), "Código de verificación · VitalMarket", f"Tu código de 6 dígitos es: {cod_r}", html=NT.html_codigo_otp("", cod_r, "verificar tu correo y crear tu cuenta")):
                                 st.session_state["reg_otp_ok"] = {"mail": mail_pre.strip().lower(), "cod": cod_r, "validado": False}
                                 st.rerun()
                             else:
@@ -406,7 +411,8 @@ def _render_acceso_cuenta():
                 if not verif_ok:
                     st.info(f"📨 Enviamos un código de 6 dígitos a **{otp_reg['mail']}**")
                     c_in1, c_in2 = st.columns([1.6, 1])
-                    cod_ing = c_in1.text_input("Código de 6 dígitos", placeholder="123456", label_visibility="collapsed", key="cod_otp_step2")
+                    with c_in1:
+                        cod_ing = _input_otp_6_cuadros("otp_reg")
                     if c_in2.button("✅ Verificar", type="primary", use_container_width=True, key="btn_val_otp2"):
                         if cod_ing.strip() == otp_reg["cod"]:
                             st.session_state["reg_otp_ok"]["validado"] = True
@@ -497,7 +503,8 @@ def _render_acceso_cuenta():
                 otp_d = st.session_state.get("mk_otp_data")
                 if otp_d:
                     with st.form("form_otp_reset"):
-                        c_in = st.text_input("Código de 6 dígitos")
+                        st.caption("Ingresa el código de 6 dígitos enviado a tu correo:")
+                        c_in = _input_otp_6_cuadros("otp_rst")
                         np1 = st.text_input("Nueva contraseña", type="password")
                         np2 = st.text_input("Repite contraseña", type="password")
                         if st.form_submit_button("Restablecer contraseña", type="primary", use_container_width=True):
@@ -516,7 +523,40 @@ def _render_estudio_vendedor():
         return
     b_azul = MP.BADGE_AZUL_SVG if vend.get("Nivel_Verificacion") == "Verificado" else ""
     st.markdown(f"<h4>🏪 Mi Tienda: <b>{escape(vend['Nombre_Tienda'])}</b>{b_azul} · 📍 {escape(vend.get('Ciudad', ''))}</h4>", unsafe_allow_html=True)
-    st_v1, st_v2, st_v3, st_v4, st_v5 = st.tabs(["➕ Publicar", "🖼️ Publicaciones", "📦 Ventas", "💳 Facturas", "🔵 Insignia Azul"])
+    st_v1, st_v2, st_v3, st_v4, st_v5, st_v6 = st.tabs(["➕ Publicar", "🖼️ Publicaciones", "📦 Ventas", "💳 Facturas", "🔵 Insignia Azul", "⚙️ Cuenta"])
+    with st_v6:
+        st.markdown("##### ⚙️ Privacidad y Eliminación de Cuenta")
+        paso_del = st.session_state.get("vm_del_step", 0)
+        if paso_del == 0:
+            st.info("😢 **¿Estás pensando en irte?** Si eliminas tu cuenta perderás tu historial de compras protegidas, tu reputación y tus publicaciones activas.")
+            c_p1, c_p2 = st.columns(2)
+            if c_p1.button("⏸️ Pausar mi tienda temporalmente", type="primary", use_container_width=True):
+                N.actualizar("vendedores", "ID", vend["ID"], {"Activo": "NO"}); MP.limpiar_cache_mk()
+                st.success("✅ Tu tienda quedó en pausa. Nadie verá tus productos hasta que regreses.")
+            if c_p2.button("Continuar con eliminación definitiva →", use_container_width=True):
+                st.session_state["vm_del_step"] = 1; st.rerun()
+        elif paso_del == 1:
+            st.warning("⚠️ **Filtro de seguridad:** Cuéntanos por qué te vas para ayudarnos a mejorar:")
+            mot = st.selectbox("Motivo principal", ["Ya no vendo insumos ni servicios", "Preocupación por privacidad de datos", "Prefiero otra plataforma", "Otro motivo"])
+            od_c = MP.leer_tabla_cache("ordenes")
+            act_o = od_c[(od_c.get("ID_Vendedor", "") == vend["ID"]) & (~od_c.get("Estado", "").str.contains("Liquidado|Cancelado", case=False, na=False))] if not od_c.empty else od_c
+            if not act_o.empty:
+                st.error("⛔ Tienes órdenes en custodia sin liquidar. Debes finalizarlas antes de borrar tu cuenta.")
+            elif st.button("Entiendo lo que perderé, ir al paso final →", type="primary"):
+                st.session_state["vm_del_step"] = 2; st.rerun()
+            if st.button("← Cancelar y conservar mi cuenta"):
+                st.session_state["vm_del_step"] = 0; st.rerun()
+        else:
+            st.error("🚨 **Paso final irreversible:** Se borrarán definitivamente tu cuenta, tus publicaciones y **todas tus fotos y documentos en Google Drive**.")
+            pwd_del = st.text_input("Confirma tu contraseña actual", type="password", key="vm_del_pwd")
+            txt_del = st.text_input("Escribe exactamente: ELIMINAR MI CUENTA", key="vm_del_txt")
+            if st.button("🗑️ ELIMINAR MI CUENTA Y ARCHIVOS PARA SIEMPRE", type="primary"):
+                if txt_del.strip() == "ELIMINAR MI CUENTA" and MP._verificar_pwd(pwd_del, vend.get("Password_Hash", "")):
+                    MP.eliminar_cuenta_completa(vend)
+                    st.session_state.pop("vendedor_auth", None); st.session_state.pop("vm_del_step", None)
+                    st.success("✅ Tu cuenta y todos tus archivos en Drive fueron eliminados."); st.rerun()
+                else:
+                    st.error("❌ Contraseña incorrecta o frase de confirmación inválida.")
     with st_v5:
         if vend.get("Nivel_Verificacion") == "Verificado":
             st.success("🔵 ¡Tu cuenta ya tiene la Insignia Azul Verificada activa!")
