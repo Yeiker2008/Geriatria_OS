@@ -522,6 +522,46 @@ BANCOS_POR_PAIS = {
 }
 
 
+_PAIS_EN = {"Colombia": "Colombia", "México": "Mexico", "Estados Unidos": "United States", "España": "Spain", "Ecuador": "Ecuador", "Perú": "Peru", "Chile": "Chile"}
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def _ciudades_estado_intl(pais_en, estado):
+    import requests
+    u = "https://" + "countriesnow.space/api/v0.1/countries/state/cities"
+    r = requests.post(u, json={"country": pais_en, "state": estado}, timeout=6)
+    return sorted(r.json().get("data", [])) if r.status_code == 200 else []
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def regiones_pais(pais):
+    import requests
+    base = GEOGRAFIA_MONEDA.get(pais, GEOGRAFIA_MONEDA["Colombia"])["regiones"]
+    if pais == "Colombia":
+        try:
+            u = "https://" + "www.datos.gov.co/resource/xdk5-pm3f.json?$limit=2000"
+            r = requests.get(u, timeout=8)
+            if r.status_code == 200:
+                out = {"Bogotá D.C.": ["Bogotá"]}
+                for row in r.json():
+                    dep = str(row.get("departamento", "")).strip().title()
+                    mun = str(row.get("municipio", "")).strip().title()
+                    if dep and mun and "Bogot" not in dep:
+                        out.setdefault(dep, set()).add(mun)
+                return {d: sorted(list(m)) for d, m in sorted(out.items())}
+        except Exception:
+            pass
+        return base
+    try:
+        p_en = _PAIS_EN.get(pais, pais)
+        u = "https://" + "countriesnow.space/api/v0.1/countries/states"
+        r = requests.post(u, json={"country": p_en}, timeout=8)
+        if r.status_code == 200:
+            ests = [s.get("name", "").strip() for s in r.json().get("data", {}).get("states", []) if s.get("name")]
+            if ests:
+                return {e: _ciudades_estado_intl(p_en, e) or [e] for e in sorted(ests)}
+    except Exception:
+        pass
+    return base
+
 def bancos_de_pais(pais):
     return BANCOS_POR_PAIS.get(pais, [
         {"id": "PayPal", "icon": "🔵", "nombre": "PayPal", "color": "#003087", "placeholder": "Correo de PayPal"},
