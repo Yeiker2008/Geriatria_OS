@@ -664,9 +664,8 @@ def render_marketplace_publico():
     if not usr:
         tabs_top.append(("cuenta", "👤 Entrar"))
 
-    st.session_state.setdefault("vm_sec_act", sec_q)
-    if "sec" in st.query_params:
-        st.session_state["vm_sec_act"] = st.query_params["sec"]
+    if "vm_sec_act" not in st.session_state:
+        st.session_state["vm_sec_act"] = sec_q
     sec_q = st.session_state["vm_sec_act"]
 
     if usr:
