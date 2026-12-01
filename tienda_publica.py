@@ -159,19 +159,18 @@ def _pintar_card_vm(item, verif, prefijo):
     pais_i = item.get("Pais", "Colombia")
     ubi = escape(f"{item.get('Ciudad', '')}, {pais_i}".strip(", "))
     precio = MP.formatear_precio_pais(N._num(item["Precio"]), pais_i)
-    with st.container(border=True):
-        st.markdown(
-            f"{LT}div class='vm-card'{GT}"
-            f"{LT}div class='vm-img'{GT}{img_h}{LT}span class='vm-badge-top'{GT}📍 {ubi}{LT}/span{GT}{badge_v}{LT}/div{GT}"
-            f"{LT}div class='vm-body'{GT}"
-            f"{LT}div class='vm-title'{GT}{escape(item['Nombre'])}{LT}/div{GT}"
-            f"{LT}div style='font-size:0.78rem;color:#64748B;'{GT}🏪 {escape(item.get('Vendedor', 'VitalMarket'))}{LT}/div{GT}"
-            f"{LT}div class='vm-price-row'{GT}{LT}span class='vm-price'{GT}{precio}{LT}/span{GT}{LT}span class='vm-pill-buy'{GT}Comprar →{LT}/span{GT}{LT}/div{GT}"
-            f"{LT}/div{GT}{LT}/div{GT}",
-            unsafe_allow_html=True,
-        )
-        if st.button("Ver", key=f"{prefijo}_{item['ID']}", use_container_width=True):
-            _ver_detalle_producto(item["ID"])
+    st.markdown(
+        f"{LT}div class='vm-card' style='margin-bottom:8px;'{GT}"
+        f"{LT}div class='vm-img'{GT}{img_h}{LT}span class='vm-badge-top'{GT}📍 {ubi}{LT}/span{GT}{badge_v}{LT}/div{GT}"
+        f"{LT}div class='vm-body'{GT}"
+        f"{LT}div class='vm-title'{GT}{escape(item['Nombre'])}{LT}/div{GT}"
+        f"{LT}div style='font-size:0.78rem;color:#64748B;margin-bottom:6px;'{GT}🏪 {escape(item.get('Vendedor', 'VitalMarket'))}{LT}/div{GT}"
+        f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}"
+        f"{LT}/div{GT}{LT}/div{GT}",
+        unsafe_allow_html=True,
+    )
+    if st.button("🛍️ Ver y comprar", key=f"{prefijo}_{item['ID']}", type="primary", use_container_width=True):
+        _ver_detalle_producto(item["ID"])
 
 
 def _render_vista_comprador():
@@ -653,7 +652,14 @@ def render_marketplace_publico():
     if st.session_state.get("vm_modo") == "cuenta" and not usr:
         st.session_state["vm_nav_radio"] = "👤 Mi Cuenta"
         st.session_state.pop("vm_modo", None)
-    nav_sel = st.segmented_control("Navegación", opciones_nav, default=st.session_state.get("vm_nav_radio", "✨ Para ti"), label_visibility="collapsed", key="vm_nav_radio") or "✨ Para ti"
+    nav_sel = st.session_state.setdefault("vm_nav_radio", "✨ Para ti")
+    if nav_sel not in opciones_nav:
+        nav_sel = "✨ Para ti"
+    ncols = st.columns(len(opciones_nav))
+    for inav, op_n in enumerate(opciones_nav):
+        if ncols[inav].button(op_n, type="primary" if nav_sel == op_n else "secondary", use_container_width=True, key=f"nav3d_{inav}"):
+            st.session_state["vm_nav_radio"] = op_n
+            st.rerun()
 
     if nav_sel == "✨ Para ti":
         _render_vista_comprador()
