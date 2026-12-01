@@ -79,6 +79,15 @@ def _inyectar_tema_vitalmarket():
     .vm-price { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.18rem; font-weight: 800; color: #E11D48; }
     .vm-pill-buy { background: linear-gradient(135deg, #FF385C 0%, #E11D48 100%); color: #FFFFFF; font-size: 0.76rem; font-weight: 700; padding: 6px 12px; border-radius: 999px; box-shadow: 0 3px 0 #9F1239; }
 
+    
+    .vm-bar-scroll { display: flex; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 4px 2px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .vm-bar-scroll::-webkit-scrollbar { display: none; }
+    .vm-coin { display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; white-space: nowrap; text-decoration: none !important; color: #334155 !important; background: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%); border: 1px solid #CBD5E1; box-shadow: 0 3px 0 #CBD5E1, 0 5px 10px rgba(15,23,42,0.06); transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .vm-coin:hover { transform: translateY(-2px); color: #0F172A !important; }
+    .vm-coin.act { background: linear-gradient(145deg, #FF385C 0%, #E11D48 100%) !important; color: #FFFFFF !important; border-color: #BE123C !important; box-shadow: 0 4px 0 #9F1239, 0 8px 18px rgba(225, 29, 72, 0.3) !important; transform: translateY(-2px); }
+    .vm-cat-pill { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 999px; font-weight: 600; font-size: 0.79rem; white-space: nowrap; text-decoration: none !important; color: #475569 !important; background: #FFFFFF; border: 1px solid #E2E8F0; box-shadow: 0 2px 0 #E2E8F0; transition: all 0.16s ease; }
+    .vm-cat-pill.act { background: #0F172A !important; color: #FFFFFF !important; border-color: #0F172A !important; box-shadow: 0 3px 0 #334155 !important; }
+
     .vm-cmt { background: #F1F5F9; border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; font-size: 0.85rem; }
     .vm-user-pill { display: inline-flex; align-items: center; gap: 7px; background: #FFFFFF; border: 1px solid #E2E8F0; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; box-shadow: 0 3px 10px rgba(15,23,42,0.06); }
     .vm-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #E11D48; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; }
@@ -186,9 +195,13 @@ def _render_vista_comprador():
     b1, b2 = st.columns([3.2, 1])
     q_busq = b1.text_input("Buscar", value=st.session_state.get("vm_q_val", ""), placeholder="🔍 Buscar en VitalMarket (pañales, silla, Ensure...)", label_visibility="collapsed", key="vm_q_in")
     st.session_state["vm_q_val"] = q_busq
-    cat_sel = st.segmented_control("Categoría", ["✨ Para ti", "🩲 Pañales", "🦽 Movilidad", "🩺 Salud", "🧴 Aseo", "🥗 Alimentación"], default="✨ Para ti", label_visibility="collapsed", key="vm_cat_tk") or "✨ Para ti"
-    mapa_c = {"✨ Para ti": "Todas", "🩲 Pañales": "Pañales", "🦽 Movilidad": "Movilidad", "🩺 Salud": "Salud", "🧴 Aseo": "Aseo", "🥗 Alimentación": "Alimentación"}
-    q_cat = mapa_c.get(cat_sel, "Todas")
+    LT, GT = chr(60), chr(62)
+    cats_list = [("Todas", "✨ Para ti"), ("Pañales", "🩲 Pañales"), ("Movilidad", "🦽 Movilidad"), ("Salud", "🩺 Salud"), ("Aseo", "🧴 Aseo"), ("Alimentación", "🥗 Nutrición")]
+    q_cat = st.query_params.get("cat", "Todas")
+    if q_cat not in dict(cats_list):
+        q_cat = "Todas"
+    pills_c = "".join(f"{LT}a href='?sec=parati&cat={k}' target='_self' class='vm-cat-pill {'act' if q_cat==k else ''}'{GT}{lbl}{LT}/a{GT}" for k, lbl in cats_list)
+    st.markdown(f"{LT}div class='vm-bar-scroll'{GT}{pills_c}{LT}/div{GT}", unsafe_allow_html=True)
 
     with b2.popover("🎛️ Filtros", use_container_width=True):
         q_pais = st.selectbox("🌎 País", ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys()), key="vm_pais")
@@ -631,35 +644,34 @@ def render_marketplace_publico():
     LT, GT = chr(60), chr(62)
     usr = st.session_state.get("vendedor_auth")
 
-    c_logo, c_usr = st.columns([2.2, 1.3])
-    c_logo.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}", unsafe_allow_html=True)
+    sec_q = st.query_params.get("sec", "parati")
+    if st.session_state.get("vm_modo") == "cuenta" and not usr:
+        sec_q = "cuenta"
+        st.session_state.pop("vm_modo", None)
+
+    tabs_top = [("parati", "✨ Para ti"), ("compras", "📦 Mis Compras"), ("tienda", "🏪 Mi Tienda"), ("soporte", "📞 Soporte")]
     if not usr:
-        if c_usr.button("👤 Entrar / Crear cuenta", type="primary", use_container_width=True):
-            st.session_state["vm_nav_radio"] = "👤 Mi Cuenta"
-            st.rerun()
-    else:
+        tabs_top.append(("cuenta", "👤 Entrar"))
+
+    coins_html = "".join(f"{LT}a href='?sec={k}' target='_self' class='vm-coin {'act' if sec_q==k else ''}'{GT}{lbl}{LT}/a{GT}" for k, lbl in tabs_top)
+
+    if usr:
         av_uri = MP.obtener_data_uri_drive(usr.get("Doc_Verif_URL", ""))
         ini = escape((usr.get("Titular") or usr.get("Nombre_Tienda") or "U")[:1].upper())
-        av_html = f"{LT}img src='{av_uri}' class='vm-avatar'{GT}" if av_uri.startswith("data:") else f"{LT}span class='vm-avatar'{GT}{ini}{LT}/span{GT}"
-        u1, u2 = c_usr.columns([1.6, 1])
-        u1.markdown(f"{LT}div class='vm-user-pill'{GT}{av_html}{escape((usr.get('Titular') or usr.get('Nombre_Tienda'))[:11])}{LT}/div{GT}", unsafe_allow_html=True)
-        if u2.button("Salir", key="vm_logout_top", use_container_width=True):
+        av_h = f"{LT}img src='{av_uri}' class='vm-avatar'{GT}" if av_uri.startswith("data:") else f"{LT}span class='vm-avatar'{GT}{ini}{LT}/span{GT}"
+        c_l, c_r = st.columns([3, 1])
+        c_l.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}", unsafe_allow_html=True)
+        if c_r.button(f"Salir ({(usr.get('Titular') or usr.get('Nombre_Tienda'))[:9]})", key="vm_out_1l", use_container_width=True):
             st.session_state.pop("vendedor_auth", None)
-            st.session_state["vm_nav_radio"] = "✨ Para ti"
+            st.query_params["sec"] = "parati"
             st.rerun()
+    else:
+        st.markdown(f"{LT}div class='vm-brand' style='margin-bottom:4px;'{GT}VitalMarket{LT}/div{GT}", unsafe_allow_html=True)
 
-    opciones_nav = ["✨ Para ti", "📦 Mis Compras", "🏪 Mi Tienda", "📞 Soporte"] + (["👤 Mi Cuenta"] if not usr else [])
-    if st.session_state.get("vm_modo") == "cuenta" and not usr:
-        st.session_state["vm_nav_radio"] = "👤 Mi Cuenta"
-        st.session_state.pop("vm_modo", None)
-    nav_sel = st.session_state.setdefault("vm_nav_radio", "✨ Para ti")
-    if nav_sel not in opciones_nav:
-        nav_sel = "✨ Para ti"
-    ncols = st.columns(len(opciones_nav))
-    for inav, op_n in enumerate(opciones_nav):
-        if ncols[inav].button(op_n, type="primary" if nav_sel == op_n else "secondary", use_container_width=True, key=f"nav3d_{inav}"):
-            st.session_state["vm_nav_radio"] = op_n
-            st.rerun()
+    st.markdown(f"{LT}div class='vm-bar-scroll'{GT}{coins_html}{LT}/div{GT}", unsafe_allow_html=True)
+
+    mapa_sec = {"parati": "✨ Para ti", "compras": "📦 Mis Compras", "tienda": "🏪 Mi Tienda", "soporte": "📞 Soporte", "cuenta": "👤 Mi Cuenta"}
+    nav_sel = mapa_sec.get(sec_q, "✨ Para ti")
 
     if nav_sel == "✨ Para ti":
         _render_vista_comprador()
