@@ -179,7 +179,7 @@ def _pintar_card_vm(item, verif, prefijo):
         unsafe_allow_html=True,
     )
     if st.button("🛍️ Ver y comprar", key=f"{prefijo}_{item['ID']}", type="primary", use_container_width=True):
-        _modal_producto(item["ID"])
+        _modal_producto(item, verif)
 
 
 def _render_vista_comprador():
