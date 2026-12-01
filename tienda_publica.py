@@ -14,33 +14,34 @@ def _inyectar_tema_vitalmarket():
     LT, GT = chr(60), chr(62)
     css = """
     @import url('https://googleapis.com');
-    html, body, .stApp { background-color: #FAF8F5 !important; font-family: 'Plus Jakarta Sans', sans-serif !important; color: #18181B !important; }
+    html, body, .stApp { background-color: #F8FAFC !important; font-family: 'Inter', sans-serif !important; color: #0F172A !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
     div[data-testid="InputInstructions"] { display: none !important; }
-    .block-container { padding-top: 1.1rem !important; max-width: 1120px !important; }
-    .vm-brand { font-family: 'Outfit', sans-serif !important; font-size: 1.45rem; font-weight: 800; background: linear-gradient(135deg, #FF385C 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.1; }
-    div[data-testid="stRadio"] > div[role="radiogroup"] { flex-direction: row !important; flex-wrap: nowrap !important; overflow-x: auto !important; gap: 6px !important; padding-bottom: 4px !important; scrollbar-width: none !important; }
-    div[data-testid="stRadio"] > div[role="radiogroup"]::-webkit-scrollbar { display: none !important; }
-    div[data-testid="stRadio"] label { background: #FFFFFF !important; border: 1px solid #E4E4E7 !important; border-radius: 999px !important; padding: 6px 14px !important; white-space: nowrap !important; font-size: 0.82rem !important; font-weight: 700 !important; cursor: pointer !important; margin: 0 !important; }
-    div[data-testid="stRadio"] label:has(input:checked) { background: #18181B !important; color: #FFFFFF !important; border-color: #18181B !important; }
-    div[data-testid="stRadio"] label > div:first-child { display: none !important; }
-    .stButton > button { border-radius: 999px !important; font-weight: 700 !important; font-size: 0.82rem !important; }
-    .stButton > button[kind="primary"] { background: linear-gradient(135deg, #FF385C 0%, #E11D48 100%) !important; color: #FFFFFF !important; border: none !important; }
-    .vm-card { background: #FFFFFF; border-radius: 18px; overflow: hidden; border: 1px solid #F4F4F5; box-shadow: 0 4px 14px rgba(24, 24, 27, 0.04); }
-    .vm-img { width: 100%; height: 175px; background: #F4F4F5; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .block-container { padding-top: 1rem !important; max-width: 1140px !important; }
+    .vm-brand { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.5rem; font-weight: 800; background: linear-gradient(135deg, #E11D48 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.2; }
+    div[data-testid="stSegmentedControl"] { background: #F1F5F9 !important; padding: 4px !important; border-radius: 14px !important; }
+    div[data-testid="stSegmentedControl"] button { border-radius: 10px !important; font-weight: 600 !important; font-size: 0.84rem !important; border: none !important; }
+    div[data-testid="stSegmentedControl"] button[aria-selected="true"] { background: #FFFFFF !important; color: #0F172A !important; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important; }
+    .stButton > button { border-radius: 12px !important; font-weight: 600 !important; font-size: 0.85rem !important; border: 1px solid #E2E8F0 !important; background: #FFFFFF !important; color: #0F172A !important; transition: all 0.18s ease !important; }
+    .stButton > button:hover { border-color: #CBD5E1 !important; background: #F8FAFC !important; transform: translateY(-1px) !important; }
+    .stButton > button[kind="primary"] { background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important; color: #FFFFFF !important; border: none !important; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25) !important; }
+    .vm-card { background: #FFFFFF; border-radius: 18px; overflow: hidden; border: 1px solid #E2E8F0; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); transition: all 0.2s ease; cursor: pointer; }
+    .vm-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.09); border-color: #FDA4AF; }
+    .vm-img { width: 100%; height: 185px; background: #F1F5F9; overflow: hidden; display: flex; align-items: center; justify-content: center; }
     .vm-img img { width: 100%; height: 100%; object-fit: cover; }
-    .vm-body { padding: 10px 12px; }
-    .vm-loc { font-size: 0.72rem; color: #71717A; font-weight: 600; }
+    .vm-body { padding: 12px 14px 14px; }
+    .vm-loc { font-size: 0.73rem; color: #64748B; font-weight: 500; }
     .vm-verif { background: #ECFDF5; color: #059669; font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-    .vm-title { font-family: 'Outfit', sans-serif !important; font-size: 0.95rem; font-weight: 700; color: #18181B; margin: 4px 0 2px; }
-    .vm-price { font-family: 'Outfit', sans-serif !important; font-size: 1.08rem; font-weight: 800; color: #E11D48; }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) { position: relative !important; border: none !important; padding: 0 !important; background: transparent !important; border-radius: 18px !important; }
+    .vm-title { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 0.98rem; font-weight: 700; color: #0F172A; margin: 5px 0 3px; }
+    .vm-price { font-family: 'Plus Jakarta Sans', sans-serif !important; font-size: 1.12rem; font-weight: 800; color: #E11D48; }
+    .vm-cta { margin-top: 8px; font-size: 0.78rem; font-weight: 700; color: #E11D48; display: flex; align-items: center; justify-content: space-between; }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) { position: relative !important; border: none !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] { position: absolute !important; inset: 0 !important; z-index: 20 !important; margin: 0 !important; }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] > button { width: 100% !important; height: 100% !important; opacity: 0 !important; cursor: pointer !important; }
-    .vm-cmt { background: #F4F4F5; border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; font-size: 0.85rem; }
-    .vm-user-pill { display: inline-flex; align-items: center; gap: 6px; background: #FFFFFF; border: 1px solid #E4E4E7; padding: 4px 10px 4px 5px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; }
-    .vm-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #FF385C; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; }
-    @media (max-width: 768px) { .block-container { padding: 0.75rem 0.7rem 4rem !important; } .vm-img { height: 160px !important; } }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] > button { width: 100% !important; height: 100% !important; opacity: 0 !important; border: none !important; background: transparent !important; cursor: pointer !important; }
+    .vm-cmt { background: #F1F5F9; border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; font-size: 0.85rem; }
+    .vm-user-pill { display: inline-flex; align-items: center; gap: 7px; background: #FFFFFF; border: 1px solid #E2E8F0; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 600; font-size: 0.8rem; }
+    .vm-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #E11D48; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; }
+    @media (max-width: 768px) { .block-container { padding: 0.7rem 0.65rem 4rem !important; } .vm-img { height: 165px !important; } }
     """
     st.markdown(f"{LT}style{GT}{css}{LT}/style{GT}", unsafe_allow_html=True)
 
@@ -123,7 +124,7 @@ def _pintar_card_vm(p, es_verif, pref):
             f"{LT}div class='vm-body'{GT}"
             f"{LT}div style='display:flex;justify-content:space-between;align-items:center;'{GT}{LT}span class='vm-loc'{GT}📍 {escape(ubic)}{LT}/span{GT}{badge}{LT}/div{GT}"
             f"{LT}div class='vm-title'{GT}{escape(p['Nombre'])}{LT}/div{GT}"
-            f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}",
+            f"{LT}div class='vm-price'{GT}{precio}{LT}/div{GT}{LT}div class='vm-cta'{GT}{LT}span{GT}Ver detalle y comprar{LT}/span{GT}{LT}span{GT}→{LT}/span{GT}{LT}/div{GT}{LT}/div{GT}{LT}/div{GT}",
             unsafe_allow_html=True,
         )
         if st.button(" ", key=f"card_btn_{pref}_{pid}", use_container_width=True):
@@ -143,7 +144,7 @@ def _render_vista_comprador():
     b1, b2 = st.columns([3.2, 1])
     q_busq = b1.text_input("Buscar", value=st.session_state.get("vm_q_val", ""), placeholder="🔍 Buscar en VitalMarket (pañales, silla, Ensure...)", label_visibility="collapsed", key="vm_q_in")
     st.session_state["vm_q_val"] = q_busq
-    cat_sel = st.radio("Categoría", ["✨ Para ti", "🩲 Pañales", "🦽 Movilidad", "🩺 Salud", "🧴 Aseo", "🥗 Alimentación"], horizontal=True, label_visibility="collapsed", key="vm_cat_tk")
+    cat_sel = st.segmented_control("Categoría", ["✨ Para ti", "🩲 Pañales", "🦽 Movilidad", "🩺 Salud", "🧴 Aseo", "🥗 Alimentación"], default="✨ Para ti", label_visibility="collapsed", key="vm_cat_tk") or "✨ Para ti"
     mapa_c = {"✨ Para ti": "Todas", "🩲 Pañales": "Pañales", "🦽 Movilidad": "Movilidad", "🩺 Salud": "Salud", "🧴 Aseo": "Aseo", "🥗 Alimentación": "Alimentación"}
     q_cat = mapa_c.get(cat_sel, "Todas")
 
@@ -588,7 +589,7 @@ def render_marketplace_publico():
     if st.session_state.get("vm_modo") == "cuenta" and not usr:
         st.session_state["vm_nav_radio"] = "👤 Mi Cuenta"
         st.session_state.pop("vm_modo", None)
-    nav_sel = st.radio("Navegación", opciones_nav, horizontal=True, label_visibility="collapsed", key="vm_nav_radio")
+    nav_sel = st.segmented_control("Navegación", opciones_nav, default=st.session_state.get("vm_nav_radio", "✨ Para ti"), label_visibility="collapsed", key="vm_nav_radio") or "✨ Para ti"
 
     if nav_sel == "✨ Para ti":
         _render_vista_comprador()
@@ -598,7 +599,7 @@ def render_marketplace_publico():
         _render_acceso_cuenta()
     elif nav_sel == "📞 Soporte":
         modo = "soporte"
-    if nav_sel == "📞 Soporte":
+    elif nav_sel == "📞 Soporte":
         st.markdown("#### 📞 Soporte, Dudas y PQRS · VitalMarket by Geriatría OS")
         st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
         s1, s2 = st.columns(2)
