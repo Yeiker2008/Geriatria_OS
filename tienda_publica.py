@@ -17,44 +17,30 @@ def _inyectar_tema_vitalmarket():
     html, body, .stApp { background-color: #FAF8F5 !important; font-family: 'Plus Jakarta Sans', sans-serif !important; color: #18181B !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
     div[data-testid="InputInstructions"] { display: none !important; }
-    .stButton > button { border-radius: 999px !important; font-weight: 700 !important; transition: all 0.2s ease !important; border: 1px solid #E4E4E7 !important; }
-    .stButton > button[kind="primary"] { background: linear-gradient(135deg, #FF385C 0%, #E11D48 100%) !important; color: #FFFFFF !important; border: none !important; box-shadow: 0 6px 18px rgba(225, 29, 72, 0.26) !important; }
-    .stButton > button[kind="primary"]:hover { transform: translateY(-2px) !important; box-shadow: 0 10px 24px rgba(225, 29, 72, 0.36) !important; }
-    .vm-brand { font-family: 'Outfit', sans-serif !important; font-size: 1.75rem; font-weight: 800; background: linear-gradient(135deg, #FF385C 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.1; }
-    .vm-sub { font-size: 0.7rem; font-weight: 700; color: #71717A; letter-spacing: 0.05em; }
-    .vm-hero { background: linear-gradient(125deg, #18181B 0%, #27272A 48%, #BE123C 100%); color: #FFFFFF; padding: 26px 28px; border-radius: 26px; margin-bottom: 18px; box-shadow: 0 14px 36px rgba(24, 24, 27, 0.14); }
-    .vm-card { background: #FFFFFF; border-radius: 22px; overflow: hidden; border: 1px solid #F4F4F5; box-shadow: 0 6px 20px rgba(24, 24, 27, 0.05); transition: transform 0.22s ease, box-shadow 0.22s ease; }
-    .vm-card:hover { transform: translateY(-5px); box-shadow: 0 16px 32px rgba(255, 56, 92, 0.14); }
-    .vm-img { width: 100%; height: 215px; background: #F4F4F5; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .block-container { padding-top: 1.1rem !important; max-width: 1120px !important; }
+    .vm-brand { font-family: 'Outfit', sans-serif !important; font-size: 1.45rem; font-weight: 800; background: linear-gradient(135deg, #FF385C 0%, #F97316 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.03em; line-height: 1.1; }
+    div[data-testid="stRadio"] > div[role="radiogroup"] { flex-direction: row !important; flex-wrap: nowrap !important; overflow-x: auto !important; gap: 6px !important; padding-bottom: 4px !important; scrollbar-width: none !important; }
+    div[data-testid="stRadio"] > div[role="radiogroup"]::-webkit-scrollbar { display: none !important; }
+    div[data-testid="stRadio"] label { background: #FFFFFF !important; border: 1px solid #E4E4E7 !important; border-radius: 999px !important; padding: 6px 14px !important; white-space: nowrap !important; font-size: 0.82rem !important; font-weight: 700 !important; cursor: pointer !important; margin: 0 !important; }
+    div[data-testid="stRadio"] label:has(input:checked) { background: #18181B !important; color: #FFFFFF !important; border-color: #18181B !important; }
+    div[data-testid="stRadio"] label > div:first-child { display: none !important; }
+    .stButton > button { border-radius: 999px !important; font-weight: 700 !important; font-size: 0.82rem !important; }
+    .stButton > button[kind="primary"] { background: linear-gradient(135deg, #FF385C 0%, #E11D48 100%) !important; color: #FFFFFF !important; border: none !important; }
+    .vm-card { background: #FFFFFF; border-radius: 18px; overflow: hidden; border: 1px solid #F4F4F5; box-shadow: 0 4px 14px rgba(24, 24, 27, 0.04); }
+    .vm-img { width: 100%; height: 175px; background: #F4F4F5; overflow: hidden; display: flex; align-items: center; justify-content: center; }
     .vm-img img { width: 100%; height: 100%; object-fit: cover; }
-    .vm-body { padding: 14px 16px; }
-    .vm-loc { font-size: 0.75rem; color: #71717A; font-weight: 600; }
-    .vm-verif { background: #ECFDF5; color: #059669; font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
-    .vm-title { font-family: 'Outfit', sans-serif !important; font-size: 1.05rem; font-weight: 700; color: #18181B; margin: 5px 0 4px; }
-    .vm-price { font-family: 'Outfit', sans-serif !important; font-size: 1.25rem; font-weight: 800; color: #E11D48; }
-    div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) { position: relative !important; border: none !important; padding: 0 !important; background: transparent !important; border-radius: 22px !important; }
+    .vm-body { padding: 10px 12px; }
+    .vm-loc { font-size: 0.72rem; color: #71717A; font-weight: 600; }
+    .vm-verif { background: #ECFDF5; color: #059669; font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .vm-title { font-family: 'Outfit', sans-serif !important; font-size: 0.95rem; font-weight: 700; color: #18181B; margin: 4px 0 2px; }
+    .vm-price { font-family: 'Outfit', sans-serif !important; font-size: 1.08rem; font-weight: 800; color: #E11D48; }
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) { position: relative !important; border: none !important; padding: 0 !important; background: transparent !important; border-radius: 18px !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] { position: absolute !important; inset: 0 !important; z-index: 20 !important; margin: 0 !important; }
     div[data-testid="stVerticalBlockBorderWrapper"]:has(.vm-card) div[data-testid="stButton"] > button { width: 100% !important; height: 100% !important; opacity: 0 !important; cursor: pointer !important; }
-    
-    @media (max-width: 768px) {
-        .block-container { padding: 0.9rem 0.85rem 4.5rem !important; }
-        .vm-hero { padding: 18px 16px !important; border-radius: 20px !important; }
-        .vm-img { height: 185px !important; }
-        .stButton > button { padding: 0.55rem 0.9rem !important; font-size: 0.86rem !important; min-height: 44px !important; }
-    }
-
-    
-    div[data-testid="stMetricValue"] { font-size: 1.15rem !important; font-weight: 800 !important; }
-    div[data-testid="stMetricLabel"] { font-size: 0.76rem !important; }
-    .vm-hero { padding: 18px 22px !important; border-radius: 20px !important; margin-bottom: 12px !important; }
-    .vm-img { height: 175px !important; }
-    .vm-body { padding: 11px 13px !important; }
-    .vm-title { font-size: 0.96rem !important; }
-    .vm-price { font-size: 1.08rem !important; }
-
-    .vm-cmt { background: #F4F4F5; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
-    .vm-user-pill { display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; border: 1px solid #E4E4E7; padding: 5px 12px 5px 6px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
-    .vm-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #FF385C; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800; }
+    .vm-cmt { background: #F4F4F5; border-radius: 12px; padding: 8px 10px; margin-bottom: 6px; font-size: 0.85rem; }
+    .vm-user-pill { display: inline-flex; align-items: center; gap: 6px; background: #FFFFFF; border: 1px solid #E4E4E7; padding: 4px 10px 4px 5px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; }
+    .vm-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #FF385C; color: #FFF; display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 800; }
+    @media (max-width: 768px) { .block-container { padding: 0.75rem 0.7rem 4rem !important; } .vm-img { height: 160px !important; } }
     """
     st.markdown(f"{LT}style{GT}{css}{LT}/style{GT}", unsafe_allow_html=True)
 
@@ -145,58 +131,25 @@ def _pintar_card_vm(p, es_verif, pref):
 
 
 def _render_vista_comprador():
-    LT, GT = chr(60), chr(62)
     if "orden_creada_mk" in st.session_state:
         oc = st.session_state["orden_creada_mk"]
         tot_fmt = MP.formatear_precio_pais(oc["total"], oc.get("pais", "Colombia"))
-        st.success(f"✅ Orden **{oc['id']}** generada por **{tot_fmt}** ({oc['producto']}). Ve a **📦 Mis Compras** para elegir tu banco y subir el comprobante.")
-        if st.button("Ir a pagar mi orden en 📦 Mis Compras", type="primary"):
+        st.success(f"✅ Orden **{oc['id']}** creada por **{tot_fmt}**. Ve a **📦 Mis Compras** para subir tu comprobante.")
+        if st.button("Ir a 📦 Mis Compras", type="primary"):
             st.session_state.pop("orden_creada_mk")
-            st.session_state["vm_modo"] = "ordenes"
+            st.session_state["vm_nav_radio"] = "📦 Mis Compras"
             st.rerun()
 
-    st.markdown(
-        f"{LT}div class='vm-hero'{GT}"
-        f"{LT}div style='font-size:0.74rem;font-weight:800;letter-spacing:0.08em;opacity:0.9;margin-bottom:6px;'{GT}VITALMARKET · POWERED BY GERIATRÍA OS{LT}/div{GT}"
-        f"{LT}div style='font-size:1.6rem;font-weight:800;line-height:1.18;'{GT}Todo para el cuidado, movilidad y bienestar en un solo lugar{LT}/div{GT}"
-        f"{LT}div style='font-size:0.88rem;opacity:0.88;margin-top:6px;'{GT}Explora libremente · Compra protegida en custodia hasta recibir tu pedido.{LT}/div{GT}"
-        f"{LT}/div{GT}",
-        unsafe_allow_html=True,
-    )
-
-    LT, GT = chr(60), chr(62)
-    st.markdown(
-        f"{LT}div style='display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;'{GT}"
-        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#18181B;'{GT}🛡️ Pago en Custodia{LT}/div{GT}"
-        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#059669;'{GT}✅ Tiendas Verificadas{LT}/div{GT}"
-        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#2563EB;'{GT}🚚 Envío con Guía{LT}/div{GT}"
-        f"{LT}div style='background:#FFFFFF;border:1px solid #F4F4F5;border-radius:14px;padding:9px 10px;text-align:center;font-size:0.76rem;font-weight:700;color:#E11D48;'{GT}💬 Asistente IA 24/7{LT}/div{GT}"
-        f"{LT}/div{GT}",
-        unsafe_allow_html=True,
-    )
-    cats_bar = [("✨ Todo", "Todas"), ("🩲 Pañales", "Pañales"), ("🦽 Movilidad", "Movilidad"), ("🩺 Salud", "Salud"), ("🧴 Aseo", "Aseo"), ("🥗 Nutrición", "Alimentación")]
-    cat_act = st.session_state.setdefault("vm_cat_pill", "Todas")
-    ccols = st.columns(len(cats_bar))
-    for ic, (lbl_c, val_c) in enumerate(cats_bar):
-        if ccols[ic].button(lbl_c, type="primary" if cat_act == val_c else "secondary", use_container_width=True, key=f"cpill_{ic}"):
-            st.session_state["vm_cat_pill"] = val_c
-            st.rerun()
-
-    c1, c2, c3, c4 = st.columns([2.1, 1.1, 1.1, 1.1])
-    q_busq = c1.text_input("🔍 Buscar en VitalMarket", value=st.session_state.get("vm_q_val", ""), placeholder="Ej: Pañales, silla de ruedas, Ensure...", key="vm_q_in")
+    b1, b2 = st.columns([3.2, 1])
+    q_busq = b1.text_input("Buscar", value=st.session_state.get("vm_q_val", ""), placeholder="🔍 Buscar en VitalMarket (pañales, silla, Ensure...)", label_visibility="collapsed", key="vm_q_in")
     st.session_state["vm_q_val"] = q_busq
-    q_pais = c2.selectbox("🌎 País", ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys()), key="vm_pais")
-    q_ubi = c3.text_input("📍 Municipio / Ciudad", placeholder="Ej: Bogotá, Medellín...", key="vm_ubi")
-    lista_c = ["Todas", "Pañales", "Movilidad", "Salud", "Aseo", "Alimentación", "Otro"]
-    q_cat = c4.selectbox("🏷️ Categoría", lista_c, index=lista_c.index(st.session_state.get("vm_cat_pill", "Todas")) if st.session_state.get("vm_cat_pill", "Todas") in lista_c else 0, key="vm_cat")
+    cat_sel = st.radio("Categoría", ["✨ Para ti", "🩲 Pañales", "🦽 Movilidad", "🩺 Salud", "🧴 Aseo", "🥗 Alimentación"], horizontal=True, label_visibility="collapsed", key="vm_cat_tk")
+    mapa_c = {"✨ Para ti": "Todas", "🩲 Pañales": "Pañales", "🦽 Movilidad": "Movilidad", "🩺 Salud": "Salud", "🧴 Aseo": "Aseo", "🥗 Alimentación": "Alimentación"}
+    q_cat = mapa_c.get(cat_sel, "Todas")
 
-    sugs = MP.sugerencias_busqueda(q_busq)
-    if sugs:
-        scols = st.columns(len(sugs))
-        for i, sg in enumerate(sugs):
-            if scols[i].button(f"🔎 {sg}", key=f"vm_sg_{i}", use_container_width=True):
-                st.session_state["vm_q_val"] = sg
-                st.rerun()
+    with b2.popover("🎛️ Filtros", use_container_width=True):
+        q_pais = st.selectbox("🌎 País", ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys()), key="vm_pais")
+        q_ubi = st.text_input("📍 Ciudad / Municipio", placeholder="Ej: Bogotá...", key="vm_ubi")
 
     pr = MP.leer_tabla_cache("productos")
     pr = pr[(pr["Activo"].str.upper() != "NO") & (pr["Stock"].map(N._num) > 0)] if not pr.empty else pr
@@ -205,6 +158,7 @@ def _render_vista_comprador():
     if pr.empty:
         st.info("Aún no hay productos publicados en VitalMarket.")
         return
+
     df_f = pr.copy()
     if q_cat != "Todas":
         df_f = df_f[df_f["Categoria"] == q_cat]
@@ -216,17 +170,15 @@ def _render_vista_comprador():
     if q_ubi.strip():
         u = q_ubi.strip()
         df_f = df_f[df_f.get("Ciudad", df_f["Nombre"]).str.contains(u, case=False, na=False)]
-    if not q_busq.strip() and not q_ubi.strip() and q_cat == "Todas" and q_pais == "Todos":
-        st.markdown("#### ✨ Para ti · Recomendados y Verificados")
-        pt_cols = st.columns(3)
-        for idx, item in enumerate(df_f.head(3).to_dict("records")):
-            with pt_cols[idx % 3]:
-                _pintar_card_vm(item, item.get("ID_Vendedor") in vends_verif, "pt")
-        st.markdown("#### 🛍️ Explorar publicaciones")
+
+    if df_f.empty:
+        st.info("No hay publicaciones que coincidan con tu búsqueda.")
+        return
+
     cols = st.columns(3)
     for idx, item in enumerate(df_f.to_dict("records")):
         with cols[idx % 3]:
-            _pintar_card_vm(item, item.get("ID_Vendedor") in vends_verif, "all")
+            _pintar_card_vm(item, item.get("ID_Vendedor") in vends_verif, "tk")
 
 
 def _render_mis_ordenes():
@@ -613,47 +565,40 @@ def _render_estudio_vendedor():
 def render_marketplace_publico():
     _inyectar_tema_vitalmarket()
     LT, GT = chr(60), chr(62)
-    modo = st.session_state.setdefault("vm_modo", "comprar")
     usr = st.session_state.get("vendedor_auth")
 
-    # Barra superior estilo GitHub / Mi Claro con botones y perfil arriba a la derecha
-    c_logo, c_n1, c_n2, c_n3, c_n4, c_usr = st.columns([1.75, 0.9, 1.0, 0.9, 0.9, 1.35])
-    c_logo.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}{LT}div class='vm-sub'{GT}POWERED BY GERIATRÍA OS{LT}/div{GT}", unsafe_allow_html=True)
-    if c_n1.button("✨ Explorar", type="primary" if modo == "comprar" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "comprar"
-        st.rerun()
-    if c_n2.button("📦 Mis Compras", type="primary" if modo == "ordenes" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "ordenes"
-        st.rerun()
-    if c_n3.button("🏪 Mi Tienda", type="primary" if modo == "vendedor" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "vendedor"
-        st.rerun()
-    if c_n4.button("📞 Soporte", type="primary" if modo == "soporte" else "secondary", use_container_width=True):
-        st.session_state["vm_modo"] = "soporte"
-        st.rerun()
-
+    c_logo, c_usr = st.columns([2.2, 1.3])
+    c_logo.markdown(f"{LT}div class='vm-brand'{GT}VitalMarket{LT}/div{GT}", unsafe_allow_html=True)
     if not usr:
-        if c_usr.button("👤 Entrar / Crear cuenta", type="primary" if modo == "cuenta" else "secondary", use_container_width=True):
-            st.session_state["vm_modo"] = "cuenta"
+        if c_usr.button("👤 Entrar / Crear cuenta", type="primary", use_container_width=True):
+            st.session_state["vm_nav_radio"] = "👤 Mi Cuenta"
             st.rerun()
     else:
         av_uri = MP.obtener_data_uri_drive(usr.get("Doc_Verif_URL", ""))
         ini = escape((usr.get("Titular") or usr.get("Nombre_Tienda") or "U")[:1].upper())
         av_html = f"{LT}img src='{av_uri}' class='vm-avatar'{GT}" if av_uri.startswith("data:") else f"{LT}span class='vm-avatar'{GT}{ini}{LT}/span{GT}"
-        c_usr.markdown(f"{LT}div class='vm-user-pill'{GT}{av_html}{escape((usr.get('Titular') or usr.get('Nombre_Tienda'))[:14])}{LT}/div{GT}", unsafe_allow_html=True)
-        if c_usr.button("Salir", key="vm_logout_top", use_container_width=True):
+        u1, u2 = c_usr.columns([1.6, 1])
+        u1.markdown(f"{LT}div class='vm-user-pill'{GT}{av_html}{escape((usr.get('Titular') or usr.get('Nombre_Tienda'))[:11])}{LT}/div{GT}", unsafe_allow_html=True)
+        if u2.button("Salir", key="vm_logout_top", use_container_width=True):
             st.session_state.pop("vendedor_auth", None)
-            st.session_state["vm_modo"] = "comprar"
+            st.session_state["vm_nav_radio"] = "✨ Para ti"
             st.rerun()
 
-    st.markdown("---")
-    if modo == "comprar":
+    opciones_nav = ["✨ Para ti", "📦 Mis Compras", "🏪 Mi Tienda", "📞 Soporte"] + (["👤 Mi Cuenta"] if not usr else [])
+    if st.session_state.get("vm_modo") == "cuenta" and not usr:
+        st.session_state["vm_nav_radio"] = "👤 Mi Cuenta"
+        st.session_state.pop("vm_modo", None)
+    nav_sel = st.radio("Navegación", opciones_nav, horizontal=True, label_visibility="collapsed", key="vm_nav_radio")
+
+    if nav_sel == "✨ Para ti":
         _render_vista_comprador()
-    elif modo == "ordenes":
+    elif nav_sel == "📦 Mis Compras":
         _render_mis_ordenes()
-    elif modo == "cuenta":
+    elif nav_sel == "👤 Mi Cuenta":
         _render_acceso_cuenta()
-    elif modo == "soporte":
+    elif nav_sel == "📞 Soporte":
+        modo = "soporte"
+    if nav_sel == "📞 Soporte":
         st.markdown("#### 📞 Soporte, Dudas y PQRS · VitalMarket by Geriatría OS")
         st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
         s1, s2 = st.columns(2)
