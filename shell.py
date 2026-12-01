@@ -290,6 +290,8 @@ def marca_login(subtitulo="Gestión geriátrica inteligente"):
 # ══════════════════════════════════════════════════════════════
 _SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Owner": "👑"}
 
+_SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Owner": "👑"}
+
 def cabecera(pagina_txt, marca, alias, rol, conectado):
     st_cls, st_txt = ("ok", "Conectado") if conectado else ("crit", "Modo local")
     st.markdown(
@@ -300,13 +302,12 @@ def cabecera(pagina_txt, marca, alias, rol, conectado):
         f"<span class='gh-pill {st_cls}'><i></i><span>{st_txt}</span></span>"
         f"<a class='gos-pill3d sub' href='?salir=1' target='_self' style='margin-left:6px;padding:5px 10px'>🚪 Salir</a></div></div>",
         unsafe_allow_html=True)
-
 def barra_navegacion_3d(secciones, actual):
     sec_act = next((s for s, items in secciones.items() if any(k == actual for k, _, _ in items)), next(iter(secciones), "Inicio"))
     html_s = "<div class='gos-rail'>"
     for s, items in secciones.items():
         if not items: continue
-        k0 = next(iter(items))[0]
+        k0 = next(iter(items))
         cls = "gos-pill3d act" if s == sec_act else "gos-pill3d"
         html_s += f"<a class='{cls}' href='?p={k0}' target='_self'>{_SEC_ICO.get(s, '📌')} {escape(s)}</a>"
     html_s += "</div>"
