@@ -522,42 +522,27 @@ BANCOS_POR_PAIS = {
 }
 
 
-_PAIS_EN = {"Colombia": "Colombia", "México": "Mexico", "Estados Unidos": "United States", "España": "Spain", "Ecuador": "Ecuador", "Perú": "Peru", "Chile": "Chile"}
-
-@st.cache_data(ttl=86400, show_spinner=False)
-def _ciudades_estado_intl(pais_en, estado):
-    import requests
-    u = "https://" + "countriesnow.space/api/v0.1/countries/state/cities"
-    r = requests.post(u, json={"country": pais_en, "state": estado}, timeout=6)
-    return sorted(r.json().get("data", [])) if r.status_code == 200 else []
+_ISO_PAIS = {"Colombia": "CO", "México": "MX", "Estados Unidos": "US", "España": "ES", "Ecuador": "EC", "Perú": "PE", "Chile": "CL"}
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def regiones_pais(pais):
-    import requests
     base = GEOGRAFIA_MONEDA.get(pais, GEOGRAFIA_MONEDA["Colombia"])["regiones"]
-    if pais == "Colombia":
-        try:
-            u = "https://" + "www.datos.gov.co/resource/xdk5-pm3f.json?$limit=2000"
-            r = requests.get(u, timeout=8)
-            if r.status_code == 200:
-                out = {"Bogotá D.C.": ["Bogotá"]}
-                for row in r.json():
-                    dep = str(row.get("departamento", "")).strip().title()
-                    mun = str(row.get("municipio", "")).strip().title()
-                    if dep and mun and "Bogot" not in dep:
-                        out.setdefault(dep, set()).add(mun)
-                return {d: sorted(list(m)) for d, m in sorted(out.items())}
-        except Exception:
-            pass
-        return base
     try:
-        p_en = _PAIS_EN.get(pais, pais)
-        u = "https://" + "countriesnow.space/api/v0.1/countries/states"
-        r = requests.post(u, json={"country": p_en}, timeout=8)
-        if r.status_code == 200:
-            ests = [s.get("name", "").strip() for s in r.json().get("data", {}).get("states", []) if s.get("name")]
-            if ests:
-                return {e: _ciudades_estado_intl(p_en, e) or [e] for e in sorted(ests)}
+        import geonamescache
+        gc = geonamescache.GeonamesCache()
+        iso = _ISO_PAIS.get(pais, "CO")
+        ests = gc.get_us_states() if iso == "US" else {v["code"]: v for v in gc.get_admin1_divisions().values() if v.get("countrycode") == iso}
+        cod_a_nom = {}
+        for k, v in ests.items():
+            c_adm = k if iso == "US" else str(v.get("code", "")).split(".")[-1]
+            cod_a_nom[c_adm] = v.get("name", c_adm)
+        out = {}
+        for c in gc.get_cities().values():
+            if c.get("countrycode") == iso:
+                dep = cod_a_nom.get(str(c.get("admin1code", "")), "General")
+                out.setdefault(dep, set()).add(c.get("name", ""))
+        if out:
+            return {d: sorted(list(m)) for d, m in sorted(out.items())}
     except Exception:
         pass
     return base
