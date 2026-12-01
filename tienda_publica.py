@@ -207,8 +207,13 @@ def _render_vista_comprador():
     q_cat = st.query_params.get("cat", "Todas")
     if q_cat not in dict(cats_list):
         q_cat = "Todas"
-    pills_c = "".join(f"{LT}a href='?sec=parati&mundo={mundo}&cat={k}' target='_self' class='vm-cat-pill {'act' if q_cat==k else ''}'{GT}{lbl}{LT}/a{GT}" for k, lbl in cats_list)
-    st.markdown(f"{LT}div class='vm-bar-scroll'{GT}{pills_c}{LT}/div{GT}", unsafe_allow_html=True)
+    q_cat = st.session_state.setdefault("vm_cat_act", q_cat)
+    if q_cat not in dict(cats_list):
+        q_cat = "Todas"; st.session_state["vm_cat_act"] = "Todas"
+    ccols = st.columns(len(cats_list))
+    for cc, (k, lbl) in zip(ccols, cats_list):
+        if cc.button(lbl, key=f"vm_c_{mundo}_{k}", type="primary" if q_cat == k else "secondary", use_container_width=True):
+            st.session_state["vm_cat_act"] = k; st.rerun()
 
     with b2.popover("🎛️ Filtros", use_container_width=True):
         q_pais = st.selectbox("🌎 País", ["Todos"] + list(MP.GEOGRAFIA_MONEDA.keys()), key="vm_pais")
@@ -358,10 +363,18 @@ def _input_otp_6_cuadros(prefijo):
     st.markdown("<style>@keyframes otpPop{0%{transform:scale(.85);opacity:.4}100%{transform:scale(1);opacity:1}} div[data-testid='stTextInput'] input[maxlength='1']{text-align:center!important;font-size:1.35rem!important;font-weight:900!important;border:2px solid #10B981!important;border-radius:12px!important;box-shadow:0 4px 0 #A7F3D0!important;animation:otpPop .25s ease!important}</style>", unsafe_allow_html=True)
     cols = st.columns(6)
     return "".join(c.text_input(f"D{i+1}", max_chars=1, label_visibility="collapsed", key=f"{prefijo}_d{i}") for i, c in enumerate(cols))
+    import streamlit.components.v1 as _cmp
+    _cmp.html("<script>const ins=[...window.parent.document.querySelectorAll('input[maxlength=\"1\"]')];ins.forEach((el,i)=>{el.oninput=()=>{if(el.value&&ins[i+1])ins[i+1].focus();};el.onkeydown=(e)=>{if(e.key==='Backspace'&&!el.value&&ins[i-1])ins[i-1].focus();};});</script>", height=0)
 
 def _render_acceso_cuenta():
     LT, GT = chr(60), chr(62)
     _, col_c, _ = st.columns([0.55, 1.5, 0.55])
+    if st.session_state.get("vendedor_auth"):
+        va = st.session_state["vendedor_auth"]
+        st.success(f"✅ Sesión activa como **{va.get('Titular') or va.get('Nombre_Tienda')}** ({va.get('Correo', '')})")
+        if st.button("🏪 Ir a Mi Tienda / Perfil", type="primary"):
+            st.session_state["vm_sec_act"] = "tienda"; st.rerun()
+        return
     with col_c:
         with st.container(border=True):
             st.markdown(
@@ -434,6 +447,10 @@ def _render_acceso_cuenta():
                         st.session_state["reg_banco_sel"] = bit["nombre"]
                         st.rerun()
                 b_info = next((x for x in bancos_p if x["nombre"] == st.session_state["reg_banco_sel"]), next(iter(bancos_p)))
+                g1, g2 = st.columns(2)
+                dep_sel = g1.selectbox("Departamento / Estado", list(info_p["regiones"].keys()), key="reg_dep_dyn")
+                mun_sel = g2.selectbox("Ciudad / Municipio", info_p["regiones"][dep_sel], key="reg_mun_dyn")
+                act_reg = st.radio("¿Qué vas a hacer en VitalMarket?", ["🛒 Comprar", "🏪 Vender Productos", "👩‍⚕️ Prestador de Servicios"], horizontal=True, key="reg_act_dyn")
                 with st.form("vm_v_reg", clear_on_submit=True):
                     from datetime import date as _dt
                     foto_perfil = st.file_uploader("📸 Foto de perfil (rostro real obligatorio)", type=["png", "jpg", "jpeg", "webp"])
@@ -441,9 +458,7 @@ def _render_acceso_cuenta():
                     tit = a.text_input("Nombre completo")
                     n_t = b.text_input("Nombre de tienda (opcional)")
                     f_nac = st.date_input("Fecha de nacimiento", value=_dt(1995, 1, 1), min_value=_dt(1920, 1, 1), max_value=_dt.today())
-                    c, d = st.columns(2)
-                    dep_sel = c.selectbox("Departamento / Estado", list(info_p["regiones"].keys()))
-                    mun_sel = d.selectbox("Ciudad / Municipio", info_p["regiones"][dep_sel])
+                    st.caption(f"📍 Ubicación: **{mun_sel}, {dep_sel} ({p_sel})**")
                     INDICATIVOS = {"Colombia": "🇨🇴 +57", "México": "🇲🇽 +52", "Estados Unidos": "🇺🇸 +1", "España": "🇪🇸 +34", "Ecuador": "🇪🇨 +593", "Perú": "🇵🇪 +51", "Chile": "🇨🇱 +56"}
                     lista_ind = list(INDICATIVOS.values())
                     def_ind = INDICATIVOS.get(p_sel, "🇨🇴 +57")
@@ -483,6 +498,7 @@ def _render_acceso_cuenta():
                                 av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
                                 cta_full = f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}"
                                 vid, _ = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, cta_full, pwd1, av_url)
+                                st.session_state["vm_pub_tipo"] = "Servicio" if "Servicios" in act_reg else "Producto"
                                 st.session_state.pop("reg_otp_ok", None)
                                 st.success(f"🎉 ¡Cuenta creada ({vid})! Ya puedes iniciar sesión.")
                             except Exception as ex:

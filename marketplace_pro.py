@@ -112,7 +112,7 @@ def registrar_vendedor(nombre_tienda, titular, documento, pais, ciudad, correo, 
     if not df.empty and (df["Correo"].str.lower() == correo.strip().lower()).any():
         raise ValueError("Ya existe una cuenta de vendedor con este correo.")
     vid = N.nueva_id("VD")
-    verif_estado = "Verificado" if doc_verif_url else "Basico"
+    verif_estado = "Basico"
     N.agregar("vendedores", {
         "ID": vid,
         "Nombre_Tienda": nombre_tienda.strip(),
@@ -683,29 +683,37 @@ def generar_factura_liquidacion_vendedor_pdf(orden, vend, pais="Colombia"):
 BADGE_AZUL_SVG = "<svg viewBox='0 0 24 24' width='16' height='16' style='vertical-align:-3px;margin-left:4px'><path fill='#0095F6' d='M12 2l2.4 2.1 3.1-.3.8 3 2.7 1.6-.8 3 .8 3-2.7 1.6-.8 3-3.1-.3L12 22l-2.4-2.1-3.1.3-.8-3-2.7-1.6.8-3-.8-3 2.7-1.6.8-3 3.1.3L12 2z'/><path fill='#FFF' d='M10.3 15.6l-3.1-3.1 1.4-1.4 1.7 1.7 4.7-4.7 1.4 1.4-6.1 6.1z'/></svg>"
 
 def _gemini_vision(bytes_img, mime, prompt):
-    import base64, requests, chatbot as CB
+    import base64, chatbot as CB
     key = CB._secreto("gemini_api_key")
     if not key:
-        return None
+        return None, "NO_API_KEY"
     b64 = base64.b64encode(bytes_img).decode("ascii")
     payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": b64}}]}]}
+    ult_err = "NO_RESPONSE"
     for mod in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]:
         r = CB._llamar_gemini_api(mod, payload, key)
         if r.status_code == 200:
             try:
-                return r.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-            except Exception:
-                pass
-    return None
+                c0 = next(iter(r.json().get("candidates", [])))
+                p0 = next(iter(c0.get("content", {}).get("parts", [])))
+                return p0.get("text", "").strip(), ""
+            except Exception as ex:
+                ult_err = f"PARSE:{type(ex).__name__}"
+        else:
+            ult_err = f"HTTP_{r.status_code}"
+    return None, ult_err
 def validar_rostro_ia(bytes_img, mime):
-    res = _gemini_vision(bytes_img, mime, "Responde SOLO SI o NO: ¿Esta foto muestra claramente el rostro real de una persona humana (no dibujo, no logo, no paisaje, no objeto)?")
+    import uuid
+    res, err = _gemini_vision(bytes_img, mime, "Responde SOLO SI o NO: ¿Esta foto muestra claramente el rostro real de una persona humana (no dibujo, no logo, no paisaje, no objeto)?")
     if res is None:
-        return True, "Validación básica completada."
+        cod = f"ERR-FACE-{uuid.uuid4().hex[:5].upper()}"
+        N.log("VITALMARKET", cod, f"Fallo verificacion visual: {err}")
+        return False, f"En este momento no pudimos validar la foto de perfil. Código: {cod}"
     ok = res.upper().startswith("SI") or "SÍ" in res.upper()
     return ok, ("Rostro verificado." if ok else "La foto debe mostrar claramente el rostro real de una persona (no logos ni objetos).")
 
 def auditar_soporte_interno(bytes_img, mime, titular, doc):
-    res = _gemini_vision(bytes_img, mime, f"Auditoria interna antifraude. Titular esperado: {titular}, Documento: {doc}. Responde en max 25 palabras si el documento es legible, si coincide el nombre/numero y si ves signos de edicion.")
+    res, _ = _gemini_vision(bytes_img, mime, f"Auditoria interna antifraude. Titular esperado: {titular}, Documento: {doc}. Responde en max 25 palabras si el documento es legible, si coincide el nombre/numero y si ves signos de edicion.")
     return res or "Documento legible listo para revisión manual."
 
 def evaluar_elegibilidad_verificacion(vend):
@@ -732,14 +740,18 @@ def eliminar_archivo_drive(url_o_id):
         return False
 
 def eliminar_cuenta_completa(vend):
-    vid = str(vend.get("ID", ""))
+    vid = str(vend.get("ID", "")).strip()
+    t_nom = str(vend.get("Nombre_Tienda", "")).strip().lower()
     for col_f in ("Doc_Verif_URL", "Soporte_Verif_URL"):
         eliminar_archivo_drive(vend.get(col_f, ""))
     pr = N.leer("productos")
-    if not pr.empty and "ID_Vendedor" in pr.columns:
-        for r in pr[pr["ID_Vendedor"].astype(str) == vid].to_dict("records"):
-            eliminar_archivo_drive(r.get("Foto_URL", ""))
-            N.eliminar("productos", "ID", r["ID"])
-    N.eliminar("vendedores", "ID", vid)
+    if not pr.empty:
+        for r in pr.to_dict("records"):
+            if (vid and str(r.get("ID_Vendedor", "")).strip() == vid) or (t_nom and str(r.get("Vendedor", "")).strip().lower() == t_nom):
+                eliminar_archivo_drive(r.get("Foto_URL", ""))
+                N.eliminar("productos", "ID", r["ID"])
+    if vid:
+        N.eliminar("vendedores", "ID", vid)
     limpiar_cache_mk()
+    N.limpiar_cache()
     return True
