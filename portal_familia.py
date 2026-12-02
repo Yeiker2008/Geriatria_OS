@@ -124,27 +124,27 @@ def render_vinculo_familiar():
 
     with t1:
         st.markdown("#### 🩺 Controles Clínicos, Signos y Glucosa en Sangre")
-        vit = N.leer("vitales")
+        vit = N.leer("signos_vitales")
         vr = vit[vit["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not vit.empty and "Cedula" in vit.columns else pd.DataFrame()
         if vr.empty:
             st.info("Aún no hay toma de signos vitales o glucometría registrada hoy.")
         else:
             u_v = vr.iloc[0].to_dict()
             k1, k2, k3, k4, k5 = st.columns(5)
-            k1.metric("Presión Arterial", u_v.get("Presion", "—"), "mmHg")
-            k2.metric("Frecuencia Cardíaca", f"{u_v.get('Pulso', '—')} lpm")
-            k3.metric("Temperatura", f"{u_v.get('Temperatura', '—')} °C")
-            k4.metric("Saturación O₂", f"{u_v.get('Saturacion', '—')}%")
-            k5.metric("Glucosa / Sangre", f"{u_v.get('Glucometria') or '—'}", "mg/dL")
+            k1.metric("Presión Arterial", f"{u_v.get('TA_Sis', '—')}/{u_v.get('TA_Dia', '—')}", "mmHg")
+            k2.metric("Frecuencia Cardíaca", f"{u_v.get('FC', '—')} lpm")
+            k3.metric("Temperatura", f"{u_v.get('Temp', '—')} °C")
+            k4.metric("Saturación O₂", f"{u_v.get('SatO2', '—')}%")
+            k5.metric("Glucosa / Sangre", f"{u_v.get('Glucemia') or '—'}", "mg/dL")
             st.caption(f"🕒 Último control registrado: **{u_v.get('Fecha_Hora', '')}**")
-            cols_v = [c for c in ("Fecha_Hora", "Presion", "Pulso", "Temperatura", "Saturacion", "Glucometria") if c in vr.columns]
+            cols_v = [c for c in ("Fecha_Hora", "TA_Sis", "TA_Dia", "FC", "Temp", "SatO2", "Glucemia", "Peso") if c in vr.columns]
             st.dataframe(vr[cols_v].head(7), use_container_width=True, hide_index=True)
 
         st.divider()
         c_med, c_nov = st.columns(2)
         with c_med:
             st.markdown("#### 💊 Medicación Programada Hoy")
-            dosis = N.dosis_de_hoy(fam["cedula"]) if hasattr(N, "dosis_de_hoy") else []
+            dosis = [d for d in (N.dosis_hoy() if hasattr(N, "dosis_hoy") else []) if str(d.get("Cedula", "")) == str(fam["cedula"])]
             if not dosis:
                 st.info("Sin dosis programadas para hoy.")
             else:
@@ -154,13 +154,13 @@ def render_vinculo_familiar():
                     st.write(f"{'✅' if d.get('Estado') == 'Dado' else '⏰'} **{d.get('Hora', '')}** · {d.get('Medicamento', '')} ({d.get('Dosis', '')})")
         with c_nov:
             st.markdown("#### 🌞 Cuidados y Bitácora del Día")
-            novs = N.leer("novedades")
+            novs = N.leer("comunicaciones")
             nr = novs[novs["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not novs.empty and "Cedula" in novs.columns else pd.DataFrame()
             if nr.empty:
                 st.info("Sin novedades adicionales reportadas hoy.")
             else:
                 for n_it in nr.head(5).to_dict("records"):
-                    st.markdown(f"<div class='vf-card'><b>{escape(str(n_it.get('Tipo', 'Cuidado')))}</b> · <span style='color:#64748B;font-size:.8rem'>{escape(str(n_it.get('Fecha_Hora', '')))}</span><br>{escape(str(n_it.get('Detalle', '')))}</div>", unsafe_allow_html=True)
+                    st.markdown(f"<div class='vf-card'><b>{escape(str(n_it.get('Tipo', 'Cuidado')))}</b> · <span style='color:#64748B;font-size:.8rem'>{escape(str(n_it.get('Fecha_Hora', '')))}</span><br>{escape(str(n_it.get('Mensaje', '')))}</div>", unsafe_allow_html=True)
 
     with t2:
         st.markdown("#### 📸 Evidencias Fotográficas de Hoy")
@@ -220,12 +220,12 @@ def render_vinculo_familiar():
                             st.error(str(ex))
 
             st.markdown("#### 🧾 Estado de Cuenta y Mensualidades")
-            pagos = N.leer("pagos")
+            pagos = N.leer("pagos_familia")
             pr_fam = pagos[pagos["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not pagos.empty and "Cedula" in pagos.columns else pd.DataFrame()
             if pr_fam.empty:
                 st.info("No hay movimientos de facturación registrados aún.")
             else:
-                cols_p = [c for c in ("Fecha", "Concepto", "Mes", "Monto", "Estado", "Metodo") if c in pr_fam.columns]
+                cols_p = [c for c in ("Fecha", "Monto", "Metodo", "Pagado_Hasta", "Dias_Atraso") if c in pr_fam.columns]
                 st.dataframe(pr_fam[cols_p], use_container_width=True, hide_index=True)
 
         with c_p2:
@@ -246,4 +246,10 @@ def render_vinculo_familiar():
                             st.link_button("📲 Enviar comprobante por WhatsApp", NT.wa_link(c["WhatsApp"], f"Hola, envío comprobante de pago de {nombre} ({fam['nombre_geri']})."), use_container_width=True)
 
 if __name__ == "__main__":
-    render_vinculo_familiar()
+    try:
+        render_vinculo_familiar()
+    except Exception as _ex:
+        import uuid, traceback
+        _cv = f"ERR-VF-{uuid.uuid4().hex[:6].upper()}"
+        print(f"[{_cv}] {traceback.format_exc()}")
+        st.warning(f"⚠️ Tuvimos un inconveniente temporal en Vínculo Familiar. Código de soporte: **{_cv}**")
