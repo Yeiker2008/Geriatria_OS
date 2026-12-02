@@ -899,6 +899,8 @@ if __name__ == "__main__":
     try:
         render_marketplace_publico()
     except Exception as _ex:
+        if type(_ex).__name__ in ("RerunException", "StopException"):
+            raise
         import uuid, traceback
         _cod = f"ERR-VM-{uuid.uuid4().hex[:6].upper()}"
         print(f"[{_cod}] {traceback.format_exc()}")
