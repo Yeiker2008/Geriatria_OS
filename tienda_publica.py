@@ -620,7 +620,7 @@ def _render_estudio_vendedor():
             pwd_del = st.text_input("Confirma tu contraseña actual", type="password", key="vm_del_pwd")
             txt_del = st.text_input("Escribe exactamente: ELIMINAR MI CUENTA", key="vm_del_txt")
             if st.button("🗑️ ELIMINAR MI CUENTA Y ARCHIVOS PARA SIEMPRE", type="primary"):
-                if txt_del.strip() == "ELIMINAR MI CUENTA" and MP._verificar_pwd(pwd_del, vend.get("Password_Hash", "")):
+                if txt_del.strip() == "ELIMINAR MI CUENTA" and MP._check_pwd(pwd_del, vend.get("Password_Hash", "")):
                     MP.eliminar_cuenta_completa(vend)
                     st.session_state.pop("vendedor_auth", None); st.session_state.pop("vm_del_step", None)
                     st.success("✅ Tu cuenta y todos tus archivos en Drive fueron eliminados."); st.rerun()
