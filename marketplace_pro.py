@@ -800,10 +800,12 @@ def evaluar_elegibilidad_verificacion(vend):
     return all(ok for _, ok in reqs), reqs
 
 def eliminar_archivo_drive(url_o_id):
-    fid = _extraer_file_id(url_o_id)
-    if not fid: return False
+    import re as _re
+    m = _re.search(r"[-\w]{25,}", str(url_o_id or ""))
+    if not m:
+        return False
     try:
-        N._auth(U.cfg())["drive"].files().delete(fileId=fid).execute()
+        N._auth(U.cfg())["drive"].files().delete(fileId=m.group(0)).execute()
         return True
     except Exception:
         return False
