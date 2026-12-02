@@ -803,7 +803,7 @@ def eliminar_archivo_drive(url_o_id):
     fid = _extraer_file_id(url_o_id)
     if not fid: return False
     try:
-        _drive_service().files().delete(fileId=fid).execute()
+        N._auth(U.cfg())["drive"].files().delete(fileId=fid).execute()
         return True
     except Exception:
         return False

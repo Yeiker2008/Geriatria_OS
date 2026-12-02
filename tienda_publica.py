@@ -904,4 +904,4 @@ if __name__ == "__main__":
         import uuid, traceback
         _cod = f"ERR-VM-{uuid.uuid4().hex[:6].upper()}"
         print(f"[{_cod}] {traceback.format_exc()}")
-        st.warning(f"⚠️ Tuvimos un inconveniente temporal al cargar esta sección. Si persiste, compártenos el código **{_cod}** en Soporte.")
+        st.warning(f"⚠️ Tuvimos un inconveniente temporal ({type(_ex).__name__}). Si persiste, compártenos el código **{_cod}** en Soporte.")
