@@ -92,12 +92,12 @@ def render_vinculo_familiar():
                             st.session_state.pop("vf_otp", None)
                             st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
                         elif c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
-                                cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
-                                X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
-                                st.session_state.pop("vf_otp", None)
-                                st.success("🎉 ¡Contraseña actualizada! Ya puedes iniciar sesión.")
-                            else:
-                                st.error("❌ Código incorrecto o contraseñas no coinciden.")
+                            cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
+                            X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
+                            st.session_state.pop("vf_otp", None)
+                            st.success("🎉 ¡Contraseña actualizada! Ya puedes iniciar sesión.")
+                        else:
+                            st.error("❌ Código incorrecto o contraseñas no coinciden.")
         return
 
     fam = st.session_state.fam
