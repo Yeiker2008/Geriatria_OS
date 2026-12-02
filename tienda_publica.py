@@ -515,15 +515,25 @@ def _render_acceso_cuenta():
                 if (buscar_btn or ident.strip()) and not cta_enc:
                     st.warning("⚠️ No encontramos ninguna cuenta activa con ese correo, tienda o documento.")
                 if cta_enc:
-                    st.info(f"Cuenta: **{cta_enc['Nombre_Tienda']}** ({MP.enmascarar_correo(cta_enc['Correo'])})")
-                    mail_conf = st.text_input("Confirma el correo completo", key="rec_mail_c")
-                    if st.button("📧 Enviar código OTP", type="primary", use_container_width=True):
-                        if mail_conf.strip().lower() == cta_enc["Correo"].strip().lower():
+                    wa_cta = "".join(c for c in str(cta_enc.get("WhatsApp", "")) if c.isdigit())
+                    ult4 = wa_cta[-4:] if len(wa_cta) >= 4 else ""
+                    st.info(f"Cuenta: **{cta_enc['Nombre_Tienda']}** ({MP.enmascarar_correo(cta_enc['Correo'])} · Tel: ••••{ult4})")
+                    ya_puso_mail = ident.strip().lower() == cta_enc["Correo"].strip().lower()
+                    if ya_puso_mail:
+                        dato_c = st.text_input("Confirma tu Cédula/NIT o los últimos 4 dígitos de tu teléfono", key="rec_doc_c")
+                        val_ok = (dato_c.strip().lower() == str(cta_enc.get("Documento", "")).strip().lower()) or (ult4 and dato_c.strip() == ult4)
+                        msg_err = "La cédula o los últimos 4 dígitos del teléfono no coinciden."
+                    else:
+                        dato_c = st.text_input("Confirma tu correo completo o tu Cédula/NIT", key="rec_mail_c")
+                        val_ok = (dato_c.strip().lower() == cta_enc["Correo"].strip().lower()) or (dato_c.strip().lower() == str(cta_enc.get("Documento", "")).strip().lower())
+                        msg_err = "El correo o documento no coincide."
+                    if st.button("📧 Enviar código OTP al correo", type="primary", use_container_width=True):
+                        if val_ok:
                             ok, _ = MP.enviar_codigo_recuperacion(cta_enc)
                             if ok:
-                                st.success("📨 ¡Código enviado!")
+                                st.success("📨 ¡Código enviado! Revisa tu bandeja.")
                         else:
-                            st.error("El correo no coincide.")
+                            st.error(f"❌ {msg_err}")
                 otp_d = st.session_state.get("mk_otp_data")
                 if otp_d:
                     with st.form("form_otp_reset"):
