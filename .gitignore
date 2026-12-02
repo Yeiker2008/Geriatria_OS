@@ -8,3 +8,7 @@ __pycache__/
 *.sqlite3
 *.db
 .DS_Store
+
+*.json
+*.pem
+*.key

@@ -87,7 +87,11 @@ def render_vinculo_familiar():
                         np1 = st.text_input("Nueva contraseña (mín. 6)", type="password", key="vf_np1")
                         np2 = st.text_input("Confirma nueva contraseña", type="password", key="vf_np2")
                         if st.button("✅ Actualizar mi contraseña", type="primary", use_container_width=True):
-                            if c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
+                            otp_vf["intentos"] = otp_vf.get("intentos", 0) + 1
+                        if otp_vf["intentos"] > 5:
+                            st.session_state.pop("vf_otp", None)
+                            st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
+                        elif c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
                                 cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
                                 X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
                                 st.session_state.pop("vf_otp", None)

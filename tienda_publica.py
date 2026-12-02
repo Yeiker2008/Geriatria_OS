@@ -432,7 +432,11 @@ def _render_acceso_cuenta():
                     with c_in1:
                         cod_ing = _input_otp_6_cuadros("otp_reg")
                     if c_in2.button("✅ Verificar", type="primary", use_container_width=True, key="btn_val_otp2"):
-                        if cod_ing.strip() == otp_reg["cod"]:
+                        otp_reg["intentos"] = otp_reg.get("intentos", 0) + 1
+                        if otp_reg["intentos"] > 5:
+                            st.session_state.pop("reg_otp_ok", None)
+                            st.error("🔒 Demasiados intentos fallidos. Solicita un nuevo código.")
+                        elif cod_ing.strip() == otp_reg["cod"]:
                             st.session_state["reg_otp_ok"]["validado"] = True
                             st.rerun()
                         else:
@@ -758,6 +762,8 @@ def render_marketplace_publico():
     usr = st.session_state.get("vendedor_auth")
 
     sec_q = st.query_params.get("sec", "parati")
+    if sec_q not in ("parati", "compras", "tienda", "cuenta"):
+        sec_q = "parati"
     if st.query_params.get("q") and not st.session_state.get("vm_q_val"):
         st.session_state["vm_q_val"] = st.query_params["q"]
     if st.query_params.get("hogar"):
