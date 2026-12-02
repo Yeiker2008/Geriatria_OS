@@ -309,7 +309,9 @@ if __name__ == "__main__":
     try:
         render_vinculo_familiar()
     except Exception as _ex:
+        if type(_ex).__name__ in ("RerunException", "StopException"):
+            raise
         import uuid, traceback
         _cv = f"ERR-VF-{uuid.uuid4().hex[:6].upper()}"
         print(f"[{_cv}] {traceback.format_exc()}")
-        st.warning(f"⚠️ Tuvimos un inconveniente temporal en Vínculo Familiar. Código de soporte: **{_cv}**")
+        st.warning(f"⚠️ Tuvimos un inconveniente temporal en Vínculo Familiar ({type(_ex).__name__}). Código: **{_cv}**")
