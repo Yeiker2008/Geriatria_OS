@@ -97,7 +97,7 @@ def render_tienda():
 
 def render_directorio():
     _cabecera()
-    import directorio_publico as DP
+    import directorio_hogares as DP
     DP.render_directorio_publico()
 
 def render_familia():

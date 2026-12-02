@@ -446,7 +446,14 @@ def _guardar_csv(tid, nombre, df):
 def _hoja(tid, nombre):
     s = _store(tid)
     if nombre not in s["hojas"]:
-        s["hojas"][nombre] = s["libro"].worksheet(nombre)
+        try:
+            s["hojas"][nombre] = _con_reintento(lambda: s["libro"].worksheet(nombre))
+        except Exception:
+            cols = ESQUEMA_CONTROL.get(nombre) or ESQUEMA.get(nombre) or ["ID"]
+            ws = _con_reintento(lambda: s["libro"].add_worksheet(title=nombre, rows=500, cols=max(len(cols) + 2, 12)))
+            _con_reintento(lambda: ws.append_row(list(cols), value_input_option="RAW"))
+            s["hojas"][nombre] = ws
+            s["enc"][nombre] = list(cols)
     return s["hojas"][nombre]
 
 
