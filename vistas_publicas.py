@@ -139,7 +139,12 @@ def render_familia():
     import portal_familia as PF
     PF.render_vinculo_familiar()
 
-VISTAS = {"tienda": render_tienda, "directorio": render_directorio, "familia": render_familia}
+def render_tienda_vm():
+    _cabecera()
+    N.conectar(U.cfg())
+    TP.render_marketplace_publico()
+
+VISTAS = {"tienda": render_tienda_vm, "directorio": render_directorio, "familia": render_familia}
 
 
 def mostrar(nombre):

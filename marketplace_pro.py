@@ -56,13 +56,13 @@ def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcar
         + archivo_bytes
         + f"\r\n--{boundary}--\r\n".encode("utf-8")
     )
-    upload_url = f"https://{".".join(["www", "googleapis", "com"])}/upload/drive/v3/files?uploadType=multipart&fields=id"
+    upload_url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
     r = N._chk(drive.post(upload_url, headers={"Content-Type": f"multipart/related; boundary={boundary}"}, data=cuerpo))
     fid = r.json()["id"]
 
-    perm_url = f"https://{".".join(["www", "googleapis", "com"])}/drive/v3/files/{fid}/permissions"
+    perm_url = f"https://www.googleapis.com/drive/v3/files/{fid}/permissions"
     drive.post(perm_url, json={"role": "reader", "type": "anyone"})
-    return f"https://{".".join(["drive", "google", "com"])}/thumbnail?id={fid}&sz=w1000"
+    return f"https://drive.google.com/thumbnail?id={fid}&sz=w1000"
 
 
 def optimizar_imagen(uploaded_file, max_px=900, calidad=84):
@@ -146,17 +146,23 @@ def autenticar_vendedor(correo, password):
     _SEG.verificar_limite_intentos(_cubo)
     df = N.leer("vendedores")
     if df.empty:
+        _SEG.registrar_fallo(_cubo)
         return None
     f = df[(df["Correo"].str.lower() == correo.strip().lower()) & (df["Activo"].str.upper() != "NO")]
     if f.empty:
+        _SEG.registrar_fallo(_cubo)
         return None
     row = f.iloc[0].to_dict()
     if _verificar_pwd(password, row.get("Password_Hash", "")):
+        _SEG.limpiar_intentos(_cubo)
         return row
+    _SEG.registrar_fallo(_cubo)
     return None
 
 
 def publicar_producto_vendedor(vendedor_row, nombre, categoria, descripcion, precio, stock, foto_url, cobra_envio=False, costo_envio=0.0, tipo="Producto", modalidad=""):
+    if float(precio) <= 0 or int(stock) < 0 or float(costo_envio) < 0:
+        raise ValueError("El precio debe ser mayor a cero y el stock/envío no pueden ser negativos.")
     if contiene_contacto_directo(nombre) or contiene_contacto_directo(descripcion):
         raise ValueError("Por seguridad y protección de compra no se permiten teléfonos, WhatsApp, correos ni enlaces en la publicación.")
     pid = N.nueva_id("PD")
@@ -188,7 +194,10 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
     if f.empty:
         raise ValueError("Producto no encontrado.")
     p = next(iter(f.to_dict("records")))
-    if str(p.get("Vendedor", "")).strip() and str(p.get("Vendedor", "")).strip().lower() in comprador_nombre.strip().lower():
+    usr_act = st.session_state.get("vendedor_auth") or {}
+    if (usr_act.get("ID") and str(p.get("ID_Vendedor", "")) == str(usr_act.get("ID"))) or (
+        str(p.get("Vendedor", "")).strip() and str(p.get("Vendedor", "")).strip().lower() == comprador_nombre.strip().lower()
+    ):
         raise ValueError("Por seguridad antifraude no puedes comprar tus propias publicaciones.")
     if str(p.get("Activo", "SI")).upper() == "NO":
         raise ValueError("Esta publicación ya no está disponible.")
@@ -227,13 +236,20 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
         "Transportadora": "",
         "Fecha_Hora": N.fmt_fh(),
     })
+    try:
+        N.actualizar("productos", "ID", id_producto, {"Stock": max(0, stk - cant)})
+        limpiar_cache_mk()
+    except Exception:
+        pass
     return oid, total, comision, neto_vendedor
 
 
 def _asegurar_columnas_hoja(tabla, columnas_req):
     try:
-        sh = N._hoja()
-        ws = sh.worksheet(tabla)
+        tid_t, _ = N._resolver(tabla)
+        if N._libro(tid_t) is None:
+            return
+        ws = N._hoja(tid_t, tabla)
         headers = ws.row_values(1)
         faltan = [c for c in columnas_req if c not in headers]
         if faltan:
@@ -283,7 +299,7 @@ def reportar_producto(id_producto, motivo):
             if not pr.empty and id_producto in pr["ID"].values:
                 i = next(iter(pr.index[pr["ID"] == id_producto].tolist()))
                 pr.at[i, "Activo"] = "NO"
-                N.actualizar("productos", "ID", pid, {"Activo": "NO"})
+                N.actualizar("productos", "ID", id_producto, {"Activo": "NO"})
         limpiar_cache_mk()
 
 
@@ -335,12 +351,13 @@ def enviar_codigo_recuperacion(vendedor_row):
 
 
 def restablecer_password_vendedor(id_vendedor, nueva_pwd):
+    import seguridad as _SEG
+    _SEG.validar_clave_segura(nueva_pwd, min_len=6)
     df = N.leer("vendedores")
     if df.empty or id_vendedor not in df["ID"].values:
         return False
-    idx = next(iter(df.index[df["ID"] == id_vendedor].tolist()))
-    df.at[idx, "Password_Hash"] = _hash_pwd(nueva_pwd)
     N.actualizar("vendedores", "ID", id_vendedor, {"Password_Hash": _hash_pwd(nueva_pwd)})
+    limpiar_cache_mk()
     return True
 
 
@@ -701,7 +718,7 @@ def enriquecer_fechas_df(df, col="Fecha_Hora"):
     d["_Dia"] = d["Dia"] = fechas.dt.day.fillna(N.hoy().day).astype(int)
     return d
 
-def generar_factura_cliente_pdf(orden, pais="Colombia"):
+def generar_factura_cliente_pdf(orden, producto_nombre="", pais="Colombia"):
     from io import BytesIO
     from reportlab.pdfgen import canvas
     buf = BytesIO()
@@ -711,7 +728,8 @@ def generar_factura_cliente_pdf(orden, pais="Colombia"):
     c.setFont("Helvetica", 10)
     y = 760
     for k in ["ID", "Fecha_Hora", "Producto", "Cantidad", "Comprador", "Pais", "Ciudad", "Direccion", "Total", "Estado", "Transportadora", "Guia"]:
-        c.drawString(45, y, f"{k}: {orden.get(k, '')}")
+        val = producto_nombre if (k == "Producto" and producto_nombre) else orden.get(k, "")
+        c.drawString(45, y, f"{k}: {val}")
         y -= 18
     c.save()
     return buf.getvalue()
@@ -762,8 +780,8 @@ def _gemini_vision(bytes_img, mime, prompt):
             else:
                 ult_err = f"HTTP_{r.status_code}"
         return None, ult_err
-    except Exception:
-        return ""
+    except Exception as ex:
+        return None, f"ERR:{type(ex).__name__}"
 
 def validar_rostro_ia(bytes_img, mime):
     import uuid
@@ -794,8 +812,9 @@ def evaluar_elegibilidad_verificacion(vend):
     pr = leer_tabla_cache("productos")
     od = leer_tabla_cache("ordenes")
     pubs = len(pr[(pr.get("ID_Vendedor", pd.Series("", index=pr.index)).astype(str) == vid) & (pr.get("Activo", pd.Series("SI", index=pr.index)).str.upper() != "NO")]) if not pr.empty else 0
-    ventas = len(od[(od.get("ID_Vendedor", pd.Series("", index=od.index)).astype(str) == vid) & (od.get("Estado", pd.Series("", index=od.index)).str.contains("Aprobado|Liquidado", case=False, na=False))]) if not od.empty else 0
-    f_reg = N.parsear_fecha(vend.get("Fecha_Registro", ""))
+    est_col = od.get("Estado_Pago", od.get("Estado", pd.Series("", index=od.index))).astype(str)
+    ventas = len(od[(od.get("ID_Vendedor", pd.Series("", index=od.index)).astype(str) == vid) & (est_col.str.contains("Pagado|Aprobado|Liquidado", case=False, na=False))]) if not od.empty else 0
+    f_reg = N.parsear_fecha(vend.get("Creado", vend.get("Fecha_Registro", "")))
     dias = (N.hoy() - f_reg).days if f_reg else 0
     tiene_foto = bool(str(vend.get("Doc_Verif_URL", "")).strip())
     reqs = [("Foto de perfil con rostro real", tiene_foto), ("Mínimo 7 días de antigüedad en VitalMarket", dias >= 7),
@@ -808,7 +827,7 @@ def eliminar_archivo_drive(url_o_id):
     if not m:
         return False
     try:
-        N._auth(U.cfg())["drive"].files().delete(fileId=m.group(0)).execute()
+        N._chk(N._auth(U.cfg())["drive"].delete(f"https://www.googleapis.com/drive/v3/files/{m.group(0)}", timeout=12))
         return True
     except Exception:
         return False
@@ -846,10 +865,10 @@ def verificar_documento_profesional_ia(bytes_img, mime, especialidad, titular=""
         "2) ¿Es legible y muestra institución emisora o nombre del titular? "
         "Responde en formato estricto: 'VALIDO: <resumen corto en 1 linea>' si cumple, o 'RECHAZADO: <motivo claro>' si no corresponde a un documento profesional/formativo válido."
     )
-    resp = _gemini_vision(prompt, bytes_img, mime)
+    resp, _err = _gemini_vision(bytes_img, mime, prompt)
     if not resp:
         return True, "Soporte recibido para revisión manual (IA en espera)."
-    up = resp.upper()
+    up = str(resp).upper()
     if "RECHAZADO" in up:
         return False, resp
     return True, resp

@@ -262,15 +262,13 @@ def _inyectar_estilos_gos():
     LT, GT = chr(60), chr(62)
     css = """
     div[data-testid="InputInstructions"] { display: none !important; }
-    div[data-testid="stPopover"] { position: fixed !important; bottom: 68px !important; right: 20px !important; z-index: 999999 !important; width: 60px !important; height: 60px !important; }
-    div[data-testid="stPopover"] > button, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] {
+    div[data-testid="stPopover"]:has(button[aria-label*="💬"]), div[data-testid="stPopover"]:has(button:contains("💬")) { position: fixed !important; bottom: 68px !important; right: 20px !important; z-index: 999999 !important; width: 60px !important; height: 60px !important; }
+    div[data-testid="stPopover"]:has(button[aria-label*="💬"]) > button {
         width: 60px !important; height: 60px !important; min-height: 60px !important; border-radius: 50% !important;
         background: linear-gradient(135deg, #007AFF 0%, #0F9D7A 100%) !important; color: #FFFFFF !important;
         border: 2.5px solid #FFFFFF !important; box-shadow: 0 10px 26px rgba(0,122,255,0.42) !important;
         padding: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important;
     }
-    div[data-testid="stPopover"] > button p, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] p { font-size: 1.6rem !important; line-height: 1 !important; margin: 0 !important; color: #FFFFFF !important; }
-    div[data-testid="stPopover"] > button svg, div[data-testid="stPopover"] button[data-testid="stPopoverButton"] svg { display: none !important; }
     div[data-testid="stPopoverBody"] {
         width: 370px !important; max-width: 92vw !important; max-height: 76vh !important; overflow-y: auto !important;
         border-radius: 22px !important; background: #FFFFFF !important; border: 1px solid rgba(0,122,255,0.15) !important;
@@ -295,8 +293,13 @@ def _enviar_mensaje(hist, txt_u, pagina):
     try:
         resp = _responder(hist, pagina)
     except Exception:
-        resp = _respuesta_inteligente(txt_u, bool(st.session_state.get("auth")))
+        resp = (
+            "Tuve un breve inconveniente al procesar tu mensaje. "
+            f"Puedes escribirnos directo al **WhatsApp {WA_VISIBLE}** o a **{CORREO_PRINCIPAL}**."
+        )
     hist.append({"role": "assistant", "content": resp, "hora": _hora_col()})
+    if len(hist) > MAX_MENSAJES_SESION:
+        del hist[:len(hist) - MAX_MENSAJES_SESION]
     st.session_state["chat_total"] = st.session_state.get("chat_total", 0) + 1
 
 def _render_chat_whatsapp(clave, pagina, altura=210):

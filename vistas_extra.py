@@ -860,7 +860,7 @@ def pagina_pagos_familia():
     pg = N.leer("pagos_familia")
     if pg.empty:
         return
-    pg = pg.assign(Residente=pg["Cedula"].map(lambda c: nombres.get(c, c))).sort_values("Fecha_Hora", ascending=False)
+    pg = pg.assign(Residente=pg["Cedula"].map(lambda c: nombres.get(c, c)), _OrdF=pg["Fecha_Hora"].where(pg["Fecha_Hora"].str.strip() != "", pg.get("Fecha", ""))).sort_values("_OrdF", ascending=False).drop(columns=["_OrdF"])
     U.tabla(pg)
     sel = st.selectbox("Constancia de pago", pg["ID"].tolist(),
                        format_func=lambda i: f"{i} · {pg[pg['ID'] == i].iloc[0]['Residente']} · {pg[pg['ID'] == i].iloc[0]['Mes']}", key="pf_sel")

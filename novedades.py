@@ -486,30 +486,39 @@ def _fila_destinatario(r, df, usuario):
             elif _existe(df, c, a, excepto_id=rid):
                 st.warning("Ese correo ya está registrado en ese rol.")
             else:
+                _ok_ed = False
                 try:
                     n.actualizar("destinatarios", "ID", rid, {"Correo": c, "Area": a, "Nombre": nm.strip()})
                     n.log(usuario, "DESTINATARIO_EDITA", f"{c} · {a}")
                     _flash("Cambios guardados.")
-                    st.rerun()
+                    _ok_ed = True
                 except Exception:
                     st.error("No se pudo guardar el cambio. Intente de nuevo.")
+                if _ok_ed:
+                    st.rerun()
         c1, c2 = st.columns(2)
         if c1.button("⏸ Desactivar" if act else "▶ Activar", key=f"nov_tog_{rid}", **KW):
+            _ok_tg = False
             try:
                 n.actualizar("destinatarios", "ID", rid, {"Activo": "NO" if act else "SI"})
                 n.log(usuario, "DESTINATARIO_ESTADO", f"{r['Correo']} → {'NO' if act else 'SI'}")
-                st.rerun()
+                _ok_tg = True
             except Exception:
                 st.error("No se pudo cambiar el estado. Intente de nuevo.")
+            if _ok_tg:
+                st.rerun()
         conf = st.checkbox("Confirmo que quiero eliminar este correo", key=f"nov_conf_{rid}")
         if c2.button("🗑 Eliminar", key=f"nov_del_{rid}", disabled=not conf, **KW):
+            _ok_dl = False
             try:
                 n.eliminar("destinatarios", "ID", rid)
                 n.log(usuario, "DESTINATARIO_ELIMINA", f"{r['Correo']} · {r['Area']}")
                 _flash("Correo eliminado.")
-                st.rerun()
+                _ok_dl = True
             except Exception:
                 st.error("No se pudo eliminar. Intente de nuevo.")
+            if _ok_dl:
+                st.rerun()
 
 
 def panel_destinatarios(usuario="", rol=""):
@@ -565,6 +574,7 @@ def panel_destinatarios(usuario="", rol=""):
                 elif _existe(df, c, area):
                     st.warning("Ese correo ya está registrado en ese rol.")
                 else:
+                    _ok_ag = False
                     try:
                         n.agregar("destinatarios", {
                             "ID": n.nueva_id("DST"), "Correo": c, "Area": area,
@@ -573,9 +583,11 @@ def panel_destinatarios(usuario="", rol=""):
                         })
                         n.log(usuario, "DESTINATARIO_AGREGA", f"{c} · {area}")
                         _flash("Correo de trabajador agregado.")
-                        st.rerun()
+                        _ok_ag = True
                     except Exception:
                         st.error("No se pudo guardar el correo. Intente de nuevo.")
+                    if _ok_ag:
+                        st.rerun()
 
         if df_trab.empty:
             vacio("Aún no hay correos de equipo", "Agregue al menos uno con rol Administrador para recibir las copias.")

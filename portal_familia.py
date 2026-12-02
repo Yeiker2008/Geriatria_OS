@@ -270,7 +270,11 @@ def render_vinculo_familiar():
                     st.caption(f"Ingresa el código de 6 dígitos enviado a **{m_otp_d['mail']}**:")
                     c_m_ing = _otp_6_vf("vf_m_v")
                     if st.button("✅ Confirmar y guardar correo", type="primary", use_container_width=True, key="vf_btn_m_conf"):
-                        if c_m_ing.strip() == m_otp_d["cod"]:
+                        m_otp_d["intentos"] = m_otp_d.get("intentos", 0) + 1
+                        if m_otp_d["intentos"] > 5:
+                            st.session_state.pop("vf_mail_otp", None)
+                            st.error("🔒 Demasiados intentos fallidos. Solicita un nuevo código.")
+                        elif c_m_ing.strip() == m_otp_d["cod"]:
                             X.actualizar_credenciales_familia(fam["usuario"], nuevo_correo=m_otp_d["mail"])
                             st.session_state.fam["correo"] = m_otp_d["mail"]
                             st.session_state.pop("vf_mail_otp", None)

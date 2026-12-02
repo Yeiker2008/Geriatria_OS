@@ -4,6 +4,7 @@ GERIATRÍA OS · Suite para geriátricos
 Secciones: Enfermería · Cocina · Servicios generales · Familias · Administración · Panel de propietarios.
 Los datos viven en Google Drive (nucleo.py). Las pantallas están en vistas_*.py y los estilos en ui.py.
 """
+from html import escape as _esc
 import time
 
 import streamlit as st
@@ -425,7 +426,7 @@ _nombre_pag = next((f"{i} {n}" for k, i, n in PAGINAS if k == PAG), "")
 S.cabecera(_nombre_pag, MARCA, st.session_state.alias, st.session_state.rol, _e["conectado"])
 if ES_OWNER:
     _g1 = {"OwnerHub", "Clientes", "NuevoCliente", "Pagos"}
-    _g2 = {"Marketplace", "Servicios", "Referidos", "Paquetes"}
+    _g2 = {"Marketplace", "ServiciosPro", "Referidos", "PaquetesOwner"}
     _secs = {
         "Clientes": [p for p in PAGINAS if next(iter(p)) in _g1],
         "Ecosistema": [p for p in PAGINAS if next(iter(p)) in _g2],
@@ -445,7 +446,7 @@ if hasattr(st, "fragment"):
     @st.fragment(run_every=60)
     def _vigilante():   # cierra la sesión por inactividad aunque no se toque nada
         if time.time() - st.session_state.get("ultima", 0) > _limite:
-            st.rerun()
+            st.rerun(scope="app")
     _vigilante()
 
 U.mostrar_flash()
@@ -519,8 +520,8 @@ def pagina_hub():
                     badge_s = "<span style='background:#ECFDF5;color:#047857;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800'>✓ Signos al día</span>" if tiene_s else "<span style='background:#FEF3C7;color:#B45309;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:800'>⏳ Pendiente</span>"
                     st.markdown(
                         f"<div class='res-row'><div style='display:flex;align-items:center;gap:12px'>"
-                        f"<div class='res-av'>{ini}</div><div><div style='font-weight:800;color:#0B132B;font-size:.95rem'>{nom_r}</div>"
-                        f"<div style='font-size:.78rem;color:#64748B'>Hab. {r_item.get('Habitacion') or '—'} · EPS {r_item.get('EPS') or '—'}</div></div></div>"
+                        f"<div class='res-av'>{_esc(ini)}</div><div><div style='font-weight:800;color:#0B132B;font-size:.95rem'>{_esc(nom_r)}</div>"
+                        f"<div style='font-size:.78rem;color:#64748B'>Hab. {_esc(r_item.get('Habitacion') or '—')} · EPS {_esc(r_item.get('EPS') or '—')}</div></div></div>"
                         f"<div>{badge_s}</div></div>", unsafe_allow_html=True)
             st.markdown("</div>", unsafe_allow_html=True)
 
@@ -603,6 +604,8 @@ except N.ErrorNube as err:
 except PermissionError as err:
     st.error(f"🔒 {err}")
 except Exception as err:   # nunca mostrar detalles técnicos al usuario; quedan en la auditoría
+    if type(err).__name__ in ("RerunException", "StopException"):
+        raise
     try:
         if ES_OWNER:
             N.log_control(st.session_state.usuario, "ERROR", f"{PAG}: {type(err).__name__}")

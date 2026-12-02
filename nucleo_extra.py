@@ -15,6 +15,7 @@ Regla de diseño:
                              servicios, referidos, directorio de hogares).
 """
 import hashlib
+from html import escape as _esc_html
 import secrets as _s
 from datetime import timedelta
 
@@ -41,7 +42,7 @@ ESQUEMA_EXTRA_TENANT = {
     # Cuentas / QR donde la familia le paga al geriátrico
     "cuentas_pago": ["ID", "Tipo", "Titular", "Numero", "QR_Archivo_ID", "WhatsApp", "Activa"],
     # Usuario temporal de familiares (portal aparte, solo lectura)
-    "acceso_familia": ["Usuario", "Password", "Cedula", "Parentesco", "Consentimiento",
+    "acceso_familia": ["Usuario", "Password", "Cedula", "Parentesco", "Correo", "Consentimiento",
                        "Activo", "Creado"],
     # Evidencias que ve la familia hoy; se purgan a medianoche
     "evidencia_familia": ["ID", "Cedula", "Fecha", "Tipo", "Descripcion", "Archivo_ID",
@@ -53,16 +54,16 @@ ESQUEMA_EXTRA_TENANT = {
 }
 
 ESQUEMA_EXTRA_CONTROL = {
-    "vendedores": ["ID", "Nombre_Tienda", "Titular", "Documento", "Pais", "Ciudad", "Correo", "WhatsApp", "Cuenta_Pago", "Password_Hash", "Doc_Verif_URL", "Nivel_Verificacion", "Calificacion", "Ventas_OK", "Activo", "Creado"],
+    "vendedores": ["ID", "Nombre_Tienda", "Titular", "Documento", "Pais", "Ciudad", "Correo", "WhatsApp", "Cuenta_Pago", "Password_Hash", "Doc_Verif_URL", "Soporte_Verif_URL", "Especialidad", "Nota_Auditoria", "Nivel_Verificacion", "Calificacion", "Ventas_OK", "Activo", "Creado"],
     "reportes_mk": ["ID", "ID_Producto", "Motivo", "Fecha_Hora"],
     "comentarios_mk": ["ID", "ID_Producto", "Autor", "Comentario", "Fecha_Hora"],
     "directorio_hogares": ["Codigo", "Nombre", "Ciudad", "Barrio", "Tarifa_Desde", "Servicios",
                            "Cupos", "Destacado", "Puntaje_Interno", "Telefono", "WhatsApp",
                            "Foto_URL", "Activo"],
-    "productos": ["ID", "Vendedor", "Nombre", "Categoria", "Precio", "Stock", "Foto_URL",
-                  "Cobra_Envio", "Costo_Envio", "Activo"],
-    "ordenes": ["ID", "ID_Producto", "Vendedor", "Comprador", "Cantidad", "Total", "Comision",
-                "Neto_Vendedor", "Envio", "Estado_Pago", "Estado_Envio", "Guia", "Transportadora",
+    "productos": ["ID", "Vendedor", "ID_Vendedor", "Nombre", "Categoria", "Descripcion", "Pais", "Ciudad",
+                  "Precio", "Stock", "Foto_URL", "Cobra_Envio", "Costo_Envio", "Destacado", "Activo", "Tipo", "Modalidad"],
+    "ordenes": ["ID", "ID_Producto", "Vendedor", "ID_Vendedor", "Comprador", "Cantidad", "Total", "Comision",
+                "Neto_Vendedor", "Envio", "Estado_Pago", "Comprobante_URL", "Comprobante_Hash", "Estado_Envio", "Guia", "Transportadora",
                 "Fecha_Hora"],
     "servicios_pro": ["ID", "Profesional", "Profesion", "Resumen_CV", "Tarifa", "Disponibilidad",
                       "Ciudad", "Activo"],
@@ -241,14 +242,17 @@ def actualizar_credenciales_familia(usuario_actual, nuevo_usuario="", nueva_clav
             raise ValueError("Ingresa un correo electrónico válido.")
         cambios["Correo"] = nuevo_correo.strip().lower()
         try:
-            sh = N._hoja(); ws = sh.worksheet("acceso_familia"); h = ws.row_values(1)
-            if "Correo" not in h:
-                ws.update("A1", [h + ["Correo"]])
-                N.limpiar_cache()
+            tid_t, _ = N._resolver("acceso_familia")
+            if N._libro(tid_t) is not None:
+                ws = N._hoja(tid_t, "acceso_familia"); h = ws.row_values(1)
+                if "Correo" not in h:
+                    ws.update(range_name="A1", values=[h + ["Correo"]], value_input_option="RAW")
+                    N.limpiar_cache()
         except Exception:
             pass
     if cambios:
-        N.actualizar("acceso_familia", "Usuario", usuario_actual, cambios)
+        u_orig = df.loc[df["Usuario"].str.lower() == u_act, "Usuario"].iloc[0]
+        N.actualizar("acceso_familia", "Usuario", u_orig, cambios)
     return u_fin
 
 
@@ -310,7 +314,10 @@ def crear_orden(id_producto, comprador, cantidad=1):
         raise KeyError(id_producto)
     p = p.iloc[0]
     cant = int(cantidad)
-    if cant > int(N._num(p["Stock"])):
+    if cant < 1 or cant > 500:
+        raise ValueError("La cantidad debe estar entre 1 y 500.")
+    stk = int(N._num(p["Stock"]))
+    if cant > stk:
         raise ValueError("No hay stock suficiente.")
     envio = N._num(p["Costo_Envio"]) if str(p["Cobra_Envio"]).upper() == "SI" else 0
     subtotal = N._num(p["Precio"]) * cant
@@ -321,6 +328,10 @@ def crear_orden(id_producto, comprador, cantidad=1):
                           "Comision": com, "Neto_Vendedor": neto + envio, "Envio": envio,
                           "Estado_Pago": "Pendiente", "Estado_Envio": "Por despachar", "Guia": "",
                           "Transportadora": "", "Fecha_Hora": N.fmt_fh()})
+    try:
+        N.actualizar("productos", "ID", id_producto, {"Stock": max(0, stk - cant)})
+    except Exception:
+        pass
     return oid          # aquí se dispara la notificación al vendedor (WhatsApp/correo)
 
 
@@ -418,8 +429,8 @@ def _reescribir_tabla(nombre, df, tid=None):
         N._guardar_csv(tid, nombre, df)
     else:
         ws = N._hoja(tid, nombre)
-        ws.clear()
-        ws.update(range_name="A1", values=[list(cols)] + df.values.tolist(), value_input_option="RAW")
+        N._con_reintento(lambda: ws.clear())
+        N._con_reintento(lambda: ws.update(range_name="A1", values=[list(cols)] + df.values.tolist(), value_input_option="RAW"))
     N._store(tid)["tablas"].pop(nombre, None)
 
 
@@ -577,7 +588,7 @@ def publicar_a_familia(cedula, tipo, descripcion, aid, autor):
 N.ESQUEMA.update({
     "turnos_entrega": ["ID", "Fecha_Hora", "Turno_Sale", "Responsable_Sale", "Turno_Entra",
                        "Responsable_Entra", "Novedades", "Pendientes"],
-    "pagos_familia": ["ID", "Cedula", "Mes", "Monto", "Referencia", "Fecha_Hora", "Registrado_Por"],
+    "pagos_familia": ["ID", "Cedula", "Fecha", "Mes", "Monto", "Metodo", "Referencia", "Pagado_Hasta", "Dias_Atraso", "Fecha_Hora", "Autor", "Registrado_Por"],
 })
 N.ESQUEMA_CONTROL.update({
     "paquetes_actividades": ["ID", "Nombre", "Descripcion", "Precio", "Frecuencia", "Actividades", "Activo"],
@@ -645,11 +656,11 @@ def certificado_pago_html(pago_id, nombre_geriatrico, nombre_residente):
     r = f.iloc[0]
     return f"""<!doctype html><html lang="es"><meta charset="utf-8"><title>Constancia de pago {r['ID']}</title>
 <body style="font-family:Arial,sans-serif;max-width:640px;margin:40px auto;color:#222">
-<h2 style="text-align:center">{nombre_geriatrico}</h2>
+<h2 style="text-align:center">{_esc_html(nombre_geriatrico)}</h2>
 <h3 style="text-align:center">CONSTANCIA DE PAGO</h3>
-<p>El hogar <b>{nombre_geriatrico}</b> hace constar que recibió el pago correspondiente al mes de <b>{r['Mes']}</b>
-por valor de <b>{N.cop(N._num(r['Monto']))}</b>, a favor del residente <b>{nombre_residente}</b>.</p>
-<p>Referencia: {r['Referencia'] or '—'}<br>Constancia N.º: {r['ID']}<br>Fecha de registro: {r['Fecha_Hora']}</p>
+<p>El hogar <b>{_esc_html(nombre_geriatrico)}</b> hace constar que recibió el pago correspondiente al mes de <b>{_esc_html(r.get('Mes') or r.get('Fecha', ''))}</b>
+por valor de <b>{N.cop(N._num(r['Monto']))}</b>, a favor del residente <b>{_esc_html(nombre_residente)}</b>.</p>
+<p>Referencia: {_esc_html(r.get('Referencia') or r.get('Metodo') or '—')}<br>Constancia N.º: {_esc_html(r['ID'])}<br>Fecha de registro: {_esc_html(r.get('Fecha_Hora') or r.get('Fecha', ''))}</p>
 <p style="margin-top:60px">_______________________________<br>Firma y sello de administración</p>
 <p style="font-size:12px;color:#666">Este documento es una constancia de pago y no reemplaza una factura de venta.</p>
 </body></html>"""

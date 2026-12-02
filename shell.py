@@ -290,10 +290,6 @@ def marca_login(subtitulo="Gestión geriátrica inteligente"):
 # ══════════════════════════════════════════════════════════════
 _SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Clientes": "🏢", "Ecosistema": "🛒", "Sistema": "📊"}
 
-_SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Clientes": "🏢", "Ecosistema": "🛒", "Sistema": "📊"}
-
-_SEC_ICO = {"Inicio": "🏠", "Clínica": "🩺", "Operación": "🍽️", "Familias": "👨‍👩‍👧", "Dirección": "⚙️", "Clientes": "🏢", "Ecosistema": "🛒", "Sistema": "📊"}
-
 def cabecera(pagina_txt, marca, alias, rol, conectado):
     st_cls, st_txt = ("ok", "Conectado") if conectado else ("crit", "Modo local")
     c1, c2 = st.columns([6.2, 1], vertical_alignment="center")

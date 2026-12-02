@@ -257,25 +257,38 @@ def _auth(cfg):
 
 
 def _asegurar_pestanas(libro, store, esquema):
-    existentes = {w.title: w for w in libro.worksheets()}
+    existentes = {w.title: w for w in _con_reintento(lambda: libro.worksheets())}
     nombres = list(esquema)
     if not any(n in existentes for n in nombres):  # libro nuevo: la hoja inicial pasa a ser la primera tabla
-        libro.sheet1.update_title(nombres[0])
-        existentes = {w.title: w for w in libro.worksheets()}
+        _con_reintento(lambda: libro.sheet1.update_title(nombres[0]))
+        existentes = {w.title: w for w in _con_reintento(lambda: libro.worksheets())}
+    for nombre, cols in esquema.items():
+        if nombre not in existentes:
+            existentes[nombre] = _con_reintento(
+                lambda n=nombre, c=cols: libro.add_worksheet(title=n, rows=500, cols=max(len(c) + 2, 12))
+            )
+    # 1 sola llamada batch para leer encabezados de todas las pestañas (evita 429 Quota exceeded)
+    rangos = [f"'{n}'!1:1" for n in nombres]
+    filas_hdr = {}
+    try:
+        res_b = _con_reintento(lambda: libro.values_batch_get(rangos))
+        for n, vr in zip(nombres, res_b.get("valueRanges", [])):
+            vals = vr.get("values", [])
+            filas_hdr[n] = [str(c).strip() for c in vals[0]] if vals else []
+    except Exception:
+        filas_hdr = {n: [str(c).strip() for c in _con_reintento(lambda w=existentes[n]: w.row_values(1))] for n in nombres}
     enc = {}
     for nombre, cols in esquema.items():
-        ws = existentes.get(nombre)
-        if ws is None:
-            ws = libro.add_worksheet(title=nombre, rows=500, cols=max(len(cols) + 2, 12))
-        fila1 = [c.strip() for c in ws.row_values(1)]
+        ws = existentes[nombre]
+        fila1 = filas_hdr.get(nombre, [])
         if not any(fila1):
-            ws.append_row(list(cols), value_input_option="RAW")
+            _con_reintento(lambda w=ws, c=cols: w.append_row(list(c), value_input_option="RAW"))
             fila1 = list(cols)
         else:
-            for c in cols:  # columnas nuevas del esquema se añaden al final
-                if c not in fila1:
-                    fila1.append(c)
-                    ws.update_cell(1, len(fila1), c)
+            faltan = [c for c in cols if c not in fila1]
+            if faltan:
+                fila1.extend(faltan)
+                _con_reintento(lambda w=ws, f1=fila1: w.update(range_name="A1", values=[f1], value_input_option="RAW"))
         enc[nombre] = fila1
         store["hojas"][nombre] = ws
     store["enc"] = enc
@@ -533,7 +546,7 @@ def actualizar(nombre, col_clave, valor, cambios, tid=None):
             while len(datos) < n_total:  # conserva el largo para no dejar filas viejas sueltas
                 datos.append([""] * len(enc))
             try:
-                _con_reintento(lambda: _con_reintento(lambda: _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW")))
+                _con_reintento(lambda: _hoja(tid, nombre).update(range_name="A1", values=datos, value_input_option="RAW"))
             except Exception as e:
                 s["hojas"].pop(nombre, None)
                 raise ErrorNube(f"No se pudo actualizar '{nombre}' en Google Sheets: {e}") from e
@@ -663,10 +676,13 @@ def autenticar(usuario, password):
     f = df[(df["Usuario"].str.lower() == str(usuario).strip().lower()) & (df["Activo"].str.upper() != "NO")]
     if f.empty:
         verificar_pw(password, _DUMMY)  # mismo tiempo de respuesta: no revela si el usuario existe
+        _SEG.registrar_fallo(_cubo)
         return None
     reg = f.iloc[0]
     if not verificar_pw(password, reg["Password"]):
+        _SEG.registrar_fallo(_cubo)
         return None
+    _SEG.limpiar_intentos(_cubo)
     if necesita_rehash(reg["Password"]):  # migra claves antiguas al formato más fuerte
         actualizar("usuarios", "Usuario", reg["Usuario"], {"Password": hash_pw(password)})
     return reg.to_dict()
@@ -1512,13 +1528,13 @@ def sincronizar_acudiente(cedula, nom_residente, nom_acudiente, correo_acudiente
         return
     if not existentes.empty:
         filas_ex = existentes.to_dict("records")
-        actualizar("destinatarios", "ID", filas_ex.get("ID"), {"Correo": correo, "Nombre": ref, "Activo": "SI"})
+        actualizar("destinatarios", "ID", filas_ex[0].get("ID"), {"Correo": correo, "Nombre": ref, "Activo": "SI"})
         for extra_r in filas_ex[1:]:
             eliminar("destinatarios", "ID", extra_r.get("ID"))
     else:
         dup = df[(df["Area"] == "Acudientes") & (df["Correo"].astype(str).str.lower() == correo)] if not df.empty else pd.DataFrame()
         if not dup.empty:
-            actualizar("destinatarios", "ID", dup.to_dict("records").get("ID"), {"Nombre": ref, "Activo": "SI"})
+            actualizar("destinatarios", "ID", dup.to_dict("records")[0].get("ID"), {"Nombre": ref, "Activo": "SI"})
         else:
             agregar("destinatarios", {
                 "ID": nueva_id("DST"), "Correo": correo, "Area": "Acudientes",

@@ -13,7 +13,7 @@ import ui as U
 def _inyectar_tema_vitalmarket():
     LT, GT = chr(60), chr(62)
     css = """
-    @import url('https://googleapis.com');
+
     html, body, .stApp { background: radial-gradient(circle at top left, #FFF1F2 0%, #F8FAFC 45%, #F1F5F9 100%) !important; font-family: 'Inter', sans-serif !important; color: #0F172A !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
     div[data-testid="InputInstructions"] { display: none !important; }
@@ -141,13 +141,16 @@ def _modal_producto(p, es_verif):
                     if not (ciu_c.strip() and dire_c.strip()):
                         st.error("Completa ciudad y dirección de entrega.")
                     else:
+                        _ok_ord = False
                         try:
                             nom_c = f"{usr.get('Titular', '')} ({usr.get('Correo', '')})"
                             oid, tot, _, _ = MP.crear_orden_custodia(pid, nom_c, usr.get("WhatsApp", ""), pais_c, ciu_c, dire_c, cant)
                             st.session_state["orden_creada_mk"] = {"id": oid, "total": tot, "producto": p["Nombre"], "pais": p.get("Pais", "Colombia")}
-                            st.rerun()
+                            _ok_ord = True
                         except Exception as ex:
                             st.error(str(ex))
+                        if _ok_ord:
+                            st.rerun()
 
     st.divider()
     st.markdown("##### 💬 Preguntas y comentarios")
@@ -194,6 +197,7 @@ def _render_vista_comprador():
         st.success(f"✅ Orden **{oc['id']}** creada por **{tot_fmt}**. Ve a **📦 Mis Compras** para subir tu comprobante.")
         if st.button("Ir a 📦 Mis Compras", type="primary"):
             st.session_state.pop("orden_creada_mk")
+            st.session_state["vm_sec_act"] = "compras"
             st.query_params["sec"] = "compras"
             st.rerun()
 
@@ -309,10 +313,6 @@ def _render_mis_ordenes():
         p_nom_f = next(iter(pr_k[pr_k["ID"] == o.get("ID_Producto", "")]["Nombre"].tolist()), "Artículo VitalMarket") if not pr_k.empty else "Artículo VitalMarket"
         pdf_c = MP.generar_factura_cliente_pdf(o, p_nom_f, usr.get("Pais", "Colombia") if usr else "Colombia")
         st.download_button("📄 Descargar Factura Oficial de Compra (PDF)", data=pdf_c, file_name=f"Factura_Compra_{o['ID']}.pdf", mime="application/pdf", type="primary", key=f"pdf_comp_{o['ID']}")
-        pr_k = MP.leer_tabla_cache("productos")
-        p_nom_f = next(iter(pr_k[pr_k["ID"] == o.get("ID_Producto", "")]["Nombre"].tolist()), "Artículo VitalMarket") if not pr_k.empty else "Artículo VitalMarket"
-        pdf_bytes = MP.generar_factura_cliente_pdf(o, p_nom_f, usr.get("Pais", "Colombia") if usr else "Colombia")
-        st.download_button("📄 Descargar Factura Oficial en PDF", data=pdf_bytes, file_name=f"Factura_{o['ID']}.pdf", mime="application/pdf", key=f"pdf_{o['ID']}")
 
     if o.get("Guia"):
         transp = str(o.get("Transportadora", "")).strip()
@@ -345,11 +345,19 @@ def _render_mis_ordenes():
                 if not (tit_pago.strip() and cta_orig.strip() and comp):
                     st.error("Completa el nombre del pagador, la cuenta de origen y adjunta la imagen del comprobante.")
                 else:
+                    import seguridad as _SEG
+                    h_comp = _SEG.huella_archivo_sha256(comp)
+                    od_chk = MP.leer_tabla_cache("ordenes")
+                    dup_comp = (not od_chk.empty and "Comprobante_Hash" in od_chk.columns and
+                                ((od_chk["Comprobante_Hash"] == h_comp) & (od_chk["ID"] != o["ID"])).any())
+                    if dup_comp:
+                        st.error("⛔ Este comprobante ya fue utilizado en otra orden. Adjunta un comprobante único.")
+                        st.stop()
                     with st.spinner("Guardando comprobante seguro en la nube..."):
                         b_img, mime = MP.optimizar_imagen(comp)
                         url_c = MP.subir_archivo_drive(b_img, f"COMP_{o['ID']}.jpg", mime, subcarpeta="Comprobantes")
                         info_pago = f"En verificacion | {b_sel} | Titular:{tit_pago.strip()} | Cta:{cta_orig.strip()}"
-                        MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": info_pago, "Comprobante_URL": url_c})
+                        MP.actualizar_orden_campo(o["ID"], {"Estado_Pago": info_pago, "Comprobante_URL": url_c, "Comprobante_Hash": h_comp})
                     MP.limpiar_cache_mk()
                     st.success("✅ ¡Comprobante recibido! En breve confirmamos tu pago.")
                     st.rerun()
@@ -367,9 +375,10 @@ def _render_mis_ordenes():
 def _input_otp_6_cuadros(prefijo):
     st.markdown("<style>@keyframes otpPop{0%{transform:scale(.85);opacity:.4}100%{transform:scale(1);opacity:1}} div[data-testid='stTextInput'] input[maxlength='1']{text-align:center!important;font-size:1.35rem!important;font-weight:900!important;border:2px solid #10B981!important;border-radius:12px!important;box-shadow:0 4px 0 #A7F3D0!important;animation:otpPop .25s ease!important}</style>", unsafe_allow_html=True)
     cols = st.columns(6)
-    return "".join(c.text_input(f"D{i+1}", max_chars=1, label_visibility="collapsed", key=f"{prefijo}_d{i}") for i, c in enumerate(cols))
+    val = "".join(c.text_input(f"D{i+1}", max_chars=1, label_visibility="collapsed", key=f"{prefijo}_d{i}") for i, c in enumerate(cols))
     import streamlit.components.v1 as _cmp
     _cmp.html("<script>const ins=[...window.parent.document.querySelectorAll('input[maxlength=\"1\"]')];ins.forEach((el,i)=>{el.oninput=()=>{if(el.value&&ins[i+1])ins[i+1].focus();};el.onkeydown=(e)=>{if(e.key==='Backspace'&&!el.value&&ins[i-1])ins[i-1].focus();};});</script>", height=0)
+    return val
 
 def _render_acceso_cuenta():
     LT, GT = chr(60), chr(62)
@@ -508,28 +517,24 @@ def _render_acceso_cuenta():
                             st.error("Las contraseñas deben coincidir (mín. 6 caracteres).")
                         elif not (tit.strip() and doc.strip() and cta_num.strip()):
                             st.error("Completa nombre, documento y cuenta.")
+                        elif not foto_perfil:
+                            st.error("📸 Debes subir una foto real de tu rostro para crear tu cuenta.")
+                        elif "Servicios" in act_reg and not doc_pro_up:
+                            st.error("⛔ Para registrarte como Prestador de Servicios debes adjuntar tu Diploma, Tarjeta Profesional o Certificado de Estudios.")
                         else:
                             try:
-                                if not foto_perfil:
-                                    st.error("📸 Debes subir una foto real de tu rostro para crear tu cuenta.")
-                                    st.stop()
                                 bi, mm = MP.optimizar_imagen(foto_perfil, max_px=400)
                                 ok_rostro, msg_r = MP.validar_rostro_ia(bi, mm)
                                 if not ok_rostro:
-                                    st.error(f"⛔ {msg_r}")
-                                    st.stop()
+                                    raise ValueError(msg_r)
                                 av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
                                 cta_full = f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}"
                                 doc_pro_url, nota_pro_ia = "", ""
                                 if "Servicios" in act_reg:
-                                    if not doc_pro_up:
-                                        st.error("⛔ Para registrarte como Prestador de Servicios debes adjuntar tu Diploma, Tarjeta Profesional o Certificado de Estudios.")
-                                        st.stop()
                                     bd_p, mmd_p = MP.optimizar_imagen(doc_pro_up, max_px=1100)
                                     ok_doc, nota_pro_ia = MP.verificar_documento_profesional_ia(bd_p, mmd_p, esp_reg, tit)
                                     if not ok_doc:
-                                        st.error(f"⛔ Documento profesional rechazado por IA: {nota_pro_ia}")
-                                        st.stop()
+                                        raise ValueError(f"Documento profesional rechazado por IA: {nota_pro_ia}")
                                     doc_pro_url = MP.subir_archivo_drive(bd_p, f"DOCPRO_{doc.strip()}.jpg", mmd_p, subcarpeta="Verificaciones")
                                 vid, _ = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, cta_full, pwd1, av_url)
                                 if "Servicios" in act_reg:
@@ -577,10 +582,17 @@ def _render_acceso_cuenta():
                         np1 = st.text_input("Nueva contraseña", type="password")
                         np2 = st.text_input("Repite contraseña", type="password")
                         if st.form_submit_button("Restablecer contraseña", type="primary", use_container_width=True):
-                            if c_in.strip() == otp_d["codigo"] and len(np1) >= 6 and np1 == np2:
-                                MP.restablecer_password_vendedor(otp_d["id_vendedor"], np1)
+                            otp_d["intentos"] = otp_d.get("intentos", 0) + 1
+                            if otp_d["intentos"] > 5:
                                 st.session_state.pop("mk_otp_data", None)
-                                st.success("✅ ¡Contraseña actualizada!")
+                                st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
+                            elif c_in.strip() == otp_d["codigo"] and len(np1) >= 6 and np1 == np2:
+                                try:
+                                    MP.restablecer_password_vendedor(otp_d["id_vendedor"], np1)
+                                    st.session_state.pop("mk_otp_data", None)
+                                    st.success("✅ ¡Contraseña actualizada!")
+                                except ValueError as ex:
+                                    st.error(str(ex))
                             else:
                                 st.error("Verifica el código o las contraseñas.")
 
@@ -608,7 +620,7 @@ def _render_estudio_vendedor():
             st.warning("⚠️ **Filtro de seguridad:** Cuéntanos por qué te vas para ayudarnos a mejorar:")
             mot = st.selectbox("Motivo principal", ["Ya no vendo insumos ni servicios", "Preocupación por privacidad de datos", "Prefiero otra plataforma", "Otro motivo"])
             od_c = MP.leer_tabla_cache("ordenes")
-            act_o = od_c[(od_c.get("ID_Vendedor", pd.Series("", index=od_c.index)).astype(str) == str(vend["ID"])) & (~od_c.get("Estado", pd.Series("", index=od_c.index)).astype(str).str.contains("Liquidado|Cancelado", case=False, na=False))] if not od_c.empty else od_c
+            act_o = od_c[(od_c.get("ID_Vendedor", pd.Series("", index=od_c.index)).astype(str) == str(vend["ID"])) & (~od_c.get("Estado_Pago", pd.Series("", index=od_c.index)).astype(str).str.contains("Liquidado|Cancelado", case=False, na=False))] if not od_c.empty else od_c
             if not act_o.empty:
                 st.error("⛔ Tienes órdenes en custodia sin liquidar. Debes finalizarlas antes de borrar tu cuenta.")
             elif st.button("Entiendo lo que perderé, ir al paso final →", type="primary"):
@@ -674,18 +686,16 @@ def _render_estudio_vendedor():
             if st.form_submit_button("PUBLICAR EN VITALMARKET", type="primary"):
                 if not (p_nom.strip() and p_desc.strip() and p_fotos):
                     st.error("Título, descripción y al menos 1 foto son obligatorios.")
+                elif pub_tipo == "Servicio" and not str(vend.get("Soporte_Verif_URL", "")).strip() and not doc_srv_up:
+                    st.error("⛔ Adjunta tu Diploma o Tarjeta Profesional para publicar servicios.")
                 else:
                     try:
                         if pub_tipo == "Servicio" and not str(vend.get("Soporte_Verif_URL", "")).strip():
-                            if not doc_srv_up:
-                                st.error("⛔ Adjunta tu Diploma o Tarjeta Profesional para publicar servicios.")
-                                st.stop()
                             with st.spinner("Auditando certificado profesional con IA..."):
                                 bds, mmds = MP.optimizar_imagen(doc_srv_up, max_px=1100)
                                 ok_s, nota_s = MP.verificar_documento_profesional_ia(bds, mmds, esp_srv_up or p_cat, vend.get("Titular", ""))
                                 if not ok_s:
-                                    st.error(f"⛔ Certificado rechazado por IA: {nota_s}")
-                                    st.stop()
+                                    raise ValueError(f"Certificado rechazado por IA: {nota_s}")
                                 u_s_doc = MP.subir_archivo_drive(bds, f"DOCPRO_{vend['ID']}.jpg", mmds, subcarpeta="Verificaciones")
                                 MP._asegurar_columnas_hoja("vendedores", ["Soporte_Verif_URL", "Especialidad", "Nota_Auditoria"])
                                 N.actualizar("vendedores", "ID", vend["ID"], {"Soporte_Verif_URL": u_s_doc, "Especialidad": esp_srv_up or p_cat, "Nota_Auditoria": nota_s})
@@ -715,7 +725,6 @@ def _render_estudio_vendedor():
                     if st.button("🗑️ Eliminar publicación", key=f"del_p_{item['ID']}", use_container_width=True):
                         if MP.eliminar_producto_vendedor(item["ID"], vend):
                             st.success("Publicación eliminada.")
-                            st.rerun()
                             st.rerun()
     with st_v3:
         od = MP.leer_tabla_cache("ordenes")
@@ -764,7 +773,7 @@ def _render_estudio_vendedor():
                     with st.container(border=True):
                         c1, c2 = st.columns([2.2, 1])
                         c1.markdown(f"**Pedido `{r_o['ID']}`** · `{ep_raw}` · `{ee_raw}`")
-                        c2.markdown(f"<div style='text-align:right;font-weight:800;color:#059669;'>Tu ganancia: {ganancia}</div>", unsafe_allow_html=True)
+                        c2.markdown(f"<div style='text-align:right;font-weight:800;color:#059669;'>Tu ganancia: {escape(ganancia)}</div>", unsafe_allow_html=True)
                         st.caption(f"👤 **Enviar a:** {r_o.get('Comprador', '')} · 🕒 {r_o.get('Fecha_Hora', '')}")
                         if r_o.get("Guia"):
                             st.caption(f"🚚 **Guía:** {r_o.get('Transportadora', '')} · `{r_o.get('Guia', '')}`")
@@ -870,7 +879,7 @@ def render_marketplace_publico():
         st.markdown("#### 📞 Soporte, Dudas y PQRS · VitalMarket by Geriatría OS")
         st.info("¿Tienes dudas sobre una compra en custodia, un envío o tu tienda? Contáctanos o habla con nuestro **Asistente IA flotante** abajo a la derecha.")
         s1, s2 = st.columns(2)
-        s1.markdown("**📲 WhatsApp Soporte:** [311 377 5432](https://wa.me)")
+        s1.markdown("**📲 WhatsApp Soporte:** [311 377 5432](https://wa.me/573113775432)")
         s2.markdown("**📧 Correo oficial:** `geriatriaos0@gmail.com`")
         with st.form("vm_pqrs_form", clear_on_submit=True):
             pq_nom = st.text_input("Tu nombre y correo")
@@ -878,7 +887,7 @@ def render_marketplace_publico():
             pq_msg = st.text_area("Describe tu duda, queja o reclamo", height=100)
             if st.form_submit_button("ENVIAR SOLICITUD DE SOPORTE", type="primary") and pq_nom.strip() and pq_msg.strip():
                 import notificaciones as NT
-                N.log("SOPORTE_VM", "PQRS_VITALMARKET", f"{pq_nom} | Orden:{pq_ord} | {pq_msg[:220]}")
+                N.log_control("SOPORTE_VM", "PQRS_VITALMARKET", f"{pq_nom} | Orden:{pq_ord} | {pq_msg[:220]}")
                 cuerpo_pq = chr(10).join([f"De: {pq_nom}", f"Orden: {pq_ord}", pq_msg])
                 NT.enviar_correo(U.cfg(), "geriatriaos0@gmail.com", f"PQRS VitalMarket · {pq_ord or 'General'}", cuerpo_pq)
                 st.success("✅ Tu solicitud quedó radicada. Nuestro equipo te responderá a la brevedad.")
