@@ -132,3 +132,17 @@ def html_codigo_otp(nombre, codigo, accion="verificar tu correo"):
       <hr style='border:none;border-top:1px solid #E2E8F0;margin:18px 0'>
       <p style='font-size:12px;color:#64748B;margin-bottom:0'>¿Necesitas ayuda? Escríbenos a <a href='mailto:geriatriaos0@gmail.com' style='color:#0D9488'>geriatriaos0@gmail.com</a> · Soporte Oficial VitalMarket.</p>
     </div></div>"""
+
+def html_otp_vinculo_familiar(nombre_fam, hogar, codigo):
+    cajas = "".join(f"<span style='display:inline-block;width:38px;height:46px;line-height:46px;margin:0 4px;background:#EFF6FF;border:2px solid #2563EB;border-radius:10px;font-size:22px;font-weight:800;color:#1E3A8A;font-family:monospace'>{d}</span>" for d in str(codigo))
+    return f"""<div style='max-width:520px;margin:auto;font-family:Arial,sans-serif;border:1px solid #DBEAFE;border-radius:18px;overflow:hidden;background:#FFFFFF'>
+    <div style='background:linear-gradient(135deg,#1E3A8A,#0D9488);padding:24px;text-align:center;color:#FFFFFF'>
+      <div style='font-size:21px;font-weight:800'>🏡 Vínculo Familiar · Geriatría OS</div>
+      <div style='font-size:12px;opacity:.9;margin-top:4px'>Conexión segura entre {hogar or 'tu hogar geriátrico'} y tu familia</div></div>
+    <div style='padding:24px;color:#1E293B;line-height:1.6'>
+      <p style='margin-top:0'>Hola <b>{nombre_fam or 'Familiar'}</b>,</p>
+      <p>Usa este código de 6 dígitos para restablecer tu contraseña en <b>Vínculo Familiar</b> ({hogar or 'Geriatría OS'}):</p>
+      <div style='text-align:center;margin:22px 0'>{cajas}</div>
+      <p style='font-size:13px;color:#334155;background:#F0F9FF;padding:12px;border-radius:10px;border-left:4px solid #2563EB'>
+      💙 Si no solicitaste este cambio, ignora este correo o contacta a <b>{hogar or 'tu hogar geriátrico'}</b>.</p>
+    </div></div>"""

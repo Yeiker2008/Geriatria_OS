@@ -206,16 +206,39 @@ def rondas_pendientes(intervalo_horas=2, desde="22:00", hasta="06:00"):
 # ──────────────────────────────────────────────────────────────
 # Portal de familias (solo lectura) + purga a medianoche
 # ──────────────────────────────────────────────────────────────
-def crear_acceso_familia(cedula, parentesco, consentimiento):
-    """Crea usuario/clave temporal. Exige consentimiento informado (Ley 1581 de 2012)."""
+def crear_acceso_familia(cedula, parentesco, consentimiento, correo="", usuario_custom="", clave_custom=""):
     if not consentimiento:
         raise ValueError("Se requiere el consentimiento informado de tratamiento de datos.")
-    usuario = "fam-" + _s.token_hex(3)
-    clave = N.clave_temporal()
+    usuario = (usuario_custom.strip().lower() if usuario_custom.strip() else "fam-" + _s.token_hex(3))
+    df = N.leer("acceso_familia")
+    if not df.empty and "Usuario" in df.columns and (df["Usuario"].str.lower() == usuario).any():
+        raise ValueError("Ese nombre de usuario ya existe. Elige otro.")
+    clave = clave_custom.strip() if len(clave_custom.strip()) >= 6 else N.clave_temporal()
     N.agregar("acceso_familia", {"Usuario": usuario, "Password": N.hash_pw(clave), "Cedula": cedula,
-                                 "Parentesco": parentesco, "Consentimiento": N.fmt_fh(),
-                                 "Activo": "SI", "Creado": N.hoy().isoformat()})
-    return usuario, clave          # la clave en claro se muestra UNA sola vez
+                                 "Parentesco": parentesco, "Correo": correo.strip().lower(),
+                                 "Consentimiento": N.fmt_fh(), "Activo": "SI", "Creado": N.hoy().isoformat()})
+    return usuario, clave
+
+def actualizar_credenciales_familia(usuario_actual, nuevo_usuario="", nueva_clave=""):
+    df = N.leer("acceso_familia")
+    if df.empty or "Usuario" not in df.columns:
+        raise ValueError("No se encontró el perfil familiar.")
+    u_act = usuario_actual.strip().lower()
+    if not (df["Usuario"].str.lower() == u_act).any():
+        raise ValueError("Usuario actual no encontrado.")
+    cambios, u_fin = {}, u_act
+    if nuevo_usuario.strip() and nuevo_usuario.strip().lower() != u_act:
+        u_new = nuevo_usuario.strip().lower()
+        if (df["Usuario"].str.lower() == u_new).any():
+            raise ValueError("Ese nombre de usuario ya está en uso.")
+        cambios["Usuario"], u_fin = u_new, u_new
+    if nueva_clave.strip():
+        if len(nueva_clave.strip()) < 6:
+            raise ValueError("La contraseña debe tener al menos 6 caracteres.")
+        cambios["Password"] = N.hash_pw(nueva_clave.strip())
+    if cambios:
+        N.actualizar("acceso_familia", "Usuario", usuario_actual, cambios)
+    return u_fin
 
 
 def autenticar_familia(usuario, password):

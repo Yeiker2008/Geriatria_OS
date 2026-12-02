@@ -626,12 +626,17 @@ def pagina_portal_admin():
             v = U.ver("fam_acc")
             with st.form(f"form_fam_{v}"):
                 ced = st.selectbox("Residente", res["Cedula"].tolist(), format_func=lambda c: res[res["Cedula"] == c].iloc[0]["Nombre"], key=f"fa_r_{v}")
-                par = st.text_input("Parentesco (hijo/a, nieto/a…)", key=f"fa_p_{v}")
+                c_p1, c_p2 = st.columns(2)
+                par = c_p1.text_input("Parentesco (hijo/a, nieto/a…)", key=f"fa_p_{v}")
+                mail_f = c_p2.text_input("Correo del familiar (para recuperar clave)", placeholder="familiar@gmail.com", key=f"fa_m_{v}")
+                c_u1, c_u2 = st.columns(2)
+                usr_c = c_u1.text_input("Usuario personalizado (opcional)", placeholder="ej: maria.gomez", key=f"fa_uc_{v}")
+                pwd_c = c_u2.text_input("Contraseña inicial (mín. 6, opcional)", type="password", key=f"fa_pc_{v}")
                 st.caption(X.TEXTO_CONSENTIMIENTO)
                 cons = st.checkbox("El acudiente aceptó por escrito el tratamiento de datos y el uso de fotos (Ley 1581 de 2012)", key=f"fa_c_{v}")
-                if st.form_submit_button("CREAR ACCESO", type="primary", **KW):
+                if st.form_submit_button("CREAR ACCESO FAMILIAR", type="primary", **KW):
                     try:
-                        u, c = X.crear_acceso_familia(ced, par.strip(), cons)
+                        u, c = X.crear_acceso_familia(ced, par.strip(), cons, correo=mail_f, usuario_custom=usr_c, clave_custom=pwd_c)
                         st.session_state["acceso_fam_nuevo"] = (u, c)
                         N.log(user, "ACCESO_FAMILIA", ced)
                         U.nueva_version("fam_acc")

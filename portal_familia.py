@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-"""portal_familia.py · Portal Exclusivo de Familias y Acudientes (Geriatría OS)."""
+"""portal_familia.py · Vínculo Familiar by Geriatría OS."""
 from html import escape
+import secrets as _sec
 from urllib.parse import quote
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as _cmp
 
-st.set_page_config(page_title="Portal de Familias · Geriatría OS", page_icon="🫀", layout="wide")
+st.set_page_config(page_title="Vínculo Familiar · by Geriatría OS", page_icon="🏡", layout="wide")
 
 import nucleo as N
 import nucleo_extra as X
@@ -21,38 +23,79 @@ except Exception:
 URL_MARKET = "https://" + "geriatriaos-market.streamlit.app"
 
 st.markdown("""<style>
-.pf-hero{background:linear-gradient(135deg,#0F172A,#0D9488);color:#FFF;padding:22px 26px;border-radius:18px;margin-bottom:16px;box-shadow:0 10px 25px rgba(13,148,136,.18)}
-.pf-card{background:#FFF;border:1px solid #E2E8F0;border-radius:16px;padding:16px 18px;margin-bottom:12px;box-shadow:0 4px 12px rgba(15,23,42,.04)}
+@keyframes otpPop{0%{transform:scale(.85);opacity:.4}100%{transform:scale(1);opacity:1}}
+.vf-hero{background:linear-gradient(135deg,#1E3A8A,#0D9488);color:#FFF;padding:22px 26px;border-radius:20px;margin-bottom:16px;box-shadow:0 12px 28px rgba(30,58,138,.2)}
+.vf-card{background:#FFF;border:1px solid #DBEAFE;border-radius:16px;padding:16px 18px;margin-bottom:12px;box-shadow:0 4px 14px rgba(30,58,138,.05)}
+div[data-testid='stTextInput'] input[maxlength='1']{text-align:center!important;font-size:1.35rem!important;font-weight:900!important;border:2px solid #2563EB!important;border-radius:12px!important;box-shadow:0 4px 0 #BFDBFE!important;animation:otpPop .25s ease!important}
 </style>""", unsafe_allow_html=True)
 
+def _otp_6_vf(pref):
+    cols = st.columns(6)
+    val = "".join(c.text_input(f"D{i+1}", max_chars=1, label_visibility="collapsed", key=f"{pref}_d{i}") for i, c in enumerate(cols))
+    _cmp.html("<script>const ins=[...window.parent.document.querySelectorAll('input[maxlength=\"1\"]')];ins.forEach((el,i)=>{el.oninput=()=>{if(el.value&&ins[i+1])ins[i+1].focus();};el.onkeydown=(e)=>{if(e.key==='Backspace'&&!el.value&&ins[i-1])ins[i-1].focus();};});</script>", height=0)
+    return val
+
 if "fam" not in st.session_state:
-    _, c_mid, _ = st.columns([1, 1.4, 1])
+    _, c_mid, _ = st.columns([1, 1.35, 1])
     with c_mid:
-        st.markdown("<div class='pf-hero' style='text-align:center'><div style='font-size:2rem'>🫀</div><h2 style='margin:4px 0;color:#FFF'>Portal de Familias</h2><p style='margin:0;opacity:.9;font-size:.9rem'>Acompaña el bienestar diario de tu ser querido en tiempo real</p></div>", unsafe_allow_html=True)
-        with st.form("login_fam"):
-            cod = st.text_input("Código del hogar geriátrico", placeholder="Ej: HOGAR01")
-            usr = st.text_input("Usuario familiar")
-            pw = st.text_input("Contraseña", type="password")
-            if st.form_submit_button("Ingresar al portal →", type="primary", use_container_width=True):
-                cfg = U.cfg()
-                N.conectar(cfg)
-                cli = N.buscar_cliente(cod)
-                ok = bool(cli) and N.estado_servicio(cli)[0] and N.abrir_tenant(cfg, cli)
-                if ok:
-                    N.usar_tenant(cli["Codigo"])
-                    reg = X.autenticar_familia(usr, pw)
-                    if reg:
-                        st.session_state.fam = {"tid": cli["Codigo"], "cedula": reg["Cedula"], "usuario": reg["Usuario"], "nombre_geri": cli["Nombre"]}
-                        st.rerun()
-                st.error("❌ Código de hogar, usuario o contraseña incorrectos.")
+        st.markdown("<div class='vf-hero' style='text-align:center'><div style='font-size:2.1rem'>🏡</div><h2 style='margin:4px 0;color:#FFF'>Vínculo Familiar</h2><p style='margin:0;opacity:.92;font-size:.9rem'>by <b>Geriatría OS</b> · El puente diario con tu ser querido</p></div>", unsafe_allow_html=True)
+        modo_l = st.segmented_control("Acceso", ["🔑 Iniciar sesión", "🔐 Olvidé mi contraseña"], default="🔑 Iniciar sesión", label_visibility="collapsed", key="vf_seg_l") or "🔑 Iniciar sesión"
+        if modo_l == "🔑 Iniciar sesión":
+            with st.form("login_fam"):
+                cod = st.text_input("Código del hogar geriátrico", placeholder="Ej: HOGAR01")
+                usr = st.text_input("Usuario o correo familiar")
+                pw = st.text_input("Contraseña", type="password")
+                if st.form_submit_button("Ingresar a Vínculo Familiar →", type="primary", use_container_width=True):
+                    cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(cod)
+                    if bool(cli) and N.estado_servicio(cli)[0] and N.abrir_tenant(cfg, cli):
+                        N.usar_tenant(cli["Codigo"])
+                        reg = X.autenticar_familia(usr, pw)
+                        if not reg:
+                            df_f = N.leer("acceso_familia")
+                            if not df_f.empty and "Correo" in df_f.columns:
+                                m_f = df_f[df_f["Correo"].str.lower() == usr.strip().lower()]
+                                if not m_f.empty:
+                                    reg = X.autenticar_familia(m_f.iloc[0]["Usuario"], pw)
+                        if reg:
+                            st.session_state.fam = {"tid": cli["Codigo"], "cedula": reg["Cedula"], "usuario": reg["Usuario"], "correo": reg.get("Correo", ""), "nombre_geri": cli["Nombre"]}
+                            st.rerun()
+                    st.error("❌ Código de hogar, usuario o contraseña incorrectos.")
+        else:
+            with st.container(border=True):
+                r_cod = st.text_input("1. Código del hogar geriátrico", placeholder="Ej: HOGAR01", key="vf_rcod")
+                r_id = st.text_input("2. Tu usuario o correo registrado", placeholder="familiar@gmail.com", key="vf_rid")
+                if st.button("📧 Enviar código de recuperación a mi correo", type="primary", use_container_width=True):
+                    cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(r_cod)
+                    if bool(cli) and N.abrir_tenant(cfg, cli):
+                        N.usar_tenant(cli["Codigo"])
+                        df_f = N.leer("acceso_familia")
+                        hit = df_f[(df_f.get("Usuario", "").str.lower() == r_id.strip().lower()) | (df_f.get("Correo", "").str.lower() == r_id.strip().lower())] if not df_f.empty else pd.DataFrame()
+                        if not hit.empty and str(hit.iloc[0].get("Correo", "")).strip():
+                            row_f = hit.iloc[0].to_dict()
+                            c_otp = "".join(_sec.choice("0123456789") for _ in range(6))
+                            if NT.enviar_correo(cfg, row_f["Correo"], f"Código de acceso · Vínculo Familiar ({cli['Nombre']})", f"Tu código es: {c_otp}", html=NT.html_otp_vinculo_familiar(row_f["Usuario"], cli["Nombre"], c_otp)):
+                                st.session_state["vf_otp"] = {"tid": cli["Codigo"], "usr": row_f["Usuario"], "cod": c_otp}
+                                st.success("📨 ¡Código enviado a tu correo!")
+                        else:
+                            st.warning("⚠️ Si aún no tienes correo vinculado en tu perfil, solicita una clave temporal al administrador del hogar.")
+                otp_vf = st.session_state.get("vf_otp")
+                if otp_vf:
+                    st.caption("Ingresa el código de 6 dígitos enviado a tu correo:")
+                    c_ing = _otp_6_vf("vf_rst")
+                    np1 = st.text_input("Nueva contraseña (mín. 6)", type="password", key="vf_np1")
+                    np2 = st.text_input("Confirma nueva contraseña", type="password", key="vf_np2")
+                    if st.button("✅ Actualizar mi contraseña", type="primary", use_container_width=True):
+                        if c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
+                            cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
+                            X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
+                            st.session_state.pop("vf_otp", None)
+                            st.success("🎉 ¡Contraseña actualizada! Ya puedes iniciar sesión.")
+                        else:
+                            st.error("❌ Código incorrecto o contraseñas no coinciden.")
     st.stop()
 
 fam = st.session_state.fam
-N.conectar(U.cfg())
-cli = N.buscar_cliente(fam["tid"])
-N.abrir_tenant(U.cfg(), cli)
-N.usar_tenant(fam["tid"])
-X.purga_diaria_si_toca()
+N.conectar(U.cfg()); cli = N.buscar_cliente(fam["tid"]); N.abrir_tenant(U.cfg(), cli); N.usar_tenant(fam["tid"]); X.purga_diaria_si_toca()
 
 res = N.leer("residentes")
 r_df = res[res["Cedula"].astype(str) == str(fam["cedula"])] if not res.empty else res
@@ -67,44 +110,33 @@ wa_hogar = str(cfg_h.get("WhatsApp") or cli.get("WhatsApp") or "").strip()
 
 c_h1, c_h2 = st.columns([4.5, 1])
 c_h1.markdown(
-    f"<div class='pf-hero'><div><span style='font-size:.82rem;opacity:.85'>🏥 {escape(fam['nombre_geri'])} · 📍 {escape(ciu_hogar)}</span>"
-    f"<h2 style='margin:2px 0;color:#FFF'>👴 {escape(nombre)}</h2>"
-    f"<span style='font-size:.85rem'>🛏️ Habitación: <b>{escape(str(hab))}</b> · ⚠️ Alergias: <b>{escape(str(alergias))}</b></span></div></div>", unsafe_allow_html=True)
-if c_h2.button("🚪 Cerrar sesión", use_container_width=True):
-    st.session_state.pop("fam", None)
-    st.rerun()
+    f"<div class='vf-hero'><span style='font-size:.82rem;opacity:.88'>🏡 <b>Vínculo Familiar</b> · {escape(fam['nombre_geri'])} ({escape(ciu_hogar)})</span>"
+    f"<h2 style='margin:3px 0;color:#FFF'>👴 {escape(nombre)}</h2>"
+    f"<span style='font-size:.86rem'>🛏️ Habitación: <b>{escape(str(hab))}</b> · ⚠️ Alergias: <b>{escape(str(alergias))}</b> · 👤 Cuenta: <code>{escape(fam['usuario'])}</code></span></div>", unsafe_allow_html=True)
+if c_h2.button("🚪 Salir", use_container_width=True):
+    st.session_state.pop("fam", None); st.rerun()
 if wa_hogar:
-    st.link_button("📲 Contactar a Enfermería / Administración por WhatsApp", NT.wa_link(wa_hogar, f"Hola {fam['nombre_geri']}, soy familiar de {nombre}."), use_container_width=True)
+    st.link_button("📲 Hablar con Enfermería / Administración del Hogar por WhatsApp", NT.wa_link(wa_hogar, f"Hola {fam['nombre_geri']}, soy familiar de {nombre}."), use_container_width=True)
 
-t1, t2, t3, t4 = st.tabs(["❤️ Bienestar y Salud Hoy", "📸 Bitácora Visual", "🛒 Reposición de Insumos", "💳 Pagos y Solicitudes"])
+t1, t2, t3, t4 = st.tabs(["❤️ Salud y Sangre", "📸 Momentos del Día", "🛒 Botiquín y Reposición", "💳 Pagos y Mi Cuenta"])
 
 with t1:
-    st.markdown("#### 🩺 Monitoreo de Signos Vitales")
+    st.markdown("#### 🩺 Controles Clínicos, Signos y Glucosa en Sangre")
     vit = N.leer("vitales")
     vr = vit[vit["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not vit.empty and "Cedula" in vit.columns else pd.DataFrame()
     if vr.empty:
-        st.info("Aún no hay toma de signos vitales registrada hoy.")
+        st.info("Aún no hay toma de signos vitales o glucometría registrada hoy.")
     else:
         u_v = vr.iloc[0].to_dict()
-        k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Presión Arterial", u_v.get("Presion", "—"), "Estable")
+        k1, k2, k3, k4, k5 = st.columns(5)
+        k1.metric("Presión Arterial", u_v.get("Presion", "—"), "mmHg")
         k2.metric("Frecuencia Cardíaca", f"{u_v.get('Pulso', '—')} lpm")
         k3.metric("Temperatura", f"{u_v.get('Temperatura', '—')} °C")
-        k4.metric("Saturación O2", f"{u_v.get('Saturacion', '—')}%")
+        k4.metric("Saturación O₂", f"{u_v.get('Saturacion', '—')}%")
+        k5.metric("Glucosa / Sangre", f"{u_v.get('Glucometria') or '—'}", "mg/dL")
         st.caption(f"🕒 Último control registrado: **{u_v.get('Fecha_Hora', '')}**")
-        with st.expander("📊 Ver historial de controles recientes (últimos 7 registros)"):
-            cols_v = [c for c in ("Fecha_Hora", "Presion", "Pulso", "Temperatura", "Saturacion", "Glucometria") if c in vr.columns]
-            st.dataframe(vr[cols_v].head(7), use_container_width=True, hide_index=True)
-            try:
-                v_num = vr.head(10).iloc[::-1].copy()
-                for col_n in ("Pulso", "Saturacion"):
-                    if col_n in v_num.columns:
-                        v_num[col_n] = pd.to_numeric(v_num[col_n], errors="coerce")
-                c_plot = [c for c in ("Pulso", "Saturacion") if c in v_num.columns]
-                if c_plot and "Fecha_Hora" in v_num.columns:
-                    st.line_chart(v_num.set_index("Fecha_Hora")[c_plot], height=210)
-            except Exception:
-                pass
+        cols_v = [c for c in ("Fecha_Hora", "Presion", "Pulso", "Temperatura", "Saturacion", "Glucometria") if c in vr.columns]
+        st.dataframe(vr[cols_v].head(7), use_container_width=True, hide_index=True)
 
     st.divider()
     c_med, c_nov = st.columns(2)
@@ -119,21 +151,21 @@ with t1:
             for d in dosis:
                 st.write(f"{'✅' if d.get('Estado') == 'Dado' else '⏰'} **{d.get('Hora', '')}** · {d.get('Medicamento', '')} ({d.get('Dosis', '')})")
     with c_nov:
-        st.markdown("#### 🌞 Actividades y Cuidados del Día")
+        st.markdown("#### 🌞 Cuidados y Bitácora del Día")
         novs = N.leer("novedades")
         nr = novs[novs["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not novs.empty and "Cedula" in novs.columns else pd.DataFrame()
         if nr.empty:
             st.info("Sin novedades adicionales reportadas hoy.")
         else:
             for n_it in nr.head(5).to_dict("records"):
-                st.markdown(f"<div class='pf-card'><b>{escape(str(n_it.get('Tipo', 'Cuidado')))}</b> · <span style='color:#64748B;font-size:.8rem'>{escape(str(n_it.get('Fecha_Hora', '')))}</span><br>{escape(str(n_it.get('Detalle', '')))}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='vf-card'><b>{escape(str(n_it.get('Tipo', 'Cuidado')))}</b> · <span style='color:#64748B;font-size:.8rem'>{escape(str(n_it.get('Fecha_Hora', '')))}</span><br>{escape(str(n_it.get('Detalle', '')))}</div>", unsafe_allow_html=True)
 
 with t2:
-    st.markdown("#### 📸 Momentos y Evidencias Fotográficas de Hoy")
-    st.caption("Por privacidad y protección de datos, las fotografías se eliminan automáticamente a las 12:00 a. m.")
+    st.markdown("#### 📸 Evidencias Fotográficas de Hoy")
+    st.caption("Por privacidad, las fotografías se eliminan automáticamente a las 12:00 a. m.")
     ev = X.evidencias_de_hoy(fam["cedula"])
     if not ev:
-        st.info("Aún no se han compartido fotografías de actividades o alimentación hoy.")
+        st.info("Aún no se han publicado fotografías hoy.")
     else:
         gcols = st.columns(2)
         for idx_e, e in enumerate(sorted(ev, key=lambda x: x["Fecha_Hora"], reverse=True)):
@@ -141,32 +173,18 @@ with t2:
                 with st.container(border=True):
                     st.markdown(f"**{escape(str(e['Tipo']))}** · 🕒 `{str(e['Fecha_Hora'])[11:16]}`")
                     img = X.bytes_evidencia(e["Archivo_ID"])
-                    if img:
-                        st.image(img, use_container_width=True)
-                    if e.get("Descripcion"):
-                        st.write(e["Descripcion"])
-    st.divider()
-    st.markdown("##### 📅 Agendar Visita Presencial o Videollamada")
-    with st.form("pf_visita_form", clear_on_submit=True):
-        v1, v2, v3 = st.columns(3)
-        mod_v = v1.selectbox("Modalidad", ["Visita Presencial", "Videollamada WhatsApp"])
-        fec_v = v2.date_input("Fecha deseada")
-        hor_v = v3.time_input("Hora aproximada")
-        if st.form_submit_button("Solicitar agenda al hogar", type="primary"):
-            N.agregar("novedades", {"ID": N.nueva_id("NV"), "Fecha_Hora": N.fmt_fh(), "Cedula": fam["cedula"], "Residente": nombre, "Tipo": f"Agenda: {mod_v}", "Detalle": f"Solicitada para {fec_v} a las {str(hor_v)[:5]}", "Registrado_Por": f"Familiar ({fam['usuario']})"})
-            st.success("✅ Solicitud de visita/videollamada registrada. Enfermería confirmará el espacio.")
+                    if img: st.image(img, use_container_width=True)
+                    if e.get("Descripcion"): st.write(e["Descripcion"])
 
 with t3:
     st.markdown("#### 🛒 Botiquín Personal e Insumos (Reposición en 1 Clic)")
-    st.info(f"🚚 **Entrega directa garantizada:** Cualquier pedido que hagas desde aquí llegará a **{fam['nombre_geri']}** (`{dir_hogar or ciu_hogar}`) a nombre de **{nombre}** sin que tengas que escribir direcciones.")
+    st.info(f"🚚 **Entrega directa en el hogar:** Los pedidos realizados desde aquí llevan prellenada la dirección de **{fam['nombre_geri']}** (`{dir_hogar or ciu_hogar}`) a nombre de **{nombre}**.")
     stk = N.stock_meds(fam["cedula"])
     if stk.empty:
         st.write("Aún no hay medicamentos registrados en el inventario personal del residente.")
     else:
         for item in stk.to_dict("records"):
-            med = item["Medicamento"]
-            niv = item.get("Nivel", "ok")
-            dias_r = item.get("Dias")
+            med = item["Medicamento"]; niv = item.get("Nivel", "ok"); dias_r = item.get("Dias")
             link_vm = f"{URL_MARKET}/?sec=parati&q={quote(med)}&hogar={quote(fam['nombre_geri'])}&ciudad={quote(ciu_hogar)}&dir={quote(dir_hogar)}&res={quote(nombre)}"
             c_m1, c_m2 = st.columns([2.5, 1.3], vertical_alignment="center")
             if niv in ("crit", "warn"):
@@ -175,18 +193,30 @@ with t3:
             else:
                 c_m1.success(f"🟢 **{med}** · Stock óptimo: **{item['Stock']:g} uds** ({f'{dias_r:g} días' if dias_r is not None else 'Al día'})")
                 c_m2.link_button("Pedir extra", link_vm, use_container_width=True)
-
     st.divider()
-    st.markdown("##### 🛍️ Accesos Rápidos en VitalMarket (Envío directo al hogar)")
     q_cols = st.columns(4)
-    accesos = [("🩲 Pañales & Tena", "Pañales"), ("🥗 Suplementos Ensure", "Ensure"), ("🧴 Cremas & Piel", "Crema"), ("👩‍⚕️ Fisioterapia / Cuidador", "Fisioterapia")]
-    for qc, (lbl_a, q_a) in zip(q_cols, accesos):
-        u_a = f"{URL_MARKET}/?sec=parati&q={quote(q_a)}&hogar={quote(fam['nombre_geri'])}&ciudad={quote(ciu_hogar)}&dir={quote(dir_hogar)}&res={quote(nombre)}"
-        qc.link_button(lbl_a, u_a, use_container_width=True)
+    for qc, (lbl_a, q_a) in zip(q_cols, [("🩲 Pañales & Tena", "Pañales"), ("🥗 Suplementos Ensure", "Ensure"), ("🧴 Cremas & Piel", "Crema"), ("👩‍⚕️ Fisioterapia / Cuidador", "Fisioterapia")]):
+        qc.link_button(lbl_a, f"{URL_MARKET}/?sec=parati&q={quote(q_a)}&hogar={quote(fam['nombre_geri'])}&ciudad={quote(ciu_hogar)}&dir={quote(dir_hogar)}&res={quote(nombre)}", use_container_width=True)
 
 with t4:
     c_p1, c_p2 = st.columns([1.2, 1])
     with c_p1:
+        st.markdown("#### 🔑 Personalizar mi Usuario y Contraseña")
+        with st.form("vf_cred_form", clear_on_submit=True):
+            nu_usr = st.text_input("Nuevo nombre de usuario", value=fam["usuario"])
+            nu_pwd1 = st.text_input("Nueva contraseña personal (mín. 6 caracteres)", type="password")
+            nu_pwd2 = st.text_input("Repite tu nueva contraseña", type="password")
+            if st.form_submit_button("💾 Guardar mi usuario y contraseña", type="primary", use_container_width=True):
+                if nu_pwd1 and nu_pwd1 != nu_pwd2:
+                    st.error("❌ Las contraseñas no coinciden.")
+                else:
+                    try:
+                        u_fin = X.actualizar_credenciales_familia(fam["usuario"], nuevo_usuario=nu_usr, nueva_clave=nu_pwd1)
+                        st.session_state.fam["usuario"] = u_fin
+                        st.success(f"✅ Credenciales actualizadas. Tu usuario es: **{u_fin}**")
+                    except Exception as ex:
+                        st.error(str(ex))
+
         st.markdown("#### 🧾 Estado de Cuenta y Mensualidades")
         pagos = N.leer("pagos")
         pr_fam = pagos[pagos["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not pagos.empty and "Cedula" in pagos.columns else pd.DataFrame()
@@ -195,14 +225,6 @@ with t4:
         else:
             cols_p = [c for c in ("Fecha", "Concepto", "Mes", "Monto", "Estado", "Metodo") if c in pr_fam.columns]
             st.dataframe(pr_fam[cols_p], use_container_width=True, hide_index=True)
-
-        st.markdown("#### ✉️ Enviar Solicitud o Autorización al Hogar")
-        with st.form("pf_buzon_form", clear_on_submit=True):
-            asunto_f = st.selectbox("Tipo de solicitud", ["Autorización de salida / visita", "Consulta sobre medicación o dieta", "Envío de insumos / encomienda", "Solicitud administrativa"])
-            msg_f = st.text_area("Escribe tu mensaje para la dirección del hogar", height=90)
-            if st.form_submit_button("Enviar mensaje al hogar", type="primary") and msg_f.strip():
-                N.agregar("novedades", {"ID": N.nueva_id("NV"), "Fecha_Hora": N.fmt_fh(), "Cedula": fam["cedula"], "Residente": nombre, "Tipo": f"Familia: {asunto_f}", "Detalle": msg_f.strip(), "Registrado_Por": f"Familiar ({fam['usuario']})"})
-                st.success("✅ Mensaje entregado al equipo del hogar.")
 
     with c_p2:
         st.markdown("#### 💳 Medios de Pago Oficiales")
@@ -217,7 +239,6 @@ with t4:
                     st.code(str(c["Numero"]))
                     if c.get("QR_Archivo_ID"):
                         q_img = X.bytes_evidencia(c["QR_Archivo_ID"])
-                        if q_img:
-                            st.image(q_img, width=190)
+                        if q_img: st.image(q_img, width=190)
                     if c.get("WhatsApp"):
                         st.link_button("📲 Enviar comprobante por WhatsApp", NT.wa_link(c["WhatsApp"], f"Hola, envío comprobante de pago de {nombre} ({fam['nombre_geri']})."), use_container_width=True)
