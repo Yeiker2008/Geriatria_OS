@@ -95,6 +95,16 @@ with t1:
         with st.expander("📊 Ver historial de controles recientes (últimos 7 registros)"):
             cols_v = [c for c in ("Fecha_Hora", "Presion", "Pulso", "Temperatura", "Saturacion", "Glucometria") if c in vr.columns]
             st.dataframe(vr[cols_v].head(7), use_container_width=True, hide_index=True)
+            try:
+                v_num = vr.head(10).iloc[::-1].copy()
+                for col_n in ("Pulso", "Saturacion"):
+                    if col_n in v_num.columns:
+                        v_num[col_n] = pd.to_numeric(v_num[col_n], errors="coerce")
+                c_plot = [c for c in ("Pulso", "Saturacion") if c in v_num.columns]
+                if c_plot and "Fecha_Hora" in v_num.columns:
+                    st.line_chart(v_num.set_index("Fecha_Hora")[c_plot], height=210)
+            except Exception:
+                pass
 
     st.divider()
     c_med, c_nov = st.columns(2)
@@ -135,6 +145,16 @@ with t2:
                         st.image(img, use_container_width=True)
                     if e.get("Descripcion"):
                         st.write(e["Descripcion"])
+    st.divider()
+    st.markdown("##### 📅 Agendar Visita Presencial o Videollamada")
+    with st.form("pf_visita_form", clear_on_submit=True):
+        v1, v2, v3 = st.columns(3)
+        mod_v = v1.selectbox("Modalidad", ["Visita Presencial", "Videollamada WhatsApp"])
+        fec_v = v2.date_input("Fecha deseada")
+        hor_v = v3.time_input("Hora aproximada")
+        if st.form_submit_button("Solicitar agenda al hogar", type="primary"):
+            N.agregar("novedades", {"ID": N.nueva_id("NV"), "Fecha_Hora": N.fmt_fh(), "Cedula": fam["cedula"], "Residente": nombre, "Tipo": f"Agenda: {mod_v}", "Detalle": f"Solicitada para {fec_v} a las {str(hor_v)[:5]}", "Registrado_Por": f"Familiar ({fam['usuario']})"})
+            st.success("✅ Solicitud de visita/videollamada registrada. Enfermería confirmará el espacio.")
 
 with t3:
     st.markdown("#### 🛒 Botiquín Personal e Insumos (Reposición en 1 Clic)")
