@@ -65,18 +65,22 @@ def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcar
     return f"https://{".".join(["drive", "google", "com"])}/thumbnail?id={fid}&sz=w1000"
 
 
-def optimizar_imagen(uploaded_file, max_px=1080):
-    """Comprime fotos pesadas de celular a JPEG ligero manteniendo nitidez."""
-    raw = uploaded_file.getvalue()
+def optimizar_imagen(uploaded_file, max_px=900, calidad=84):
+    from PIL import Image
+    from io import BytesIO
+    raw = uploaded_file.getvalue() if hasattr(uploaded_file, "getvalue") else bytes(uploaded_file)
+    if len(raw) > 8 * 1024 * 1024:
+        raise ValueError("La imagen supera el límite máximo permitido de 8 MB.")
     try:
-        from PIL import Image
-        im = Image.open(io.BytesIO(raw)).convert("RGB")
-        im.thumbnail((max_px, max_px))
-        buf = io.BytesIO()
-        im.save(buf, format="JPEG", quality=82, optimize=True)
-        return buf.getvalue(), "image/jpeg"
+        im_chk = Image.open(BytesIO(raw))
+        im_chk.verify()
     except Exception:
-        return raw, uploaded_file.type or "image/jpeg"
+        raise ValueError("Archivo rechazado: solo se permiten imágenes reales (JPG, PNG o WEBP).")
+    im = Image.open(BytesIO(raw)).convert("RGB")
+    im.thumbnail((max_px, max_px))
+    buf = BytesIO()
+    im.save(buf, format="JPEG", quality=calidad, optimize=True)
+    return buf.getvalue(), "image/jpeg"
 
 
 def _leer_sec(clave, default=""):
