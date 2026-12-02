@@ -739,28 +739,31 @@ def generar_factura_liquidacion_vendedor_pdf(orden, vend, pais="Colombia"):
 BADGE_AZUL_SVG = "<svg viewBox='0 0 24 24' width='16' height='16' style='vertical-align:-3px;margin-left:4px'><path fill='#0095F6' d='M12 2l2.4 2.1 3.1-.3.8 3 2.7 1.6-.8 3 .8 3-2.7 1.6-.8 3-3.1-.3L12 22l-2.4-2.1-3.1.3-.8-3-2.7-1.6.8-3-.8-3 2.7-1.6.8-3 3.1.3L12 2z'/><path fill='#FFF' d='M10.3 15.6l-3.1-3.1 1.4-1.4 1.7 1.7 4.7-4.7 1.4 1.4-6.1 6.1z'/></svg>"
 
 def _gemini_vision(bytes_img, mime, prompt):
-    import base64, chatbot as CB
-    key = CB._secreto("gemini_api_key")
-    if not key:
-        return None, "NO_API_KEY"
-    mime_ok = "image/jpeg" if "jpg" in str(mime).lower() or "jpeg" in str(mime).lower() else ("image/png" if "png" in str(mime).lower() else "image/webp")
-    b64 = base64.b64encode(bytes_img).decode("ascii")
-    payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime_ok, "data": b64}}]}]}
-    disp = CB._modelos_gemini(key)
-    modelos = [m for m in disp if "flash" in m][:3] or ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
-    ult_err = "NO_RESPONSE"
-    for mod in modelos:
-        r = CB._llamar_gemini_api(mod, payload, key)
-        if r.status_code == 200:
-            try:
-                c0 = next(iter(r.json().get("candidates", [])))
-                p0 = next(iter(c0.get("content", {}).get("parts", [])))
-                return p0.get("text", "").strip(), ""
-            except Exception as ex:
-                ult_err = f"PARSE:{type(ex).__name__}"
-        else:
-            ult_err = f"HTTP_{r.status_code}"
-    return None, ult_err
+    try:
+        import base64, chatbot as CB
+        key = CB._secreto("gemini_api_key")
+        if not key:
+            return None, "NO_API_KEY"
+        mime_ok = "image/jpeg" if "jpg" in str(mime).lower() or "jpeg" in str(mime).lower() else ("image/png" if "png" in str(mime).lower() else "image/webp")
+        b64 = base64.b64encode(bytes_img).decode("ascii")
+        payload = {"contents": [{"parts": [{"text": prompt}, {"inline_data": {"mime_type": mime_ok, "data": b64}}]}]}
+        disp = CB._modelos_gemini(key)
+        modelos = [m for m in disp if "flash" in m][:3] or ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+        ult_err = "NO_RESPONSE"
+        for mod in modelos:
+            r = CB._llamar_gemini_api(mod, payload, key)
+            if r.status_code == 200:
+                try:
+                    c0 = next(iter(r.json().get("candidates", [])))
+                    p0 = next(iter(c0.get("content", {}).get("parts", [])))
+                    return p0.get("text", "").strip(), ""
+                except Exception as ex:
+                    ult_err = f"PARSE:{type(ex).__name__}"
+            else:
+                ult_err = f"HTTP_{r.status_code}"
+        return None, ult_err
+    except Exception:
+        return ""
 
 def validar_rostro_ia(bytes_img, mime):
     import uuid
