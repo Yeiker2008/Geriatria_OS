@@ -155,7 +155,7 @@ def render_vinculo_familiar():
         with c_nov:
             st.markdown("#### 🌞 Cuidados y Bitácora del Día")
             novs = N.leer("comunicaciones")
-            nr = novs[novs["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if not novs.empty and "Cedula" in novs.columns else pd.DataFrame()
+            nr = novs[novs["Cedula"].astype(str) == str(fam["cedula"])].iloc[::-1] if (not novs.empty and "Cedula" in novs.columns) else pd.DataFrame()
             if nr.empty:
                 st.info("Sin novedades adicionales reportadas hoy.")
             else:
@@ -181,7 +181,8 @@ def render_vinculo_familiar():
     with t3:
         st.markdown("#### 🛒 Botiquín Personal e Insumos (Reposición en 1 Clic)")
         st.info(f"🚚 **Entrega directa en el hogar:** Los pedidos realizados desde aquí llevan prellenada la dirección de **{fam['nombre_geri']}** (`{dir_hogar or ciu_hogar}`) a nombre de **{nombre}**.")
-        stk = N.stock_meds(fam["cedula"])
+        stk_all = N.stock_meds()
+        stk = stk_all[stk_all["Cedula"].astype(str) == str(fam["cedula"])] if (not stk_all.empty and "Cedula" in stk_all.columns) else pd.DataFrame()
         if stk.empty:
             st.write("Aún no hay medicamentos registrados en el inventario personal del residente.")
         else:
