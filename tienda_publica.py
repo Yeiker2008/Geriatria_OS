@@ -134,7 +134,9 @@ def _modal_producto(p, es_verif):
             ciu_c = f"{mun_c} ({dep_c})"
             with st.form(f"modal_buy_{pid}", clear_on_submit=True):
                 cant = st.number_input("Cantidad", min_value=1, max_value=max(1, int(N._num(p.get("Stock", 1)))), step=1)
-                dire_c = st.text_input("Dirección exacta de entrega")
+                _eh_m = st.session_state.get("vm_entrega_hogar") or {}
+                _def_dir = f"{_eh_m.get('dir', '')} · Hogar {_eh_m.get('hogar', '')} (Residente: {_eh_m.get('res', '')})".strip(" ·") if _eh_m else ""
+                dire_c = st.text_input("Dirección exacta de entrega", value=_def_dir)
                 if st.form_submit_button("GENERAR ORDEN PROTEGIDA", type="primary", use_container_width=True):
                     if not (ciu_c.strip() and dire_c.strip()):
                         st.error("Completa ciudad y dirección de entrega.")
@@ -756,6 +758,18 @@ def render_marketplace_publico():
     usr = st.session_state.get("vendedor_auth")
 
     sec_q = st.query_params.get("sec", "parati")
+    if st.query_params.get("q") and not st.session_state.get("vm_q_val"):
+        st.session_state["vm_q_val"] = st.query_params["q"]
+    if st.query_params.get("hogar"):
+        st.session_state["vm_entrega_hogar"] = {
+            "hogar": st.query_params.get("hogar", ""),
+            "ciudad": st.query_params.get("ciudad", ""),
+            "dir": st.query_params.get("dir", ""),
+            "res": st.query_params.get("res", ""),
+        }
+    _eh = st.session_state.get("vm_entrega_hogar")
+    if _eh:
+        st.info(f"🏥 **Reposición para {_eh['hogar']}** · Residente: **{_eh['res']}** · Entrega directa: `{_eh['dir'] or _eh['ciudad']}`")
     if st.session_state.get("vm_modo") == "cuenta" and not usr:
         sec_q = "cuenta"
         st.session_state.pop("vm_modo", None)

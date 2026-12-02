@@ -508,6 +508,11 @@ def pagina_kardex():
                         f"</div>",
                         unsafe_allow_html=True,
                     )
+                    if info_s and info_s.get("Nivel") in ("crit", "warn"):
+                        from urllib.parse import quote as _q
+                        _h_nom = str(st.session_state.get("marca_hogar") or "Hogar Geriatrico")
+                        _u_vm = "https://" + f"geriatriaos-market.streamlit.app/?sec=parati&q={_q(med_nom)}&hogar={_q(_h_nom)}&res={_q(r['Nombre'])}"
+                        st.markdown(f"<a href='{_u_vm}' target='_blank' style='font-size:.8rem;font-weight:700;color:#0D9488'>🛒 Reponer {med_nom} en VitalMarket (envío al hogar) →</a>", unsafe_allow_html=True)
         with st.expander("📦 Registrar entrada de medicinas a caja (llegada de farmacia / familia)", expanded=stk.empty and not act.empty):
             st.markdown("##### 📦 Medicinas guardadas de este residente")
             if stk.empty:
