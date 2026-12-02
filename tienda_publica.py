@@ -463,6 +463,13 @@ def _render_acceso_cuenta():
                 with st.form("vm_v_reg", clear_on_submit=True):
                     from datetime import date as _dt
                     foto_perfil = st.file_uploader("📸 Foto de perfil (rostro real obligatorio)", type=["png", "jpg", "jpeg", "webp"])
+                    esp_reg, reg_pro_num, doc_pro_up = "", "", None
+                    if "Servicios" in act_reg:
+                        st.info("🩺 **Verificación Profesional Obligatoria:** Para ofrecer servicios de salud o cuidado debes adjuntar tu Diploma, Acta de Grado, Tarjeta Profesional o Certificado de Idoneidad (auditado por IA).")
+                        _sp1, _sp2 = st.columns(2)
+                        esp_reg = _sp1.selectbox("Especialidad / Área de servicio *", ["Enfermería", "Fisioterapia", "Medicina General / Geriatría", "Cuidador/a Adulto Mayor", "Terapia Respiratoria", "Psicología", "Podología", "Mantenimiento & Aseo Clínico", "Otro"])
+                        reg_pro_num = _sp2.text_input("N° Tarjeta Profesional / Registro / Acta (opcional)")
+                        doc_pro_up = st.file_uploader("🎓 Diploma, Tarjeta Profesional o Certificado de Estudios *", type=["png", "jpg", "jpeg", "webp"], key="reg_doc_pro")
                     a, b = st.columns(2)
                     tit = a.text_input("Nombre completo")
                     n_t = b.text_input("Nombre de tienda (opcional)")
@@ -513,7 +520,22 @@ def _render_acceso_cuenta():
                                     st.stop()
                                 av_url = MP.subir_archivo_drive(bi, f"AVATAR_{doc.strip()}.jpg", mm, subcarpeta="Avatares")
                                 cta_full = f"{b_info['nombre']}: {cta_num.strip()} | {MP.generar_firma_tyc(firma_txt, doc, otp_reg['mail'])}"
+                                doc_pro_url, nota_pro_ia = "", ""
+                                if "Servicios" in act_reg:
+                                    if not doc_pro_up:
+                                        st.error("⛔ Para registrarte como Prestador de Servicios debes adjuntar tu Diploma, Tarjeta Profesional o Certificado de Estudios.")
+                                        st.stop()
+                                    bd_p, mmd_p = MP.optimizar_imagen(doc_pro_up, max_px=1100)
+                                    ok_doc, nota_pro_ia = MP.verificar_documento_profesional_ia(bd_p, mmd_p, esp_reg, tit)
+                                    if not ok_doc:
+                                        st.error(f"⛔ Documento profesional rechazado por IA: {nota_pro_ia}")
+                                        st.stop()
+                                    doc_pro_url = MP.subir_archivo_drive(bd_p, f"DOCPRO_{doc.strip()}.jpg", mmd_p, subcarpeta="Verificaciones")
                                 vid, _ = MP.registrar_vendedor(n_t.strip() or tit.strip(), tit, doc, p_sel, f"{mun_sel} ({dep_sel})", otp_reg["mail"], wa, cta_full, pwd1, av_url)
+                                if "Servicios" in act_reg:
+                                    MP._asegurar_columnas_hoja("vendedores", ["Soporte_Verif_URL", "Especialidad", "Nota_Auditoria"])
+                                    N.actualizar("vendedores", "ID", vid, {"Soporte_Verif_URL": doc_pro_url, "Especialidad": f"{esp_reg} {reg_pro_num}".strip(), "Nota_Auditoria": nota_pro_ia})
+                                    MP.limpiar_cache_mk()
                                 st.session_state["vm_pub_tipo"] = "Servicio" if "Servicios" in act_reg else "Producto"
                                 st.session_state.pop("reg_otp_ok", None)
                                 st.success(f"🎉 ¡Cuenta creada ({vid})! Ya puedes iniciar sesión.")
@@ -642,6 +664,11 @@ def _render_estudio_vendedor():
             p_pre = c.number_input(f"Precio ({mon_v})", min_value=1.0, step=100.0)
             p_stk = d.number_input("Stock disponible", min_value=1, step=1, value=10)
             e, f_e = st.columns(2)
+            doc_srv_up, esp_srv_up = None, ""
+            if pub_tipo == "Servicio" and not str(vend.get("Soporte_Verif_URL", "")).strip():
+                st.warning("🎓 Para publicar un **Servicio**, adjunta primero tu Diploma, Tarjeta Profesional o Certificado de Estudios (verificación única con IA):")
+                esp_srv_up = st.text_input("Título / Especialidad profesional *", value=p_cat, key="srv_esp_once")
+                doc_srv_up = st.file_uploader("Diploma o Tarjeta Profesional *", type=["png", "jpg", "jpeg", "webp"], key="srv_doc_once")
             p_env = e.checkbox("Cobrar envío adicional")
             p_cenv = f_e.number_input(f"Costo envío ({mon_v})", min_value=0.0, step=100.0)
             if st.form_submit_button("PUBLICAR EN VITALMARKET", type="primary"):
@@ -649,6 +676,21 @@ def _render_estudio_vendedor():
                     st.error("Título, descripción y al menos 1 foto son obligatorios.")
                 else:
                     try:
+                        if pub_tipo == "Servicio" and not str(vend.get("Soporte_Verif_URL", "")).strip():
+                            if not doc_srv_up:
+                                st.error("⛔ Adjunta tu Diploma o Tarjeta Profesional para publicar servicios.")
+                                st.stop()
+                            with st.spinner("Auditando certificado profesional con IA..."):
+                                bds, mmds = MP.optimizar_imagen(doc_srv_up, max_px=1100)
+                                ok_s, nota_s = MP.verificar_documento_profesional_ia(bds, mmds, esp_srv_up or p_cat, vend.get("Titular", ""))
+                                if not ok_s:
+                                    st.error(f"⛔ Certificado rechazado por IA: {nota_s}")
+                                    st.stop()
+                                u_s_doc = MP.subir_archivo_drive(bds, f"DOCPRO_{vend['ID']}.jpg", mmds, subcarpeta="Verificaciones")
+                                MP._asegurar_columnas_hoja("vendedores", ["Soporte_Verif_URL", "Especialidad", "Nota_Auditoria"])
+                                N.actualizar("vendedores", "ID", vend["ID"], {"Soporte_Verif_URL": u_s_doc, "Especialidad": esp_srv_up or p_cat, "Nota_Auditoria": nota_s})
+                                vend["Soporte_Verif_URL"] = u_s_doc
+                                MP.limpiar_cache_mk()
                         with st.spinner("Subiendo fotos a Drive..."):
                             primera = next(iter(p_fotos))
                             b_img, mime = MP.optimizar_imagen(primera)
@@ -673,6 +715,7 @@ def _render_estudio_vendedor():
                     if st.button("🗑️ Eliminar publicación", key=f"del_p_{item['ID']}", use_container_width=True):
                         if MP.eliminar_producto_vendedor(item["ID"], vend):
                             st.success("Publicación eliminada.")
+                            st.rerun()
                             st.rerun()
     with st_v3:
         od = MP.leer_tabla_cache("ordenes")

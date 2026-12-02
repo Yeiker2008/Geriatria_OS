@@ -594,6 +594,7 @@ def eliminar_producto_vendedor(pid, vend_row):
         pr.at[idx, "Activo"] = "NO"
         N.actualizar("productos", "ID", pid, {"Activo": "NO"})
         limpiar_cache_mk()
+        N.limpiar_cache()
         return True
     return False
 
@@ -823,3 +824,20 @@ def eliminar_cuenta_completa(vend):
     limpiar_cache_mk()
     N.limpiar_cache()
     return True
+
+def verificar_documento_profesional_ia(bytes_img, mime, especialidad, titular=""):
+    """Audita con Gemini Vision si el soporte subido corresponde a un diploma, acta o tarjeta profesional."""
+    prompt = (
+        f"Eres un auditor de credenciales sanitarias y profesionales para VitalMarket (Geriatría OS). "
+        f"Analiza esta imagen subida por '{titular}' quien afirma tener la especialidad/oficio '{especialidad}'. "
+        "Verifica: 1) ¿Es realmente un diploma, acta de grado, tarjeta profesional, carné sanitario o certificado oficial de estudios/idoneidad (y NO una selfie, paisaje, factura o imagen aleatoria)? "
+        "2) ¿Es legible y muestra institución emisora o nombre del titular? "
+        "Responde en formato estricto: 'VALIDO: <resumen corto en 1 linea>' si cumple, o 'RECHAZADO: <motivo claro>' si no corresponde a un documento profesional/formativo válido."
+    )
+    resp = _gemini_vision(prompt, bytes_img, mime)
+    if not resp:
+        return True, "Soporte recibido para revisión manual (IA en espera)."
+    up = resp.upper()
+    if "RECHAZADO" in up:
+        return False, resp
+    return True, resp
