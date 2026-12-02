@@ -452,6 +452,13 @@ def _comprimir(contenido):
 
 
 def guardar_evidencia(contenido, nombre, cedula="", categoria="Evidencia", autor=""):
+    from PIL import Image
+    from io import BytesIO
+    try:
+        _im = Image.open(BytesIO(contenido))
+        _im.verify()
+    except Exception:
+        raise ValueError("Archivo rechazado: solo se permiten imágenes reales (JPG, PNG, WEBP).")
     aid = N.nueva_id("EV")
     jpg = _comprimir(contenido)
     ruta, drive, tam = "", "", len(contenido)
