@@ -233,8 +233,20 @@ def _responder(historial, pagina):
         )
     dentro_app = bool(st.session_state.get("auth"))
     alias = st.session_state.get("alias", "") if dentro_app else ""
+    _GUIA_PANTALLA = {
+        "Residentes": "Formulario de ingreso/edición de residente: Cédula, Nombre, Fecha nacimiento, EPS, Habitación, Alergias, Diagnósticos, Acudiente y Correo para alertas.",
+        "Vitales": "Registro de signos vitales: TA sistólica/diastólica, FC, FR, Temp, SatO2, Glucemia, Dolor y Peso. Genera alertas automáticas si hay valores críticos.",
+        "SOAPIE": "Notas clínicas inalterables con sello HMAC-SHA256: Subjetivo, Objetivo, Análisis, Plan, Intervención y Evaluación.",
+        "Kardex": "Fórmulas médicas activas (Medicamento, Dosis, Vía, Frecuencia, Horarios) e inventario personal por residente.",
+        "Medicamentos": "Ronda de administración de dosis del día según horario programado.",
+        "Actividades": "Ejecución de actividades (botón Iniciar -> subir foto obligatoria -> Finalizar) y Rondas nocturnas/periódicas con evidencia.",
+        "Turnos": "Entrega de turno con novedades, pendientes automáticos del día y aviso por WhatsApp al turno entrante.",
+        "Directorio de Hogares Geriátricos": "Buscador público de hogares por ciudad, barrio, modalidad y presupuesto, Simulador de Tarifas y formulario 'Buscamos por ti'.",
+    }
+    guia_p = _GUIA_PANTALLA.get(pagina, "")
+    ctx_form = f" Contexto del formulario/pantalla: {guia_p}" if guia_p else ""
     saludo_ctx = f"Usuario actual: {alias}." if alias else "Usuario visitante."
-    system = f"{REGLAS_APP if dentro_app else REGLAS_PUBLICO}\n\n{saludo_ctx} Pantalla actual: {pagina or 'Inicio'}."
+    system = f"{REGLAS_APP if dentro_app else REGLAS_PUBLICO}\n\n{saludo_ctx} Pantalla actual: {pagina or 'Inicio'}.{ctx_form}"
 
     for fn in (_gemini, _groq):
         txt_r = fn(historial, system)

@@ -132,9 +132,20 @@ def pagina_clientes():
             monto = a.number_input("Monto (COP)", min_value=0.0, value=float(N._num(cli["Precio_Mensual"])), step=1000.0, key=f"p_m_{cod}_{v}")
             meses = b.number_input("Meses que cubre", min_value=1, max_value=24, value=1, step=1, key=f"p_n_{cod}_{v}")
             metodo = c.selectbox("Método", ["Transferencia", "Nequi", "Daviplata", "Efectivo", "Otro"], key=f"p_t_{cod}_{v}")
-            nota = st.text_input("Nota (opcional)", key=f"p_o_{cod}_{v}")
+            c_n1, c_n2 = st.columns([2, 1])
+            nota = c_n1.text_input("Nota (opcional)", key=f"p_o_{cod}_{v}")
+            ref_p = c_n2.text_input("Código de referido (opcional)", key=f"p_ref_{cod}_{v}")
             if st.form_submit_button("REGISTRAR PAGO", type="primary", **KW):
-                nueva = N.registrar_pago(cod, monto, meses, metodo, nota, actor)
+                monto_fin = monto
+                if ref_p.strip():
+                    try:
+                        import nucleo_extra as _X
+                        monto_fin, _desc_s, _cod_s = _X.aplicar_descuento_ref(ref_p.strip(), monto, cod)
+                        nota = f"{nota} | Ref {_cod_s} (-{N.cop(_desc_s)})".strip(" |")
+                    except (KeyError, ValueError) as _ex_r:
+                        st.error(f"Código de referido inválido: {_ex_r}")
+                        st.stop()
+                nueva = N.registrar_pago(cod, monto_fin, meses, metodo, nota, actor)
                 U.flash("ok", f"✅ Pago registrado. {cli['Nombre']} tiene acceso hasta el {nueva.strftime('%d/%m/%Y')}.")
                 U.nueva_version("cli_pago")
                 st.rerun()

@@ -116,7 +116,8 @@ def _modal_producto(p, es_verif):
         precio = MP.formatear_precio_pais(N._num(p.get("Precio", 0)), p.get("Pais", "Colombia"))
         envio = N._num(p.get("Costo_Envio", 0)) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0
         st.markdown(f"## :red[{precio}]")
-        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {MP.formatear_precio_pais(envio, p.get('Pais', 'Colombia'))}" if envio else "Envío incluido / coordinado"))
+        mod_txt = f" · 🕒 **Disponibilidad:** {p.get('Modalidad')}" if p.get("Modalidad") else ""
+        st.caption(f"Stock: **{int(N._num(p.get('Stock', 1)))} uds** · " + (f"Envío: {MP.formatear_precio_pais(envio, p.get('Pais', 'Colombia'))}" if envio else "Envío incluido / coordinado") + mod_txt)
         st.write(p.get("Descripcion", "Producto certificado con compra protegida."))
 
         if not usr:
@@ -137,6 +138,7 @@ def _modal_producto(p, es_verif):
                 _eh_m = st.session_state.get("vm_entrega_hogar") or {}
                 _def_dir = f"{_eh_m.get('dir', '')} · Hogar {_eh_m.get('hogar', '')} (Residente: {_eh_m.get('res', '')})".strip(" ·") if _eh_m else ""
                 dire_c = st.text_input("Dirección exacta de entrega", value=_def_dir)
+                cod_ref_c = st.text_input("Código de referido / descuento (opcional)", placeholder="Ej: REF-XXXXXX")
                 if st.form_submit_button("GENERAR ORDEN PROTEGIDA", type="primary", use_container_width=True):
                     if not (ciu_c.strip() and dire_c.strip()):
                         st.error("Completa ciudad y dirección de entrega.")
@@ -144,7 +146,7 @@ def _modal_producto(p, es_verif):
                         _ok_ord = False
                         try:
                             nom_c = f"{usr.get('Titular', '')} ({usr.get('Correo', '')})"
-                            oid, tot, _, _ = MP.crear_orden_custodia(pid, nom_c, usr.get("WhatsApp", ""), pais_c, ciu_c, dire_c, cant)
+                            oid, tot, _, _ = MP.crear_orden_custodia(pid, nom_c, usr.get("WhatsApp", ""), pais_c, ciu_c, dire_c, cant, codigo_ref=cod_ref_c)
                             st.session_state["orden_creada_mk"] = {"id": oid, "total": tot, "producto": p["Nombre"], "pais": p.get("Pais", "Colombia")}
                             _ok_ord = True
                         except Exception as ex:
@@ -666,7 +668,13 @@ def _render_estudio_vendedor():
                 pcols[idx_f].image(f_up, width=150)
         mon_v = MP.GEOGRAFIA_MONEDA.get(vend.get("Pais", "Colombia"), MP.GEOGRAFIA_MONEDA["Colombia"])["moneda"]
         pub_tipo = st.radio("¿Qué vas a publicar?", ["Producto", "Servicio"], horizontal=True, key="vm_pub_tipo")
-        pub_mod = st.selectbox("Modalidad del servicio", ["Turno 12h", "Turno 24h", "Por hora", "Por sesión", "Visita domiciliaria"]) if pub_tipo == "Servicio" else ""
+        pub_mod = ""
+        if pub_tipo == "Servicio":
+            _m1, _m2, _m3 = st.columns([1.1, 1.3, 1.1])
+            _mod_base = _m1.selectbox("Modalidad del servicio", ["Turno 12h", "Turno 24h", "Por hora", "Por sesión", "Visita domiciliaria"])
+            _dias_srv = _m2.multiselect("Días disponibles", ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"], default=["Lun", "Mar", "Mié", "Jue", "Vie"])
+            _hora_srv = _m3.text_input("Horario disponible", value="7:00 a. m. - 7:00 p. m.")
+            pub_mod = f"{_mod_base} · {','.join(_dias_srv) or 'Flexible'} ({_hora_srv.strip()})"
         with st.form("vm_form_pub", clear_on_submit=True):
             a, b = st.columns(2)
             p_nom = a.text_input("Título de la publicación")

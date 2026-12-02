@@ -157,8 +157,8 @@ def pagina_protocolos():
 # ══════════════════════════════════════════════════════════════
 def pagina_directorio():
     _exigir_owner()
-    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo propio con recomendación según lo que necesita cada familia.")
-    t1, t2 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares"])
+    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo público estilo Seniior con ranking, solicitudes de visita y reseñas.")
+    t1, t2, t3 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares", "📩 Visitas y Asesorías"])
 
     with t1:
         a, b = st.columns(2)
@@ -177,37 +177,49 @@ def pagina_directorio():
                                  f"<div class='sub2'>{h(r['Servicios'])}</div></div></div>"), unsafe_allow_html=True)
             if wa:
                 st.markdown(f"[💬 Contactar por WhatsApp]({wa})")
-        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia (presupuesto, servicios, cupos).")
+        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia.")
 
     with t2:
         df = N.leer("directorio_hogares")
         if not df.empty:
-            U.tabla(df.drop(columns=["Foto_URL"]))
+            U.tabla(df[[c for c in ("Codigo", "Nombre", "Ciudad", "Barrio", "Modalidad", "Tarifa_Desde", "Tarifa_Hasta", "Cupos", "Destacado", "Activo") if c in df.columns]])
         v = U.ver("dir_new")
         with st.form(f"form_dir_{v}"):
-            st.markdown("##### ➕ Añadir hogar")
+            st.markdown("##### ➕ Añadir hogar al directorio público")
             a, b, c = st.columns(3)
-            nom = a.text_input("Nombre", key=f"d_n_{v}")
-            ciu = b.text_input("Ciudad", key=f"d_c_{v}")
-            bar = c.text_input("Barrio", key=f"d_b_{v}")
+            nom = a.text_input("Nombre del hogar *", key=f"d_n_{v}")
+            ciu = b.text_input("Ciudad *", key=f"d_c_{v}")
+            bar = c.text_input("Barrio / Zona", key=f"d_b_{v}")
             a, b, c = st.columns(3)
-            tar = a.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
-            cup = b.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
-            pun = c.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=50.0, key=f"d_p_{v}")
-            sv = st.text_input("Servicios (separados por coma)", key=f"d_s_{v}")
+            mod = a.selectbox("Modalidad", ["Residencia permanente", "Centro Día", "Vivienda asistida", "Post-operatorio"], key=f"d_mo_{v}")
+            tar = b.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
+            tar_h = c.number_input("Tarifa hasta (COP/mes, opcional)", min_value=0.0, step=100000.0, key=f"d_th_{v}")
+            a, b, c = st.columns(3)
+            cup = a.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
+            pun = b.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=70.0, key=f"d_p_{v}")
+            foto_u = c.text_input("URL de foto (opcional)", key=f"d_fo_{v}")
+            sv = st.text_input("Servicios (separados por coma)", placeholder="Enfermería 24h, Fisioterapia, Nutrición", key=f"d_s_{v}")
+            cond = st.text_input("Condiciones médicas atendidas", placeholder="Alzheimer, Diabetes, Hipertensión, Cuidados paliativos", key=f"d_co_{v}")
+            desc = st.text_area("Descripción breve del hogar", height=70, key=f"d_de_{v}")
             a, b, c = st.columns(3)
             tel = a.text_input("Teléfono", key=f"d_tl_{v}")
             wa = b.text_input("WhatsApp", key=f"d_w_{v}")
-            dest = c.checkbox("Destacado (pagó por aparecer primero)", key=f"d_d_{v}")
+            dest = c.checkbox("Destacado (aparece primero)", key=f"d_d_{v}")
             if st.form_submit_button("GUARDAR HOGAR", type="primary", **KW):
                 if not nom.strip():
                     st.error("El nombre es obligatorio.")
                 else:
-                    N.agregar("directorio_hogares", {"Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
-                                                     "Tarifa_Desde": tar, "Servicios": sv.strip(), "Cupos": cup, "Destacado": "SI" if dest else "NO",
-                                                     "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(), "Foto_URL": "", "Activo": "SI"})
+                    N.agregar("directorio_hogares", {
+                        "Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
+                        "Modalidad": mod, "Tarifa_Desde": tar, "Tarifa_Hasta": tar_h,
+                        "Servicios": sv.strip(), "Condiciones": cond.strip(), "Descripcion": desc.strip(),
+                        "Certificaciones": "Concepto sanitario Secretaría de Salud", "Requisitos": "",
+                        "Cupos": cup, "Destacado": "SI" if dest else "NO",
+                        "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(),
+                        "Foto_URL": foto_u.strip(), "Activo": "SI",
+                    })
                     N.log_control(st.session_state.usuario, "DIRECTORIO_ALTA", nom.strip())
-                    U.flash("ok", "✅ Hogar añadido.")
+                    U.flash("ok", "✅ Hogar añadido al directorio.")
                     U.nueva_version("dir_new")
                     st.rerun()
         if not df.empty:
@@ -217,278 +229,19 @@ def pagina_directorio():
                 N.actualizar("directorio_hogares", "Codigo", sel, {"Activo": "NO" if fila["Activo"] != "NO" else "SI"})
                 st.rerun()
 
-
-# ══════════════════════════════════════════════════════════════
-# PROPIETARIO · Marketplace (productos, órdenes, comisión)
-# ══════════════════════════════════════════════════════════════
-
-def pagina_directorio():
-    _exigir_owner()
-    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo propio con recomendación según lo que necesita cada familia.")
-    t1, t2 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares"])
-
-    with t1:
-        a, b = st.columns(2)
-        ciudad = a.text_input("Ciudad", key="dir_ciudad")
-        presup = b.number_input("Presupuesto mensual máximo (COP, 0 = sin límite)", min_value=0.0, step=100000.0, key="dir_pres")
-        servs = st.text_input("Servicios que necesita (separados por coma: Alzheimer, fisioterapia, 24 horas)", key="dir_serv")
-        req = [x.strip() for x in servs.split(",") if x.strip()]
-        res = X.recomendar_hogares(ciudad.strip(), presup or None, req, top=10)
-        if not res:
-            st.info("No hay hogares para estos filtros. Añádalos en **Gestionar hogares**.")
-        for i, r in enumerate(res, 1):
-            wa = U.wa_link(r["WhatsApp"] or r["Telefono"], f"Hola, vi {r['Nombre']} en Geriatría OS y quiero información.")
-            dest = chip("Destacado", "ok") if str(r["Destacado"]).upper() == "SI" else ""
-            st.markdown(U.bloque(f"<div class='ficha'><div class='avatar'>{i}</div><div><div class='nom'>{h(r['Nombre'])} {dest}</div>"
-                                 f"<div class='sub2'>{h(r['Ciudad'])} · {h(r['Barrio'])} · desde {N.cop(r['Tarifa_Desde'])}/mes · cupos: {h(r['Cupos'])}</div>"
-                                 f"<div class='sub2'>{h(r['Servicios'])}</div></div></div>"), unsafe_allow_html=True)
-            if wa:
-                st.markdown(f"[💬 Contactar por WhatsApp]({wa})")
-        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia (presupuesto, servicios, cupos).")
-
-    with t2:
-        df = N.leer("directorio_hogares")
-        if not df.empty:
-            U.tabla(df.drop(columns=["Foto_URL"]))
-        v = U.ver("dir_new")
-        with st.form(f"form_dir_{v}"):
-            st.markdown("##### ➕ Añadir hogar")
-            a, b, c = st.columns(3)
-            nom = a.text_input("Nombre", key=f"d_n_{v}")
-            ciu = b.text_input("Ciudad", key=f"d_c_{v}")
-            bar = c.text_input("Barrio", key=f"d_b_{v}")
-            a, b, c = st.columns(3)
-            tar = a.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
-            cup = b.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
-            pun = c.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=50.0, key=f"d_p_{v}")
-            sv = st.text_input("Servicios (separados por coma)", key=f"d_s_{v}")
-            a, b, c = st.columns(3)
-            tel = a.text_input("Teléfono", key=f"d_tl_{v}")
-            wa = b.text_input("WhatsApp", key=f"d_w_{v}")
-            dest = c.checkbox("Destacado (pagó por aparecer primero)", key=f"d_d_{v}")
-            if st.form_submit_button("GUARDAR HOGAR", type="primary", **KW):
-                if not nom.strip():
-                    st.error("El nombre es obligatorio.")
-                else:
-                    N.agregar("directorio_hogares", {"Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
-                                                     "Tarifa_Desde": tar, "Servicios": sv.strip(), "Cupos": cup, "Destacado": "SI" if dest else "NO",
-                                                     "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(), "Foto_URL": "", "Activo": "SI"})
-                    N.log_control(st.session_state.usuario, "DIRECTORIO_ALTA", nom.strip())
-                    U.flash("ok", "✅ Hogar añadido.")
-                    U.nueva_version("dir_new")
-                    st.rerun()
-        if not df.empty:
-            sel = st.selectbox("Activar / desactivar un hogar", df["Codigo"].tolist(), format_func=lambda c: df[df["Codigo"] == c].iloc[0]["Nombre"], key="dir_tog")
-            fila = df[df["Codigo"] == sel].iloc[0]
-            if st.button("Desactivar" if fila["Activo"] != "NO" else "Activar", key="dir_tog_b"):
-                N.actualizar("directorio_hogares", "Codigo", sel, {"Activo": "NO" if fila["Activo"] != "NO" else "SI"})
+    with t3:
+        sv_df = N.leer("solicitudes_visita")
+        if sv_df.empty:
+            st.info("Aún no hay solicitudes de visita ni asesorías «Buscamos por ti».")
+        else:
+            U.tabla(sv_df.iloc[::-1])
+            ids_v = sv_df["ID"].tolist()
+            sel_v = st.selectbox("Actualizar estado de solicitud", ids_v, key="vis_sel")
+            est_v = st.selectbox("Nuevo estado", ["Pendiente", "Contactado", "Visita agendada", "Cerrado"], key="vis_est")
+            if st.button("Actualizar solicitud", type="primary", key="vis_btn"):
+                N.actualizar("solicitudes_visita", "ID", sel_v, {"Estado": est_v})
                 st.rerun()
 
-
-# ══════════════════════════════════════════════════════════════
-# PROPIETARIO · Marketplace (productos, órdenes, comisión)
-# ══════════════════════════════════════════════════════════════
-
-def pagina_directorio():
-    _exigir_owner()
-    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo propio con recomendación según lo que necesita cada familia.")
-    t1, t2 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares"])
-
-    with t1:
-        a, b = st.columns(2)
-        ciudad = a.text_input("Ciudad", key="dir_ciudad")
-        presup = b.number_input("Presupuesto mensual máximo (COP, 0 = sin límite)", min_value=0.0, step=100000.0, key="dir_pres")
-        servs = st.text_input("Servicios que necesita (separados por coma: Alzheimer, fisioterapia, 24 horas)", key="dir_serv")
-        req = [x.strip() for x in servs.split(",") if x.strip()]
-        res = X.recomendar_hogares(ciudad.strip(), presup or None, req, top=10)
-        if not res:
-            st.info("No hay hogares para estos filtros. Añádalos en **Gestionar hogares**.")
-        for i, r in enumerate(res, 1):
-            wa = U.wa_link(r["WhatsApp"] or r["Telefono"], f"Hola, vi {r['Nombre']} en Geriatría OS y quiero información.")
-            dest = chip("Destacado", "ok") if str(r["Destacado"]).upper() == "SI" else ""
-            st.markdown(U.bloque(f"<div class='ficha'><div class='avatar'>{i}</div><div><div class='nom'>{h(r['Nombre'])} {dest}</div>"
-                                 f"<div class='sub2'>{h(r['Ciudad'])} · {h(r['Barrio'])} · desde {N.cop(r['Tarifa_Desde'])}/mes · cupos: {h(r['Cupos'])}</div>"
-                                 f"<div class='sub2'>{h(r['Servicios'])}</div></div></div>"), unsafe_allow_html=True)
-            if wa:
-                st.markdown(f"[💬 Contactar por WhatsApp]({wa})")
-        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia (presupuesto, servicios, cupos).")
-
-    with t2:
-        df = N.leer("directorio_hogares")
-        if not df.empty:
-            U.tabla(df.drop(columns=["Foto_URL"]))
-        v = U.ver("dir_new")
-        with st.form(f"form_dir_{v}"):
-            st.markdown("##### ➕ Añadir hogar")
-            a, b, c = st.columns(3)
-            nom = a.text_input("Nombre", key=f"d_n_{v}")
-            ciu = b.text_input("Ciudad", key=f"d_c_{v}")
-            bar = c.text_input("Barrio", key=f"d_b_{v}")
-            a, b, c = st.columns(3)
-            tar = a.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
-            cup = b.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
-            pun = c.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=50.0, key=f"d_p_{v}")
-            sv = st.text_input("Servicios (separados por coma)", key=f"d_s_{v}")
-            a, b, c = st.columns(3)
-            tel = a.text_input("Teléfono", key=f"d_tl_{v}")
-            wa = b.text_input("WhatsApp", key=f"d_w_{v}")
-            dest = c.checkbox("Destacado (pagó por aparecer primero)", key=f"d_d_{v}")
-            if st.form_submit_button("GUARDAR HOGAR", type="primary", **KW):
-                if not nom.strip():
-                    st.error("El nombre es obligatorio.")
-                else:
-                    N.agregar("directorio_hogares", {"Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
-                                                     "Tarifa_Desde": tar, "Servicios": sv.strip(), "Cupos": cup, "Destacado": "SI" if dest else "NO",
-                                                     "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(), "Foto_URL": "", "Activo": "SI"})
-                    N.log_control(st.session_state.usuario, "DIRECTORIO_ALTA", nom.strip())
-                    U.flash("ok", "✅ Hogar añadido.")
-                    U.nueva_version("dir_new")
-                    st.rerun()
-        if not df.empty:
-            sel = st.selectbox("Activar / desactivar un hogar", df["Codigo"].tolist(), format_func=lambda c: df[df["Codigo"] == c].iloc[0]["Nombre"], key="dir_tog")
-            fila = df[df["Codigo"] == sel].iloc[0]
-            if st.button("Desactivar" if fila["Activo"] != "NO" else "Activar", key="dir_tog_b"):
-                N.actualizar("directorio_hogares", "Codigo", sel, {"Activo": "NO" if fila["Activo"] != "NO" else "SI"})
-                st.rerun()
-
-
-# ══════════════════════════════════════════════════════════════
-# PROPIETARIO · Marketplace (productos, órdenes, comisión)
-# ══════════════════════════════════════════════════════════════
-
-def pagina_directorio():
-    _exigir_owner()
-    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo propio con recomendación según lo que necesita cada familia.")
-    t1, t2 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares"])
-
-    with t1:
-        a, b = st.columns(2)
-        ciudad = a.text_input("Ciudad", key="dir_ciudad")
-        presup = b.number_input("Presupuesto mensual máximo (COP, 0 = sin límite)", min_value=0.0, step=100000.0, key="dir_pres")
-        servs = st.text_input("Servicios que necesita (separados por coma: Alzheimer, fisioterapia, 24 horas)", key="dir_serv")
-        req = [x.strip() for x in servs.split(",") if x.strip()]
-        res = X.recomendar_hogares(ciudad.strip(), presup or None, req, top=10)
-        if not res:
-            st.info("No hay hogares para estos filtros. Añádalos en **Gestionar hogares**.")
-        for i, r in enumerate(res, 1):
-            wa = U.wa_link(r["WhatsApp"] or r["Telefono"], f"Hola, vi {r['Nombre']} en Geriatría OS y quiero información.")
-            dest = chip("Destacado", "ok") if str(r["Destacado"]).upper() == "SI" else ""
-            st.markdown(U.bloque(f"<div class='ficha'><div class='avatar'>{i}</div><div><div class='nom'>{h(r['Nombre'])} {dest}</div>"
-                                 f"<div class='sub2'>{h(r['Ciudad'])} · {h(r['Barrio'])} · desde {N.cop(r['Tarifa_Desde'])}/mes · cupos: {h(r['Cupos'])}</div>"
-                                 f"<div class='sub2'>{h(r['Servicios'])}</div></div></div>"), unsafe_allow_html=True)
-            if wa:
-                st.markdown(f"[💬 Contactar por WhatsApp]({wa})")
-        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia (presupuesto, servicios, cupos).")
-
-    with t2:
-        df = N.leer("directorio_hogares")
-        if not df.empty:
-            U.tabla(df.drop(columns=["Foto_URL"]))
-        v = U.ver("dir_new")
-        with st.form(f"form_dir_{v}"):
-            st.markdown("##### ➕ Añadir hogar")
-            a, b, c = st.columns(3)
-            nom = a.text_input("Nombre", key=f"d_n_{v}")
-            ciu = b.text_input("Ciudad", key=f"d_c_{v}")
-            bar = c.text_input("Barrio", key=f"d_b_{v}")
-            a, b, c = st.columns(3)
-            tar = a.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
-            cup = b.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
-            pun = c.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=50.0, key=f"d_p_{v}")
-            sv = st.text_input("Servicios (separados por coma)", key=f"d_s_{v}")
-            a, b, c = st.columns(3)
-            tel = a.text_input("Teléfono", key=f"d_tl_{v}")
-            wa = b.text_input("WhatsApp", key=f"d_w_{v}")
-            dest = c.checkbox("Destacado (pagó por aparecer primero)", key=f"d_d_{v}")
-            if st.form_submit_button("GUARDAR HOGAR", type="primary", **KW):
-                if not nom.strip():
-                    st.error("El nombre es obligatorio.")
-                else:
-                    N.agregar("directorio_hogares", {"Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
-                                                     "Tarifa_Desde": tar, "Servicios": sv.strip(), "Cupos": cup, "Destacado": "SI" if dest else "NO",
-                                                     "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(), "Foto_URL": "", "Activo": "SI"})
-                    N.log_control(st.session_state.usuario, "DIRECTORIO_ALTA", nom.strip())
-                    U.flash("ok", "✅ Hogar añadido.")
-                    U.nueva_version("dir_new")
-                    st.rerun()
-        if not df.empty:
-            sel = st.selectbox("Activar / desactivar un hogar", df["Codigo"].tolist(), format_func=lambda c: df[df["Codigo"] == c].iloc[0]["Nombre"], key="dir_tog")
-            fila = df[df["Codigo"] == sel].iloc[0]
-            if st.button("Desactivar" if fila["Activo"] != "NO" else "Activar", key="dir_tog_b"):
-                N.actualizar("directorio_hogares", "Codigo", sel, {"Activo": "NO" if fila["Activo"] != "NO" else "SI"})
-                st.rerun()
-
-
-# ══════════════════════════════════════════════════════════════
-# PROPIETARIO · Marketplace (productos, órdenes, comisión)
-# ══════════════════════════════════════════════════════════════
-
-def pagina_directorio():
-    _exigir_owner()
-    U.banner("Owner", "Directorio de hogares geriátricos", "Catálogo propio con recomendación según lo que necesita cada familia.")
-    t1, t2 = st.tabs(["⭐ Recomendar", "🗂 Gestionar hogares"])
-
-    with t1:
-        a, b = st.columns(2)
-        ciudad = a.text_input("Ciudad", key="dir_ciudad")
-        presup = b.number_input("Presupuesto mensual máximo (COP, 0 = sin límite)", min_value=0.0, step=100000.0, key="dir_pres")
-        servs = st.text_input("Servicios que necesita (separados por coma: Alzheimer, fisioterapia, 24 horas)", key="dir_serv")
-        req = [x.strip() for x in servs.split(",") if x.strip()]
-        res = X.recomendar_hogares(ciudad.strip(), presup or None, req, top=10)
-        if not res:
-            st.info("No hay hogares para estos filtros. Añádalos en **Gestionar hogares**.")
-        for i, r in enumerate(res, 1):
-            wa = U.wa_link(r["WhatsApp"] or r["Telefono"], f"Hola, vi {r['Nombre']} en Geriatría OS y quiero información.")
-            dest = chip("Destacado", "ok") if str(r["Destacado"]).upper() == "SI" else ""
-            st.markdown(U.bloque(f"<div class='ficha'><div class='avatar'>{i}</div><div><div class='nom'>{h(r['Nombre'])} {dest}</div>"
-                                 f"<div class='sub2'>{h(r['Ciudad'])} · {h(r['Barrio'])} · desde {N.cop(r['Tarifa_Desde'])}/mes · cupos: {h(r['Cupos'])}</div>"
-                                 f"<div class='sub2'>{h(r['Servicios'])}</div></div></div>"), unsafe_allow_html=True)
-            if wa:
-                st.markdown(f"[💬 Contactar por WhatsApp]({wa})")
-        st.caption("Orden = destacados + puntaje interno + puntualidad de pago + ajuste a lo que busca la familia (presupuesto, servicios, cupos).")
-
-    with t2:
-        df = N.leer("directorio_hogares")
-        if not df.empty:
-            U.tabla(df.drop(columns=["Foto_URL"]))
-        v = U.ver("dir_new")
-        with st.form(f"form_dir_{v}"):
-            st.markdown("##### ➕ Añadir hogar")
-            a, b, c = st.columns(3)
-            nom = a.text_input("Nombre", key=f"d_n_{v}")
-            ciu = b.text_input("Ciudad", key=f"d_c_{v}")
-            bar = c.text_input("Barrio", key=f"d_b_{v}")
-            a, b, c = st.columns(3)
-            tar = a.number_input("Tarifa desde (COP/mes)", min_value=0.0, step=100000.0, key=f"d_t_{v}")
-            cup = b.number_input("Cupos disponibles", min_value=0, step=1, key=f"d_cu_{v}")
-            pun = c.number_input("Puntaje interno (0-100)", min_value=0.0, max_value=100.0, value=50.0, key=f"d_p_{v}")
-            sv = st.text_input("Servicios (separados por coma)", key=f"d_s_{v}")
-            a, b, c = st.columns(3)
-            tel = a.text_input("Teléfono", key=f"d_tl_{v}")
-            wa = b.text_input("WhatsApp", key=f"d_w_{v}")
-            dest = c.checkbox("Destacado (pagó por aparecer primero)", key=f"d_d_{v}")
-            if st.form_submit_button("GUARDAR HOGAR", type="primary", **KW):
-                if not nom.strip():
-                    st.error("El nombre es obligatorio.")
-                else:
-                    N.agregar("directorio_hogares", {"Codigo": N.nueva_id("HG"), "Nombre": nom.strip(), "Ciudad": ciu.strip(), "Barrio": bar.strip(),
-                                                     "Tarifa_Desde": tar, "Servicios": sv.strip(), "Cupos": cup, "Destacado": "SI" if dest else "NO",
-                                                     "Puntaje_Interno": pun, "Telefono": tel.strip(), "WhatsApp": wa.strip(), "Foto_URL": "", "Activo": "SI"})
-                    N.log_control(st.session_state.usuario, "DIRECTORIO_ALTA", nom.strip())
-                    U.flash("ok", "✅ Hogar añadido.")
-                    U.nueva_version("dir_new")
-                    st.rerun()
-        if not df.empty:
-            sel = st.selectbox("Activar / desactivar un hogar", df["Codigo"].tolist(), format_func=lambda c: df[df["Codigo"] == c].iloc[0]["Nombre"], key="dir_tog")
-            fila = df[df["Codigo"] == sel].iloc[0]
-            if st.button("Desactivar" if fila["Activo"] != "NO" else "Activar", key="dir_tog_b"):
-                N.actualizar("directorio_hogares", "Codigo", sel, {"Activo": "NO" if fila["Activo"] != "NO" else "SI"})
-                st.rerun()
-
-
-# ══════════════════════════════════════════════════════════════
-# PROPIETARIO · Marketplace (productos, órdenes, comisión)
-# ══════════════════════════════════════════════════════════════
 
 def pagina_referidos():
     _exigir_owner()
@@ -519,7 +272,13 @@ def pagina_referidos():
 def pagina_actividades():
     U.banner("Enfermeria", "Actividades y rondas", "Inicie la actividad, suba la evidencia y finalice. Las fotos solo las ve el propietario del geriátrico.")
     user = st.session_state.usuario
-    t1, t2, t3 = st.tabs(["🎯 Actividades", "🌙 Rondas", "⚙️ Programar (admin)"])
+    rol_act = st.session_state.get("rol", "")
+    turno_act = N.turno_de().split(" (")[0]
+    tabs_lbl = ["🎯 Actividades", "🌙 Rondas", "⚙️ Programar (admin)"]
+    if _es_admin():
+        tabs_lbl.append("🖼️ Evidencias (Admin)")
+    tabs_a = st.tabs(tabs_lbl)
+    t1, t2, t3 = tabs_a[0], tabs_a[1], tabs_a[2]
 
     with t1:
         act = N.leer("actividades")
@@ -528,6 +287,15 @@ def pagina_actividades():
             st.info("No hay actividades programadas.")
         ej = N.leer("act_ejecucion")
         hoy = N.hoy().isoformat()
+        hechas_hoy = set(ej[(ej["Fecha"] == hoy) & (ej["Estado"] == "Finalizada")]["ID_Actividad"]) if not ej.empty else set()
+        mis_pend = [
+            a for a in act.to_dict("records")
+            if a["ID"] not in hechas_hoy
+            and (not a.get("Rol_Responsable") or a.get("Rol_Responsable") == rol_act or _es_admin())
+            and (a.get("Turno", "Cualquiera") in ("Cualquiera", turno_act, ""))
+        ] if not act.empty else []
+        if mis_pend:
+            st.warning(f"🔔 **Aviso de turno ({turno_act}):** tienes **{len(mis_pend)}** actividad(es) pendiente(s) ahora: " + ", ".join(x["Titulo"] for x in mis_pend[:5]))
         for a in act.to_dict("records"):
             mias = ej[(ej["ID_Actividad"] == a["ID"]) & (ej["Fecha"] == hoy)] if not ej.empty else ej
             fin = mias[mias["Estado"] == "Finalizada"] if not mias.empty else mias
@@ -608,6 +376,25 @@ def pagina_actividades():
                         U.flash("ok", "✅ Actividad programada.")
                         U.nueva_version("act_new")
                         st.rerun()
+    if _es_admin() and len(tabs_a) > 3:
+        with tabs_a[3]:
+            st.markdown("##### 🖼️ Visor privado de evidencias (solo Administrador / Propietario)")
+            st.caption("El personal operativo sube las fotos al finalizar actividades y rondas, pero no puede visualizarlas aquí.")
+            fin_ev = ej[ej["Estado"] == "Finalizada"].iloc[::-1].head(20) if not ej.empty else ej
+            if not fin_ev.empty:
+                st.markdown("**🎯 Evidencias de actividades**")
+                for ev_r in fin_ev.to_dict("records"):
+                    for aid in [x.strip() for x in str(ev_r.get("Evidencia_IDs", "")).split(",") if x.strip()]:
+                        b_ev = X.bytes_evidencia(aid)
+                        if b_ev:
+                            st.image(b_ev, caption=f"{ev_r.get('Responsable', '')} · {ev_r.get('Hora_Fin', '')} · {ev_r.get('Nota', '')}", width=300)
+            rd_ev = N.leer("rondas")
+            if not rd_ev.empty:
+                st.markdown("**🌙 Evidencias de rondas**")
+                for r_ev in rd_ev.iloc[::-1].head(20).to_dict("records"):
+                    b_r = X.bytes_evidencia(r_ev.get("Evidencia_ID", ""))
+                    if b_r:
+                        st.image(b_r, caption=f"{r_ev.get('Tipo', '')} ({r_ev.get('Turno', '')}) · {r_ev.get('Responsable', '')} · {r_ev.get('Fecha_Hora', '')}", width=300)
 
 
 # ══════════════════════════════════════════════════════════════

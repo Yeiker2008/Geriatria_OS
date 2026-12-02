@@ -188,7 +188,7 @@ def publicar_producto_vendedor(vendedor_row, nombre, categoria, descripcion, pre
     return pid
 
 
-def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_pais, comprador_ciudad, direccion, cantidad=1):
+def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_pais, comprador_ciudad, direccion, cantidad=1, codigo_ref=""):
     pr = N.leer("productos")
     f = pr[pr["ID"] == id_producto]
     if f.empty:
@@ -212,6 +212,8 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
         raise ValueError("Precio inválido en el catálogo.")
     envio = max(0.0, N._num(p.get("Costo_Envio", 0))) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0.0
     subtotal = precio_real * cant
+    if str(codigo_ref or "").strip():
+        subtotal, _desc_r, _cod_r = X.aplicar_descuento_ref(str(codigo_ref).strip(), subtotal, comprador_nombre.strip())
     pct = cuentas_recaudo()["comision_pct"]
     comision = round(subtotal * (pct / 100.0), 2)
     neto_vendedor = round((subtotal - comision) + envio, 2)
