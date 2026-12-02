@@ -466,7 +466,14 @@ def _render_acceso_cuenta():
                     a, b = st.columns(2)
                     tit = a.text_input("Nombre completo")
                     n_t = b.text_input("Nombre de tienda (opcional)")
-                    f_nac = st.date_input("Fecha de nacimiento", value=_dt(1995, 1, 1), min_value=_dt(1920, 1, 1), max_value=_dt.today())
+                    st.caption("Fecha de nacimiento")
+                    _fn1, _fn2, _fn3 = st.columns([1, 1.3, 1.2])
+                    _dia_n = _fn1.selectbox("Día", list(range(1, 32)), index=0, key="reg_fn_dia")
+                    _meses_n = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+                    _mes_n = _fn2.selectbox("Mes", list(range(1, 13)), format_func=lambda m: _meses_n[m-1], index=0, key="reg_fn_mes")
+                    _anio_n = _fn3.selectbox("Año", list(range(_dt.today().year - 14, 1924, -1)), index=12, key="reg_fn_anio")
+                    import calendar as _cal
+                    f_nac = _dt(_anio_n, _mes_n, min(_dia_n, _cal.monthrange(_anio_n, _mes_n)[1]))
                     st.caption(f"📍 Ubicación: **{mun_sel}, {dep_sel} ({p_sel})**")
                     INDICATIVOS = {"Colombia": "🇨🇴 +57", "México": "🇲🇽 +52", "Estados Unidos": "🇺🇸 +1", "España": "🇪🇸 +34", "Ecuador": "🇪🇨 +593", "Perú": "🇵🇪 +51", "Chile": "🇨🇱 +56"}
                     lista_ind = list(INDICATIVOS.values())
