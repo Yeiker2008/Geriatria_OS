@@ -179,12 +179,19 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
     if f.empty:
         raise ValueError("Producto no encontrado.")
     p = next(iter(f.to_dict("records")))
+    if str(p.get("Activo", "SI")).upper() == "NO":
+        raise ValueError("Esta publicación ya no está disponible.")
     cant = int(cantidad)
+    if cant < 1 or cant > 500:
+        raise ValueError("La cantidad debe ser entre 1 y 500 unidades.")
     stk = int(N._num(p.get("Stock", 0)))
     if cant > stk:
         raise ValueError(f"Solo quedan {stk} unidades disponibles.")
-    envio = N._num(p.get("Costo_Envio", 0)) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0.0
-    subtotal = N._num(p.get("Precio", 0)) * cant
+    precio_real = N._num(p.get("Precio", 0))
+    if precio_real <= 0:
+        raise ValueError("Precio inválido en el catálogo.")
+    envio = max(0.0, N._num(p.get("Costo_Envio", 0))) if str(p.get("Cobra_Envio", "")).upper() == "SI" else 0.0
+    subtotal = precio_real * cant
     pct = cuentas_recaudo()["comision_pct"]
     comision = round(subtotal * (pct / 100.0), 2)
     neto_vendedor = round((subtotal - comision) + envio, 2)
