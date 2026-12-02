@@ -784,7 +784,7 @@ def eliminar_archivo_drive(url_o_id):
     fid = _extraer_file_id(url_o_id)
     if not fid: return False
     try:
-        N._drive().files().delete(fileId=fid).execute()
+        _drive_service().files().delete(fileId=fid).execute()
         return True
     except Exception:
         return False

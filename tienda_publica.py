@@ -507,8 +507,13 @@ def _render_acceso_cuenta():
                             except Exception as ex:
                                 st.error(str(ex))
             else:
-                ident = st.text_input("Correo, tienda o documento", key="rec_id")
+                r_c1, r_c2 = st.columns([2.4, 1])
+                ident = r_c1.text_input("Correo, tienda o documento", placeholder="ejemplo@gmail.com", key="rec_id")
+                r_c2.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+                buscar_btn = r_c2.button("🔍 Buscar", type="primary", use_container_width=True, key="btn_rec_bus")
                 cta_enc = MP.buscar_cuenta_vendedor(ident) if ident.strip() else None
+                if (buscar_btn or ident.strip()) and not cta_enc:
+                    st.warning("⚠️ No encontramos ninguna cuenta activa con ese correo, tienda o documento.")
                 if cta_enc:
                     st.info(f"Cuenta: **{cta_enc['Nombre_Tienda']}** ({MP.enmascarar_correo(cta_enc['Correo'])})")
                     mail_conf = st.text_input("Confirma el correo completo", key="rec_mail_c")
