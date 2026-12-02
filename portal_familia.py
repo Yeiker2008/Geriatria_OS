@@ -94,7 +94,7 @@ def render_vinculo_familiar():
                                 st.success("🎉 ¡Contraseña actualizada! Ya puedes iniciar sesión.")
                             else:
                                 st.error("❌ Código incorrecto o contraseñas no coinciden.")
-        st.stop()
+        return
 
     fam = st.session_state.fam
     N.conectar(U.cfg()); cli = N.buscar_cliente(fam["tid"]); N.abrir_tenant(U.cfg(), cli); N.usar_tenant(fam["tid"])
