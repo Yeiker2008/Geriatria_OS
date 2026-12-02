@@ -818,12 +818,19 @@ def eliminar_cuenta_completa(vend):
         for r in pr.to_dict("records"):
             if (vid and str(r.get("ID_Vendedor", "")).strip() == vid) or (t_nom and str(r.get("Vendedor", "")).strip().lower() == t_nom):
                 eliminar_archivo_drive(r.get("Foto_URL", ""))
-                N.eliminar("productos", "ID", r["ID"])
+                try:
+                    N.actualizar("productos", "ID", r["ID"], {"Activo": "NO", "Stock": 0})
+                except Exception:
+                    pass
     if vid:
-        N.eliminar("vendedores", "ID", vid)
+        try:
+            N.actualizar("vendedores", "ID", vid, {"Activo": "NO", "Nombre_Tienda": f"[ELIMINADA] {vend.get('Nombre_Tienda', '')}", "Correo": f"del_{vid}@eliminado.local"})
+        except Exception:
+            pass
     limpiar_cache_mk()
     N.limpiar_cache()
     return True
+
 
 def verificar_documento_profesional_ia(bytes_img, mime, especialidad, titular=""):
     """Audita con Gemini Vision si el soporte subido corresponde a un diploma, acta o tarjeta profesional."""
