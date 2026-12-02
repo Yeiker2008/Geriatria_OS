@@ -219,7 +219,7 @@ def crear_acceso_familia(cedula, parentesco, consentimiento, correo="", usuario_
                                  "Consentimiento": N.fmt_fh(), "Activo": "SI", "Creado": N.hoy().isoformat()})
     return usuario, clave
 
-def actualizar_credenciales_familia(usuario_actual, nuevo_usuario="", nueva_clave=""):
+def actualizar_credenciales_familia(usuario_actual, nuevo_usuario="", nueva_clave="", nuevo_correo=""):
     df = N.leer("acceso_familia")
     if df.empty or "Usuario" not in df.columns:
         raise ValueError("No se encontró el perfil familiar.")
@@ -236,6 +236,17 @@ def actualizar_credenciales_familia(usuario_actual, nuevo_usuario="", nueva_clav
         if len(nueva_clave.strip()) < 6:
             raise ValueError("La contraseña debe tener al menos 6 caracteres.")
         cambios["Password"] = N.hash_pw(nueva_clave.strip())
+    if nuevo_correo.strip():
+        if "@" not in nuevo_correo or "." not in nuevo_correo.split("@")[-1]:
+            raise ValueError("Ingresa un correo electrónico válido.")
+        cambios["Correo"] = nuevo_correo.strip().lower()
+        try:
+            sh = N._hoja(); ws = sh.worksheet("acceso_familia"); h = ws.row_values(1)
+            if "Correo" not in h:
+                ws.update("A1", [h + ["Correo"]])
+                N.limpiar_cache()
+        except Exception:
+            pass
     if cambios:
         N.actualizar("acceso_familia", "Usuario", usuario_actual, cambios)
     return u_fin

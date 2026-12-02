@@ -71,15 +71,28 @@ def render_vinculo_familiar():
                         if bool(cli) and N.abrir_tenant(cfg, cli):
                             N.usar_tenant(cli["Codigo"])
                             df_f = N.leer("acceso_familia")
-                            hit = df_f[(df_f.get("Usuario", "").str.lower() == r_id.strip().lower()) | (df_f.get("Correo", "").str.lower() == r_id.strip().lower())] if not df_f.empty else pd.DataFrame()
-                            if not hit.empty and str(hit.iloc[0].get("Correo", "")).strip():
-                                row_f = hit.iloc[0].to_dict()
-                                c_otp = "".join(_sec.choice("0123456789") for _ in range(6))
-                                if NT.enviar_correo(cfg, row_f["Correo"], f"Código de acceso · Vínculo Familiar ({cli['Nombre']})", f"Tu código es: {c_otp}", html=NT.html_otp_vinculo_familiar(row_f["Usuario"], cli["Nombre"], c_otp)):
-                                    st.session_state["vf_otp"] = {"tid": cli["Codigo"], "usr": row_f["Usuario"], "cod": c_otp}
-                                    st.success("📨 ¡Código enviado a tu correo!")
+                            q_id = r_id.strip().lower()
+                            if not df_f.empty and "Usuario" in df_f.columns:
+                                m_u = df_f["Usuario"].astype(str).str.strip().str.lower() == q_id
+                                m_c = (df_f["Correo"].astype(str).str.strip().str.lower() == q_id) if "Correo" in df_f.columns else False
+                                hit = df_f[m_u | m_c]
                             else:
-                                st.warning("⚠️ Si aún no tienes correo vinculado en tu perfil, solicita una clave temporal al administrador del hogar.")
+                                hit = pd.DataFrame()
+                            if hit.empty:
+                                st.error("❌ No encontramos ese usuario o correo en este hogar geriátrico.")
+                            else:
+                                row_f = hit.iloc[0].to_dict()
+                                mail_reg = str(row_f.get("Correo", "")).strip()
+                                if mail_reg and "@" in mail_reg:
+                                    c_otp = "".join(_sec.choice("0123456789") for _ in range(6))
+                                    if NT.enviar_correo(cfg, mail_reg, f"Código de acceso · Vínculo Familiar ({cli['Nombre']})", f"Tu código es: {c_otp}", html=NT.html_otp_vinculo_familiar(row_f["Usuario"], cli["Nombre"], c_otp)):
+                                        st.session_state["vf_otp"] = {"tid": cli["Codigo"], "usr": row_f["Usuario"], "cod": c_otp}
+                                        st.success(f"📨 ¡Código de 6 dígitos enviado a **{mail_reg[:2]}***@{mail_reg.split('@')[-1]}**!")
+                                else:
+                                    wa_adm = str(cli.get("Telefono") or cli.get("WhatsApp") or "").strip()
+                                    st.info("ℹ️ Este perfil fue creado sin correo electrónico asociado. Solicita al administrador del hogar que te asigne una clave temporal o ingresa con tu clave actual y vincula tu correo en «Mi Cuenta».")
+                                    if wa_adm:
+                                        st.link_button("📲 Pedir clave temporal al Hogar por WhatsApp", NT.wa_link(wa_adm, f"Hola {cli['Nombre']}, necesito recuperar la clave de mi usuario familiar ({row_f['Usuario']}) en Vínculo Familiar."), use_container_width=True)
                     otp_vf = st.session_state.get("vf_otp")
                     if otp_vf:
                         st.caption("Ingresa el código de 6 dígitos enviado a tu correo:")
@@ -88,17 +101,17 @@ def render_vinculo_familiar():
                         np2 = st.text_input("Confirma nueva contraseña", type="password", key="vf_np2")
                         if st.button("✅ Actualizar mi contraseña", type="primary", use_container_width=True):
                             otp_vf["intentos"] = otp_vf.get("intentos", 0) + 1
-                        if otp_vf["intentos"] > 5:
-                            st.session_state.pop("vf_otp", None)
-                            st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
-                        elif c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
-                            cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
-                            X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
-                            st.session_state.pop("vf_otp", None)
-                            st.success("🎉 ¡Contraseña actualizada! Ya puedes iniciar sesión.")
-                        else:
-                            st.error("❌ Código incorrecto o contraseñas no coinciden.")
-        return
+                            if otp_vf["intentos"] > 5:
+                                st.session_state.pop("vf_otp", None)
+                                st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
+                            elif c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
+                                cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
+                                X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
+                                st.session_state.pop("vf_otp", None)
+                                st.success("🎉 ¡Contraseña actualizada! Ya puedes iniciar sesión.")
+                            else:
+                                st.error("❌ Código incorrecto o contraseñas no coinciden.")
+    return
 
     fam = st.session_state.fam
     N.conectar(U.cfg()); cli = N.buscar_cliente(fam["tid"]); N.abrir_tenant(U.cfg(), cli); N.usar_tenant(fam["tid"])
@@ -233,6 +246,38 @@ def render_vinculo_familiar():
                             st.success(f"✅ Credenciales actualizadas. Tu usuario es: **{u_fin}**")
                         except Exception as ex:
                             st.error(str(ex))
+
+            st.markdown("#### 📧 Correo de Recuperación y Alertas")
+            mail_act = str(fam.get("correo") or "").strip()
+            if mail_act and "@" in mail_act:
+                st.success(f"✅ Correo vinculado: **{mail_act}**")
+            else:
+                st.warning("⚠️ Aún no tienes un correo vinculado. Agrégalo y verifícalo con código para poder recuperar tu contraseña.")
+            with st.container(border=True):
+                c_m1, c_m2 = st.columns([2.2, 1])
+                nuevo_m = c_m1.text_input("Correo electrónico a vincular o actualizar", placeholder="tu.correo@gmail.com", key="vf_new_mail")
+                c_m2.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+                if c_m2.button("📨 Enviar código", use_container_width=True, key="vf_btn_m_otp"):
+                    if "@" in nuevo_m and "." in nuevo_m.split("@")[-1]:
+                        c_m_otp = "".join(_sec.choice("0123456789") for _ in range(6))
+                        if NT.enviar_correo(U.cfg(), nuevo_m.strip(), f"Verifica tu correo · Vínculo Familiar ({fam['nombre_geri']})", f"Tu código es: {c_m_otp}", html=NT.html_otp_vinculo_familiar(fam["usuario"], fam["nombre_geri"], c_m_otp)):
+                            st.session_state["vf_mail_otp"] = {"mail": nuevo_m.strip().lower(), "cod": c_m_otp}
+                            st.success("Código enviado a tu correo.")
+                    else:
+                        st.error("Ingresa un correo válido.")
+                m_otp_d = st.session_state.get("vf_mail_otp")
+                if m_otp_d:
+                    st.caption(f"Ingresa el código de 6 dígitos enviado a **{m_otp_d['mail']}**:")
+                    c_m_ing = _otp_6_vf("vf_m_v")
+                    if st.button("✅ Confirmar y guardar correo", type="primary", use_container_width=True, key="vf_btn_m_conf"):
+                        if c_m_ing.strip() == m_otp_d["cod"]:
+                            X.actualizar_credenciales_familia(fam["usuario"], nuevo_correo=m_otp_d["mail"])
+                            st.session_state.fam["correo"] = m_otp_d["mail"]
+                            st.session_state.pop("vf_mail_otp", None)
+                            st.success("🎉 ¡Correo verificado y guardado exitosamente!")
+                            st.rerun()
+                        else:
+                            st.error("❌ Código incorrecto.")
 
             st.markdown("#### 🧾 Estado de Cuenta y Mensualidades")
             pagos = N.leer("pagos_familia")
