@@ -97,7 +97,11 @@ def render_vinculo_familiar():
         st.stop()
 
     fam = st.session_state.fam
-    N.conectar(U.cfg()); cli = N.buscar_cliente(fam["tid"]); N.abrir_tenant(U.cfg(), cli); N.usar_tenant(fam["tid"]); X.purga_diaria_si_toca()
+    N.conectar(U.cfg()); cli = N.buscar_cliente(fam["tid"]); N.abrir_tenant(U.cfg(), cli); N.usar_tenant(fam["tid"])
+    try:
+        X.purga_diaria_si_toca()
+    except Exception:
+        pass
 
     res = N.leer("residentes")
     r_df = res[res["Cedula"].astype(str) == str(fam["cedula"])] if not res.empty else res
@@ -165,7 +169,10 @@ def render_vinculo_familiar():
     with t2:
         st.markdown("#### 📸 Evidencias Fotográficas de Hoy")
         st.caption("Por privacidad, las fotografías se eliminan automáticamente a las 12:00 a. m.")
-        ev = X.evidencias_de_hoy(fam["cedula"])
+        try:
+            ev = X.evidencias_de_hoy(fam["cedula"])
+        except Exception:
+            ev = []
         if not ev:
             st.info("Aún no se han publicado fotografías hoy.")
         else:
@@ -181,8 +188,11 @@ def render_vinculo_familiar():
     with t3:
         st.markdown("#### 🛒 Botiquín Personal e Insumos (Reposición en 1 Clic)")
         st.info(f"🚚 **Entrega directa en el hogar:** Los pedidos realizados desde aquí llevan prellenada la dirección de **{fam['nombre_geri']}** (`{dir_hogar or ciu_hogar}`) a nombre de **{nombre}**.")
-        stk_all = N.stock_meds()
-        stk = stk_all[stk_all["Cedula"].astype(str) == str(fam["cedula"])] if (not stk_all.empty and "Cedula" in stk_all.columns) else pd.DataFrame()
+        try:
+            stk_all = N.stock_meds()
+            stk = stk_all[stk_all["Cedula"].astype(str) == str(fam["cedula"])] if (not stk_all.empty and "Cedula" in stk_all.columns) else pd.DataFrame()
+        except Exception:
+            stk = pd.DataFrame()
         if stk.empty:
             st.write("Aún no hay medicamentos registrados en el inventario personal del residente.")
         else:
