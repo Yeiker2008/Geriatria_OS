@@ -463,11 +463,13 @@ def pagina_contratos():
 # ══════════════════════════════════════════════════════════════
 def pagina_archivos():
     U.banner("Admin", "Archivos", "Todo lo que se ha guardado en la carpeta de su geriátrico. Aquí solo se mira y se descarga: nada se borra.")
-    ar = N.leer("archivos").sort_values("Fecha_Hora", ascending=False)
+    ar = N.leer("archivos")
     if ar.empty:
         st.info("Todavía no hay archivos. Aparecen aquí cuando el equipo sube fotos, anexos, reportes o contratos.")
         return
-    res = N.leer("residentes").set_index("Cedula")["Nombre"].to_dict()
+    if "Fecha_Hora" in ar.columns: ar = ar.sort_values("Fecha_Hora", ascending=False)
+    rdf = N.leer("residentes")
+    res = rdf.set_index("Cedula")["Nombre"].to_dict() if not rdf.empty and "Cedula" in rdf.columns else {}
     ar = ar.assign(Residente=ar["Cedula"].map(res).fillna("(General)"))
     c1, c2, c3 = st.columns(3)
     quien_ = c1.selectbox("👤 Residente", ["Todos"] + sorted(ar["Residente"].unique()), key="ar_r")

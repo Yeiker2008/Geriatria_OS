@@ -29,9 +29,13 @@ def pagina_residentes():
         c1, c2 = st.columns([2, 1])
         q = c1.text_input("🔍 Buscar por nombre o cédula", key="q_res")
         ver = c2.radio("Mostrar", ["Activos", "Egresados", "Todos"], horizontal=True, key="ver_res")
-        d = res if ver == "Todos" else res[(res["Estado"] == "Egresado") == (ver == "Egresados")]
-        if q.strip():
-            d = d[d["Nombre"].str.contains(q.strip(), case=False, regex=False) | d["Cedula"].str.contains(q.strip(), regex=False)]
+        if res.empty:
+            d = res
+        else:
+            est_col = res["Estado"] if "Estado" in res.columns else "Activo"
+            d = res if ver == "Todos" else res[(est_col == "Egresado") == (ver == "Egresados")]
+            if q.strip() and not d.empty:
+                d = d[d.get("Nombre", "").astype(str).str.contains(q.strip(), case=False, regex=False) | d.get("Cedula", "").astype(str).str.contains(q.strip(), regex=False)]
         if d.empty:
             st.info("No hay residentes que coincidan.")
         else:

@@ -610,4 +610,6 @@ except Exception as err:   # nunca mostrar detalles técnicos al usuario; quedan
             N.log(st.session_state.usuario, "ERROR", f"{PAG}: {type(err).__name__}: {str(err)[:150]}", tipo="SEGURIDAD")
     except Exception:
         pass
-    st.error("⚠️ Algo salió mal en esta pantalla. Intente de nuevo; si sigue pasando avise a administración.")
+    import uuid
+    _cod_g = f"ERR-GER-{uuid.uuid4().hex[:6].upper()}"
+    st.error(f"⚠️ Algo salió mal en esta pantalla (Código: **{_cod_g}** · `{type(err).__name__}`). Intente de nuevo o repórtelo a soporte.")
