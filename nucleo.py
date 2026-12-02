@@ -481,6 +481,8 @@ def _con_reintento(fn, intentos=4):
 
 
 def agregar(nombre, fila, tid=None):
+    import seguridad as _SEG
+    fila = _SEG.sanitizar_registro(fila)
     """Agrega UNA fila al final (no reescribe la tabla)."""
     tid, cols = _resolver(nombre, tid)
     with _LOCK:
@@ -652,6 +654,9 @@ _DUMMY = hash_pw("relleno-para-igualar-tiempos")
 
 
 def autenticar(usuario, password):
+    import seguridad as _SEG
+    _cubo = f"login_ger_{str(usuario).strip().lower()}"
+    _SEG.verificar_limite_intentos(_cubo)
     """Autentica contra los usuarios del geriátrico activo."""
     df = leer("usuarios")
     f = df[(df["Usuario"].str.lower() == str(usuario).strip().lower()) & (df["Activo"].str.upper() != "NO")]

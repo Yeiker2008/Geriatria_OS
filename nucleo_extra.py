@@ -242,13 +242,20 @@ def actualizar_credenciales_familia(usuario_actual, nuevo_usuario="", nueva_clav
 
 
 def autenticar_familia(usuario, password):
+    import seguridad as _SEG
+    _cubo = f"login_fam_{str(usuario).strip().lower()}"
+    _SEG.verificar_limite_intentos(_cubo)
     df = N.leer("acceso_familia")
     f = df[(df["Usuario"].str.lower() == usuario.strip().lower()) & (df["Activo"].str.upper() != "NO")]
     if f.empty:
         N.verificar_pw(password, N._DUMMY)
         return None
     reg = f.iloc[0]
-    return reg.to_dict() if N.verificar_pw(password, reg["Password"]) else None
+    if N.verificar_pw(password, reg["Password"]):
+        _SEG.limpiar_intentos(_cubo)
+        return reg.to_dict()
+    _SEG.registrar_fallo(_cubo)
+    return None
 
 
 def evidencias_de_hoy(cedula):

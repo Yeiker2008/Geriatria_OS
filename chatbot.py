@@ -239,7 +239,8 @@ def _responder(historial, pagina):
     for fn in (_gemini, _groq):
         txt_r = fn(historial, system)
         if txt_r:
-            return txt_r
+            import seguridad as _SEG
+            return _SEG.filtrar_salida_ia(txt_r)
 
     try:
         N.log(st.session_state.get("usuario", "visitante"), "CHATBOT_FALLO_IA", "Sin respuesta de Gemini/Groq", tipo="SEGURIDAD")

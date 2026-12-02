@@ -112,6 +112,8 @@ def cuentas_recaudo():
 
 
 def registrar_vendedor(nombre_tienda, titular, documento, pais, ciudad, correo, whatsapp, cuenta_pago, password, doc_verif_url=""):
+    import seguridad as _SEG
+    _SEG.validar_clave_segura(password, min_len=6)
     df = N.leer("vendedores")
     if not df.empty and (df["Correo"].str.lower() == correo.strip().lower()).any():
         raise ValueError("Ya existe una cuenta de vendedor con este correo.")
@@ -139,6 +141,9 @@ def registrar_vendedor(nombre_tienda, titular, documento, pais, ciudad, correo, 
 
 
 def autenticar_vendedor(correo, password):
+    import seguridad as _SEG
+    _cubo = f"login_vm_{str(correo).strip().lower()}"
+    _SEG.verificar_limite_intentos(_cubo)
     df = N.leer("vendedores")
     if df.empty:
         return None
@@ -183,6 +188,8 @@ def crear_orden_custodia(id_producto, comprador_nombre, comprador_wa, comprador_
     if f.empty:
         raise ValueError("Producto no encontrado.")
     p = next(iter(f.to_dict("records")))
+    if str(p.get("Vendedor", "")).strip() and str(p.get("Vendedor", "")).strip().lower() in comprador_nombre.strip().lower():
+        raise ValueError("Por seguridad antifraude no puedes comprar tus propias publicaciones.")
     if str(p.get("Activo", "SI")).upper() == "NO":
         raise ValueError("Esta publicación ya no está disponible.")
     cant = int(cantidad)
