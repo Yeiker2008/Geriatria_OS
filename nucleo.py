@@ -109,7 +109,8 @@ ESQUEMA = {
     "tareas_aseo": ["ID", "Fecha_Hora", "Seccion", "Area", "Tipo", "Descripcion", "Productos", "Autor", "Rol"],
     "indicaciones": ["ID", "Seccion", "Fecha_Hora", "Titulo", "Texto", "Autor", "Activa"],
     # --- Familias ---
-    "pagos_familia": ["ID", "Cedula", "Fecha", "Monto", "Metodo", "Pagado_Hasta", "Dias_Atraso", "Autor"],
+    "pagos_familia": ["ID", "Cedula", "Fecha", "Mes", "Monto", "Metodo", "Referencia", "Pagado_Hasta",
+                      "Dias_Atraso", "Fecha_Hora", "Autor", "Registrado_Por"],
     "comunicaciones": ["ID", "Cedula", "Fecha_Hora", "Tipo", "Canal", "Mensaje", "Autor"],
     "plantillas_contrato": ["ID", "Nombre", "Archivo_ID", "Fecha_Hora", "Autor"],
     "contratos": ["ID", "Cedula", "Plantilla", "Fecha_Hora", "Archivo_ID", "Autor"],
@@ -524,9 +525,11 @@ def agregar(nombre, fila, tid=None):
 
 def actualizar(nombre, col_clave, valor, cambios, tid=None):
     """Modifica campos de la fila cuya col_clave == valor."""
+    import seguridad as _SEG
     tid, cols = _resolver(nombre, tid)
     if nombre in PROTEGIDAS:
         raise PermissionError(f"Los registros de '{nombre}' son inalterables y no se pueden modificar.")
+    cambios = _SEG.sanitizar_registro(cambios)
     with _LOCK:
         s = _store(tid)
         n_total = 0
@@ -1090,7 +1093,7 @@ def modulos_cliente(cli):
     """Módulos que el plan del geriátrico incluye (Enfermería siempre)."""
     txt = str((cli or {}).get("Modulos", "")).strip()
     if not txt:
-        plan = PLANES.get(str((cli or {}).get("Plan", "")), PLANES["Pro"])
+        plan = resolver_plan(str((cli or {}).get("Plan", "")))
         return set(plan["modulos"]) | {"Enfermeria"}
     return {m.strip() for m in txt.split(",") if m.strip()} | {"Enfermeria"}
 
@@ -1098,7 +1101,7 @@ def modulos_cliente(cli):
 def roles_cliente(cli):
     txt = str((cli or {}).get("Roles_Permitidos", "")).strip()
     if not txt:
-        plan = PLANES.get(str((cli or {}).get("Plan", "")), PLANES["Pro"])
+        plan = resolver_plan(str((cli or {}).get("Plan", "")))
         return list(plan["roles"])
     r = [x.strip() for x in txt.split(",") if x.strip()]
     return r if R_ADMIN in r else [R_ADMIN] + r
@@ -1453,6 +1456,8 @@ def alertas_pago(dias=5):
 
 
 def registrar_pago_familia(cedula, monto, meses, metodo, autor):
+    if _num(monto) <= 0:
+        raise ValueError("El monto debe ser mayor a cero.")
     res = leer("residentes")
     f = res[res["Cedula"] == cedula]
     if f.empty:
@@ -1460,8 +1465,20 @@ def registrar_pago_familia(cedula, monto, meses, metodo, autor):
     ant = parsear_fecha(f.iloc[0]["Pagado_Hasta"])
     atraso = (hoy() - ant).days if ant else ""
     nueva = sumar_meses(max(ant or hoy(), hoy()), int(meses))
-    agregar("pagos_familia", {"ID": nueva_id("PF"), "Cedula": cedula, "Fecha": hoy().isoformat(), "Monto": monto,
-                              "Metodo": metodo, "Pagado_Hasta": nueva.isoformat(), "Dias_Atraso": atraso, "Autor": autor})
+    agregar("pagos_familia", {
+        "ID": nueva_id("PF"),
+        "Cedula": cedula,
+        "Fecha": hoy().isoformat(),
+        "Mes": nueva.strftime("%Y-%m"),
+        "Monto": monto,
+        "Metodo": metodo,
+        "Referencia": metodo,
+        "Pagado_Hasta": nueva.isoformat(),
+        "Dias_Atraso": atraso,
+        "Fecha_Hora": fmt_fh(),
+        "Autor": autor,
+        "Registrado_Por": autor,
+    })
     actualizar("residentes", "Cedula", cedula, {"Pagado_Hasta": nueva.isoformat()})
     return nueva
 

@@ -445,6 +445,10 @@ def _otp_6_cajas(prefijo):
 def _render_registro_hogar():
     st.markdown("#### 🏥 Registrar mi Hogar Geriátrico en el Directorio Oficial")
     otp = st.session_state.get("dh_reg_otp")
+    if otp and not SEG.otp_vigente(otp):
+        st.session_state.pop("dh_reg_otp", None)
+        otp = None
+        st.warning("⏰ El código OTP expiró (10 minutos). Solicita uno nuevo.")
     verif_ok = bool(otp and otp.get("ok"))
 
     if not otp:
@@ -456,23 +460,28 @@ def _render_registro_hogar():
                 cod = "".join(_sec.choice("0123456789") for _ in range(6))
                 m_limpio = mail_in.strip().lower()
                 if NT.enviar_correo(U.cfg(), m_limpio, "Código de verificación · Directorio Geriatría OS", f"Tu código OTP es: {cod}", html=NT.html_codigo_otp("Director", cod, "registrar tu hogar geriátrico")):
-                    st.session_state["dh_reg_otp"] = {"mail": m_limpio, "cod": cod, "ok": False}
+                    st.session_state["dh_reg_otp"] = SEG.crear_otp_payload(cod, ttl_seg=SEG.OTP_TTL_SEG, mail=m_limpio, ok=False)
                     st.rerun()
                 else:
                     st.error("No se pudo enviar el correo en este momento.")
         return
 
     if not verif_ok:
-        st.info(f"📨 Enviamos un código de 6 dígitos a **{otp['mail']}**")
+        st.info(f"📨 Enviamos un código de 6 dígitos a **{otp['mail']}** (válido por 10 minutos)")
         cod_in = _otp_6_cajas("dh_rotp")
         c1, c2 = st.columns(2)
         if c1.button("✅ Verificar código", type="primary", use_container_width=True):
             try:
                 SEG.verificar_limite_intentos(f"otp_reg_{otp['mail']}", max_intentos=5, bloqueo_seg=300)
-                if cod_in.strip() == otp["cod"]:
+                ok_o, est_o = SEG.verificar_otp_payload(otp, cod_in, max_intentos=5)
+                if ok_o:
                     SEG.limpiar_intentos(f"otp_reg_{otp['mail']}")
-                    st.session_state["dh_reg_otp"]["ok"] = True
+                    SEG.marcar_otp_validado(otp)
                     st.rerun()
+                elif est_o in ("EXPIRADO", "BLOQUEADO"):
+                    SEG.registrar_fallo(f"otp_reg_{otp['mail']}", max_intentos=5, bloqueo_seg=300)
+                    st.session_state.pop("dh_reg_otp", None)
+                    st.error("⏰ El código expiró o superó los intentos permitidos. Solicita uno nuevo.")
                 else:
                     SEG.registrar_fallo(f"otp_reg_{otp['mail']}", max_intentos=5, bloqueo_seg=300)
                     st.error("❌ Código incorrecto.")
@@ -567,6 +576,10 @@ def _render_portal_director():
     dir_auth = st.session_state.get("dh_dir_auth")
     if not dir_auth:
         otp = st.session_state.get("dh_dir_otp")
+        if otp and not SEG.otp_vigente(otp):
+            st.session_state.pop("dh_dir_otp", None)
+            otp = None
+            st.warning("⏰ El código de acceso expiró (10 minutos). Solicita uno nuevo.")
         if not otp:
             mail_d = st.text_input("Correo registrado de tu hogar", placeholder="direccion@tuhogar.com", key="dh_d_mail")
             if st.button("📧 Enviar código de acceso OTP", type="primary", use_container_width=True):
@@ -579,19 +592,24 @@ def _render_portal_director():
                     cod = "".join(_sec.choice("0123456789") for _ in range(6))
                     row = hit.iloc[0].to_dict()
                     if NT.enviar_correo(U.cfg(), m_q, f"Acceso Director · {row['Nombre']}", f"Tu código OTP es: {cod}", html=NT.html_codigo_otp(row.get("Director", "Director"), cod, "administrar tu hogar en el Directorio")):
-                        st.session_state["dh_dir_otp"] = {"mail": m_q, "cod": cod, "hogar": row}
+                        st.session_state["dh_dir_otp"] = SEG.crear_otp_payload(cod, ttl_seg=SEG.OTP_TTL_SEG, mail=m_q, hogar=row)
                         st.rerun()
         else:
-            st.info(f"📨 Código enviado a **{otp['mail']}**")
+            st.info(f"📨 Código enviado a **{otp['mail']}** (válido por 10 minutos)")
             c_in = _otp_6_cajas("dh_dotp")
             if st.button("✅ Ingresar a mi panel", type="primary", use_container_width=True):
                 try:
                     SEG.verificar_limite_intentos(f"otp_dir_{otp['mail']}", max_intentos=5, bloqueo_seg=300)
-                    if c_in.strip() == otp["cod"]:
+                    ok_o, est_o = SEG.verificar_otp_payload(otp, c_in, max_intentos=5)
+                    if ok_o:
                         SEG.limpiar_intentos(f"otp_dir_{otp['mail']}")
                         st.session_state["dh_dir_auth"] = otp["hogar"]
                         st.session_state.pop("dh_dir_otp", None)
                         st.rerun()
+                    elif est_o in ("EXPIRADO", "BLOQUEADO"):
+                        SEG.registrar_fallo(f"otp_dir_{otp['mail']}", max_intentos=5, bloqueo_seg=300)
+                        st.session_state.pop("dh_dir_otp", None)
+                        st.error("⏰ El código expiró o superó los intentos permitidos. Solicita uno nuevo.")
                     else:
                         SEG.registrar_fallo(f"otp_dir_{otp['mail']}", max_intentos=5, bloqueo_seg=300)
                         st.error("❌ Código incorrecto.")

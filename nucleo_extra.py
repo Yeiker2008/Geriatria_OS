@@ -597,7 +597,6 @@ def publicar_a_familia(cedula, tipo, descripcion, aid, autor):
 N.ESQUEMA.update({
     "turnos_entrega": ["ID", "Fecha_Hora", "Turno_Sale", "Responsable_Sale", "Turno_Entra",
                        "Responsable_Entra", "Novedades", "Pendientes"],
-    "pagos_familia": ["ID", "Cedula", "Fecha", "Mes", "Monto", "Metodo", "Referencia", "Pagado_Hasta", "Dias_Atraso", "Fecha_Hora", "Autor", "Registrado_Por"],
 })
 N.ESQUEMA_CONTROL.update({
     "paquetes_actividades": ["ID", "Nombre", "Descripcion", "Precio", "Frecuencia", "Actividades", "Activo"],
@@ -650,9 +649,30 @@ def registrar_entrega_turno(turno_sale, resp_sale, turno_entra, resp_entra, nove
 def registrar_pago_familia(cedula, mes, monto, referencia, usuario):
     if N._num(monto) <= 0:
         raise ValueError("El monto debe ser mayor a cero.")
+    res = N.leer("residentes")
+    f = res[res["Cedula"] == str(cedula)]
+    pagado_hasta, atraso = "", ""
+    if not f.empty:
+        ant = N.parsear_fecha(f.iloc[0].get("Pagado_Hasta", ""))
+        atraso = (N.hoy() - ant).days if ant else ""
+        nueva = N.sumar_meses(max(ant or N.hoy(), N.hoy()), 1)
+        pagado_hasta = nueva.isoformat()
+        N.actualizar("residentes", "Cedula", str(cedula), {"Pagado_Hasta": pagado_hasta})
     pid = N.nueva_id("PF")
-    N.agregar("pagos_familia", {"ID": pid, "Cedula": str(cedula), "Mes": mes, "Monto": monto,
-                                "Referencia": referencia, "Fecha_Hora": N.fmt_fh(), "Registrado_Por": usuario})
+    N.agregar("pagos_familia", {
+        "ID": pid,
+        "Cedula": str(cedula),
+        "Fecha": N.hoy().isoformat(),
+        "Mes": mes,
+        "Monto": monto,
+        "Metodo": referencia or "Otro",
+        "Referencia": referencia,
+        "Pagado_Hasta": pagado_hasta,
+        "Dias_Atraso": atraso,
+        "Fecha_Hora": N.fmt_fh(),
+        "Autor": usuario,
+        "Registrado_Por": usuario,
+    })
     return pid
 
 

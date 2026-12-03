@@ -12,3 +12,5 @@ __pycache__/
 *.json
 *.pem
 *.key
+datos_locales/
+_fix_*.py

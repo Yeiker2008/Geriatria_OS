@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # marketplace_pro.py - Motor Multi-Vendedor estilo Airbnb con 500GB Drive y Custodia Anti-Estafa.
 import hashlib
+import hmac
 import io
 import json
 import re
@@ -35,11 +36,14 @@ def _verificar_pwd(pwd, guardado):
     if "$" not in str(guardado):
         return False
     salt, _ = str(guardado).split("$", 1)
-    return _hash_pwd(pwd, salt) == str(guardado)
+    return hmac.compare_digest(_hash_pwd(pwd, salt), str(guardado))
 
 
-def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcarpeta="Productos"):
-    """Sube imagen o documento a los 500 GB de Google Drive y devuelve URL pública directa."""
+_SUBCARPETAS_PRIVADAS = {"Verificaciones", "Comprobantes", "Liquidaciones", "Soportes_Hogares", "Avatares"}
+
+
+def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcarpeta="Productos", publico=None):
+    """Sube imagen o documento a Google Drive. Los documentos sensibles nunca reciben permiso público 'anyone'."""
     cfg = U.cfg()
     auth = N._auth(cfg)
     drive = auth["drive"]
@@ -60,9 +64,12 @@ def subir_archivo_drive(archivo_bytes, nombre_archivo, mime="image/jpeg", subcar
     r = N._chk(drive.post(upload_url, headers={"Content-Type": f"multipart/related; boundary={boundary}"}, data=cuerpo))
     fid = r.json()["id"]
 
-    perm_url = f"https://www.googleapis.com/drive/v3/files/{fid}/permissions"
-    drive.post(perm_url, json={"role": "reader", "type": "anyone"})
-    return f"https://drive.google.com/thumbnail?id={fid}&sz=w1000"
+    hacer_publico = (subcarpeta not in _SUBCARPETAS_PRIVADAS) if publico is None else bool(publico)
+    if hacer_publico:
+        perm_url = f"https://www.googleapis.com/drive/v3/files/{fid}/permissions"
+        drive.post(perm_url, json={"role": "reader", "type": "anyone"})
+        return f"https://drive.google.com/thumbnail?id={fid}&sz=w1000"
+    return f"drive://{fid}"
 
 
 def optimizar_imagen(uploaded_file, max_px=900, calidad=84):
@@ -280,7 +287,10 @@ def buscar_comprobante_orden(oid, url_guardada=""):
         auth = N._auth(U.cfg())
         drive = auth["drive"]
         h_drv = ".".join(["www", "googleapis", "com"])
-        q = f"name contains '{oid}' and trashed = false"
+        oid_limpio = re.sub(r"[^A-Za-z0-9_-]", "", str(oid or ""))
+        if not oid_limpio:
+            return None
+        q = f"name contains '{oid_limpio}' and trashed = false"
         r = drive.get(f"https://{h_drv}/drive/v3/files", params={"q": q, "fields": "files(id,name)", "pageSize": 5}, timeout=12)
         files = r.json().get("files", [])
         if files:
@@ -345,9 +355,12 @@ def buscar_cuenta_vendedor(identificador):
 
 def enviar_codigo_recuperacion(vendedor_row):
     import notificaciones as NT
+    import seguridad as _SEG
     codigo = "".join(_sec.choice("0123456789") for _ in range(6))
-    st.session_state["mk_otp_data"] = {"id_vendedor": vendedor_row["ID"], "correo": vendedor_row["Correo"], "codigo": codigo}
-    cuerpo = f"Hola {vendedor_row.get('Titular', '')},\n\nTu código de recuperación para VitalMarket by Geriatría OS es: {codigo}\n\nSi no solicitaste esto, ignora este correo."
+    st.session_state["mk_otp_data"] = _SEG.crear_otp_payload(
+        codigo, ttl_seg=_SEG.OTP_TTL_SEG, id_vendedor=vendedor_row["ID"], correo=vendedor_row["Correo"]
+    )
+    cuerpo = f"Hola {vendedor_row.get('Titular', '')},\n\nTu código de recuperación para VitalMarket by Geriatría OS es: {codigo}\n\nVálido por 10 minutos. Si no solicitaste esto, ignora este correo."
     ok = NT.enviar_correo(U.cfg(), vendedor_row["Correo"], "Código de recuperación · VitalMarket by Geriatría OS", cuerpo, html=NT.html_codigo_otp(vendedor_row.get("Titular", ""), codigo, "restablecer tu contraseña"))
     return ok, codigo
 
@@ -500,7 +513,7 @@ def formatear_precio_pais(valor, pais="Colombia"):
 
 
 def _extraer_file_id(url):
-    m = re.search(r"(?:id=|/d/)([a-zA-Z0-9_-]{15,})", str(url or ""))
+    m = re.search(r"(?:drive://|id=|/d/)([a-zA-Z0-9_-]{15,})", str(url or ""))
     return m.group(1) if m else ""
 
 

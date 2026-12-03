@@ -12,6 +12,7 @@ if __name__ == "__main__":
 
 import nucleo as N
 import nucleo_extra as X
+import seguridad as SEG
 import ui as U
 import notificaciones as NT
 
@@ -86,25 +87,32 @@ def render_vinculo_familiar():
                                 if mail_reg and "@" in mail_reg:
                                     c_otp = "".join(_sec.choice("0123456789") for _ in range(6))
                                     if NT.enviar_correo(cfg, mail_reg, f"Código de acceso · Vínculo Familiar ({cli['Nombre']})", f"Tu código es: {c_otp}", html=NT.html_otp_vinculo_familiar(row_f["Usuario"], cli["Nombre"], c_otp)):
-                                        st.session_state["vf_otp"] = {"tid": cli["Codigo"], "usr": row_f["Usuario"], "cod": c_otp}
-                                        st.success(f"📨 ¡Código de 6 dígitos enviado a **{mail_reg[:2]}***@{mail_reg.split('@')[-1]}**!")
+                                        st.session_state["vf_otp"] = SEG.crear_otp_payload(c_otp, ttl_seg=SEG.OTP_TTL_SEG, tid=cli["Codigo"], usr=row_f["Usuario"])
+                                        st.success(f"📨 ¡Código de 6 dígitos enviado a **{mail_reg[:2]}***@{mail_reg.split('@')[-1]}** (válido por 10 min)!")
                                 else:
                                     wa_adm = str(cli.get("Telefono") or cli.get("WhatsApp") or "").strip()
                                     st.info("ℹ️ Este perfil fue creado sin correo electrónico asociado. Solicita al administrador del hogar que te asigne una clave temporal o ingresa con tu clave actual y vincula tu correo en «Mi Cuenta».")
                                     if wa_adm:
                                         st.link_button("📲 Pedir clave temporal al Hogar por WhatsApp", NT.wa_link(wa_adm, f"Hola {cli['Nombre']}, necesito recuperar la clave de mi usuario familiar ({row_f['Usuario']}) en Vínculo Familiar."), use_container_width=True)
                     otp_vf = st.session_state.get("vf_otp")
+                    if otp_vf and not SEG.otp_vigente(otp_vf):
+                        st.session_state.pop("vf_otp", None)
+                        otp_vf = None
+                        st.warning("⏰ El código OTP expiró (10 minutos). Solicita uno nuevo.")
                     if otp_vf:
-                        st.caption("Ingresa el código de 6 dígitos enviado a tu correo:")
+                        st.caption("Ingresa el código de 6 dígitos enviado a tu correo (válido por 10 min):")
                         c_ing = _otp_6_vf("vf_rst")
                         np1 = st.text_input("Nueva contraseña (mín. 6)", type="password", key="vf_np1")
                         np2 = st.text_input("Confirma nueva contraseña", type="password", key="vf_np2")
                         if st.button("✅ Actualizar mi contraseña", type="primary", use_container_width=True):
-                            otp_vf["intentos"] = otp_vf.get("intentos", 0) + 1
-                            if otp_vf["intentos"] > 5:
+                            ok_o, est_o = SEG.verificar_otp_payload(otp_vf, c_ing, max_intentos=5)
+                            if est_o == "EXPIRADO":
+                                st.session_state.pop("vf_otp", None)
+                                st.error("⏰ El código expiró. Solicita un código nuevo.")
+                            elif est_o == "BLOQUEADO":
                                 st.session_state.pop("vf_otp", None)
                                 st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
-                            elif c_ing.strip() == otp_vf["cod"] and len(np1) >= 6 and np1 == np2:
+                            elif ok_o and len(np1) >= 6 and np1 == np2:
                                 cfg = U.cfg(); N.conectar(cfg); cli = N.buscar_cliente(otp_vf["tid"]); N.abrir_tenant(cfg, cli); N.usar_tenant(cli["Codigo"])
                                 X.actualizar_credenciales_familia(otp_vf["usr"], nueva_clave=np1)
                                 st.session_state.pop("vf_otp", None)
@@ -261,20 +269,27 @@ def render_vinculo_familiar():
                     if "@" in nuevo_m and "." in nuevo_m.split("@")[-1]:
                         c_m_otp = "".join(_sec.choice("0123456789") for _ in range(6))
                         if NT.enviar_correo(U.cfg(), nuevo_m.strip(), f"Verifica tu correo · Vínculo Familiar ({fam['nombre_geri']})", f"Tu código es: {c_m_otp}", html=NT.html_otp_vinculo_familiar(fam["usuario"], fam["nombre_geri"], c_m_otp)):
-                            st.session_state["vf_mail_otp"] = {"mail": nuevo_m.strip().lower(), "cod": c_m_otp}
-                            st.success("Código enviado a tu correo.")
+                            st.session_state["vf_mail_otp"] = SEG.crear_otp_payload(c_m_otp, ttl_seg=SEG.OTP_TTL_SEG, mail=nuevo_m.strip().lower())
+                            st.success("Código enviado a tu correo (válido por 10 min).")
                     else:
                         st.error("Ingresa un correo válido.")
                 m_otp_d = st.session_state.get("vf_mail_otp")
+                if m_otp_d and not SEG.otp_vigente(m_otp_d):
+                    st.session_state.pop("vf_mail_otp", None)
+                    m_otp_d = None
+                    st.warning("⏰ El código de verificación expiró (10 minutos). Solicita uno nuevo.")
                 if m_otp_d:
-                    st.caption(f"Ingresa el código de 6 dígitos enviado a **{m_otp_d['mail']}**:")
+                    st.caption(f"Ingresa el código de 6 dígitos enviado a **{m_otp_d['mail']}** (válido por 10 min):")
                     c_m_ing = _otp_6_vf("vf_m_v")
                     if st.button("✅ Confirmar y guardar correo", type="primary", use_container_width=True, key="vf_btn_m_conf"):
-                        m_otp_d["intentos"] = m_otp_d.get("intentos", 0) + 1
-                        if m_otp_d["intentos"] > 5:
+                        ok_o, est_o = SEG.verificar_otp_payload(m_otp_d, c_m_ing, max_intentos=5)
+                        if est_o == "EXPIRADO":
+                            st.session_state.pop("vf_mail_otp", None)
+                            st.error("⏰ El código expiró. Solicita un nuevo código.")
+                        elif est_o == "BLOQUEADO":
                             st.session_state.pop("vf_mail_otp", None)
                             st.error("🔒 Demasiados intentos fallidos. Solicita un nuevo código.")
-                        elif c_m_ing.strip() == m_otp_d["cod"]:
+                        elif ok_o:
                             X.actualizar_credenciales_familia(fam["usuario"], nuevo_correo=m_otp_d["mail"])
                             st.session_state.fam["correo"] = m_otp_d["mail"]
                             st.session_state.pop("vf_mail_otp", None)

@@ -6,6 +6,7 @@ GERIATRÍA OS · Novedades operativas y notificaciones por correo (por rol/área
 - SMTP con st.secrets["smtp"]; si falla o no está configurado, la novedad igual se guarda.
 - Bitácora (novedades + envios_correo) con hora de Colombia (UTC-5) vía nucleo.fmt_fh().
 """
+from datetime import timedelta
 import re
 import smtplib
 import ssl
@@ -644,7 +645,33 @@ def panel_destinatarios(usuario="", rol=""):
                 with st.spinner(f"Generando y enviando reporte semanal de {nom_res}…"):
                     try:
                         cli_info = st.session_state.get("_cli") or {"Nombre": "Geriatría OS"}
-                        pdf_rep = D.pdf_semanal(cli_info, sel_r)
+                        hasta = n.hoy()
+                        desde = hasta - timedelta(days=6)
+                        rango = lambda s_, col: s_[(s_[col].str[:10] >= desde.isoformat()) & (s_[col].str[:10] <= hasta.isoformat())] if (not s_.empty and col in s_.columns) else s_
+                        vit = rango(n.leer("signos_vitales"), "Fecha_Hora")
+                        vit = vit[vit["Cedula"] == sel_r] if not vit.empty else vit
+                        kar = n.leer("kardex_meds")
+                        kar = kar[(kar["Cedula"] == sel_r) & (kar["Estado"] == "Activo")] if not kar.empty else kar
+                        ad = rango(n.leer("admin_meds"), "Fecha_Hora")
+                        ad = ad[ad["Cedula"] == sel_r] if not ad.empty else ad
+                        es = n.leer("escalas")
+                        es = es[es["Cedula"] == sel_r] if not es.empty else es
+                        sa = rango(n.leer("salidas"), "F_Salida")
+                        sa = sa[sa["Cedula"] == sel_r] if not sa.empty else sa
+                        pdf_rep = D.pdf_semanal(
+                            cli_info.get("Nombre", "Geriatría OS"),
+                            fila_r,
+                            vit,
+                            kar,
+                            ad,
+                            es,
+                            sa,
+                            None,
+                            desde,
+                            hasta,
+                            usuario or "Administración",
+                            n.calcular_edad(fila_r.get("Fecha_Nacimiento", "")),
+                        )
                         cfg_s = _cfg_smtp()
                         smtp_s = dict(st.secrets).get("smtp", {})
                         p_dot = chr(46)

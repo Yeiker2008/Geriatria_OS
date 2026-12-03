@@ -263,15 +263,16 @@ def _render_vista_comprador():
 
 
 def _render_mis_ordenes():
-    from datetime import date as _d
+    import re as _re
+    import seguridad as _SEG
     LT, GT = chr(60), chr(62)
     usr = st.session_state.get("vendedor_auth")
     st.markdown("#### 📦 Mis Compras y Seguimiento en Vivo")
     od = MP.leer_tabla_cache("ordenes")
     mis_od = od.iloc[0:0]
-    if usr and not od.empty:
-        mail_u = usr.get("Correo", "").strip().lower()
-        mis_od = od[od["Comprador"].str.lower().str.contains(mail_u, na=False)]
+    mail_u = (usr.get("Correo", "") if usr else "").strip().lower()
+    if usr and mail_u and not od.empty:
+        mis_od = od[od["Comprador"].str.lower().str.contains(_re.escape(mail_u), regex=True, na=False)]
     if not mis_od.empty:
         st.caption(f"Tienes **{len(mis_od)}** compra(s) protegida(s) en tu cuenta:")
         etq_od = {r["ID"]: f"🛍️ Orden {r['ID']} · {r['Vendedor']} ({r['Estado_Pago']})" for r in mis_od.to_dict("records")}
@@ -289,6 +290,33 @@ def _render_mis_ordenes():
         return
 
     o = next(iter(f.to_dict("records")))
+    comp_str = str(o.get("Comprador", ""))
+    es_dueno = bool(mail_u and _re.search(rf"(?:^|[\s(]){_re.escape(mail_u)}(?:$|[\s)])", comp_str.lower()))
+    verificados = st.session_state.setdefault("_vm_ord_verif", set())
+    if not es_dueno and o["ID"] not in verificados:
+        st.info("🔒 Por protección de datos personales, confirma el **teléfono WhatsApp** o **correo** registrado en esta compra para consultar el pedido y descargar su factura.")
+        with st.form(f"verif_ord_{o['ID']}"):
+            dato_ver = st.text_input("Teléfono WhatsApp (mín. 7 dígitos) o correo del comprador")
+            if st.form_submit_button("🔓 Validar y ver pedido", type="primary", use_container_width=True):
+                try:
+                    _SEG.verificar_limite_intentos(f"ord_chk_{o['ID']}", max_intentos=5, bloqueo_seg=300)
+                except PermissionError as pe:
+                    st.error(str(pe))
+                    return
+                val_in = dato_ver.strip().lower()
+                dig_in = "".join(c for c in val_in if c.isdigit())
+                m_wa = _re.search(r"WA:(\d+)", comp_str)
+                wa_ord = m_wa.group(1) if m_wa else ""
+                ok_mail = bool("@" in val_in and _re.search(rf"(?:^|[\s(]){_re.escape(val_in)}(?:$|[\s)])", comp_str.lower()))
+                ok_tel = bool(len(dig_in) >= 7 and wa_ord and (dig_in == wa_ord or wa_ord.endswith(dig_in) or dig_in.endswith(wa_ord[-10:])))
+                if ok_mail or ok_tel:
+                    _SEG.limpiar_intentos(f"ord_chk_{o['ID']}")
+                    verificados.add(o["ID"])
+                    st.rerun()
+                else:
+                    _SEG.registrar_fallo(f"ord_chk_{o['ID']}", max_intentos=5, bloqueo_seg=300)
+                    st.error("❌ El correo o teléfono no coincide con el titular de esta orden.")
+        return
     tot_f = MP.formatear_precio_pais(N._num(o["Total"]), usr.get("Pais", "Colombia") if usr else "Colombia")
     ep, ee = str(o.get("Estado_Pago", "")), str(o.get("Estado_Envio", ""))
 
@@ -417,7 +445,12 @@ def _render_acceso_cuenta():
                             st.error("Correo o contraseña incorrectos.")
 
             elif m_v == "🆕 Crear cuenta":
+                import seguridad as _SEG
                 otp_reg = st.session_state.get("reg_otp_ok")
+                if otp_reg and not _SEG.otp_vigente(otp_reg):
+                    st.session_state.pop("reg_otp_ok", None)
+                    otp_reg = None
+                    st.warning("⏰ Tu código OTP expiró (vigencia de 10 minutos). Solicita uno nuevo.")
                 verif_ok = bool(otp_reg and otp_reg.get("validado"))
                 paso_act = 3 if verif_ok else (2 if otp_reg else 1)
                 st.caption(f"**Progreso:** {'🟢' if paso_act>=1 else '⚪'} 1. Correo  →  {'🟢' if paso_act>=2 else '⚪'} 2. Código OTP  →  {'🟢' if paso_act>=3 else '⚪'} 3. Perfil y Firma")
@@ -431,25 +464,28 @@ def _render_acceso_cuenta():
                             import notificaciones as NT, secrets as _s
                             cod_r = "".join(_s.choice("0123456789") for _ in range(6))
                             if NT.enviar_correo(U.cfg(), mail_pre.strip().lower(), "Código de verificación · VitalMarket", f"Tu código de 6 dígitos es: {cod_r}", html=NT.html_codigo_otp("", cod_r, "verificar tu correo y crear tu cuenta")):
-                                st.session_state["reg_otp_ok"] = {"mail": mail_pre.strip().lower(), "cod": cod_r, "validado": False}
+                                st.session_state["reg_otp_ok"] = _SEG.crear_otp_payload(cod_r, ttl_seg=_SEG.OTP_TTL_SEG, mail=mail_pre.strip().lower())
                                 st.rerun()
                             else:
                                 st.error("❌ No se pudo enviar el correo.")
                     return
 
                 if not verif_ok:
-                    st.info(f"📨 Enviamos un código de 6 dígitos a **{otp_reg['mail']}**")
+                    st.info(f"📨 Enviamos un código de 6 dígitos a **{otp_reg['mail']}** (válido por 10 minutos)")
                     c_in1, c_in2 = st.columns([1.6, 1])
                     with c_in1:
                         cod_ing = _input_otp_6_cuadros("otp_reg")
                     if c_in2.button("✅ Verificar", type="primary", use_container_width=True, key="btn_val_otp2"):
-                        otp_reg["intentos"] = otp_reg.get("intentos", 0) + 1
-                        if otp_reg["intentos"] > 5:
+                        ok_o, est_o = _SEG.verificar_otp_payload(otp_reg, cod_ing, max_intentos=5)
+                        if ok_o:
+                            _SEG.marcar_otp_validado(otp_reg)
+                            st.rerun()
+                        elif est_o == "EXPIRADO":
+                            st.session_state.pop("reg_otp_ok", None)
+                            st.error("⏰ El código expiró. Solicita un nuevo código.")
+                        elif est_o == "BLOQUEADO":
                             st.session_state.pop("reg_otp_ok", None)
                             st.error("🔒 Demasiados intentos fallidos. Solicita un nuevo código.")
-                        elif cod_ing.strip() == otp_reg["cod"]:
-                            st.session_state["reg_otp_ok"]["validado"] = True
-                            st.rerun()
                         else:
                             st.error("❌ Código incorrecto.")
                     if st.button("Cambiar correo", key="btn_chg_mail"):
@@ -576,19 +612,27 @@ def _render_acceso_cuenta():
                                 st.success("📨 ¡Código enviado! Revisa tu bandeja.")
                         else:
                             st.error(f"❌ {msg_err}")
+                import seguridad as _SEG
                 otp_d = st.session_state.get("mk_otp_data")
+                if otp_d and not _SEG.otp_vigente(otp_d):
+                    st.session_state.pop("mk_otp_data", None)
+                    otp_d = None
+                    st.warning("⏰ El código OTP expiró (10 minutos). Solicita uno nuevo.")
                 if otp_d:
                     with st.form("form_otp_reset"):
-                        st.caption("Ingresa el código de 6 dígitos enviado a tu correo:")
+                        st.caption("Ingresa el código de 6 dígitos enviado a tu correo (válido por 10 min):")
                         c_in = _input_otp_6_cuadros("otp_rst")
                         np1 = st.text_input("Nueva contraseña", type="password")
                         np2 = st.text_input("Repite contraseña", type="password")
                         if st.form_submit_button("Restablecer contraseña", type="primary", use_container_width=True):
-                            otp_d["intentos"] = otp_d.get("intentos", 0) + 1
-                            if otp_d["intentos"] > 5:
+                            ok_o, est_o = _SEG.verificar_otp_payload(otp_d, c_in, max_intentos=5)
+                            if est_o == "EXPIRADO":
+                                st.session_state.pop("mk_otp_data", None)
+                                st.error("⏰ El código expiró. Solicita un código nuevo.")
+                            elif est_o == "BLOQUEADO":
                                 st.session_state.pop("mk_otp_data", None)
                                 st.error("🔒 Demasiados intentos fallidos. Solicita un código nuevo.")
-                            elif c_in.strip() == otp_d["codigo"] and len(np1) >= 6 and np1 == np2:
+                            elif ok_o and len(np1) >= 6 and np1 == np2:
                                 try:
                                     MP.restablecer_password_vendedor(otp_d["id_vendedor"], np1)
                                     st.session_state.pop("mk_otp_data", None)

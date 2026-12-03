@@ -235,7 +235,7 @@ def _fila_dosis(d, puede_dar, alergias):
     ind = f"<div class='det'>📌 {h(d['Indicaciones'])}</div>" if d["Indicaciones"].strip() else ""
     izq, der = st.columns([5, 2.3])
     izq.markdown(U.bloque(f"""<div class='dosis {cls}'><div style='display:flex;gap:18px;align-items:center'>
-        <div class='hora'>{d['Hora']}</div><div><div class='med'>💊 {h(d['Medicamento'])} · {h(d['Dosis'])} · {h(d['Via'])}</div>
+        <div class='hora'>{h(d['Hora'])}</div><div><div class='med'>💊 {h(d['Medicamento'])} · {h(d['Dosis'])} · {h(d['Via'])}</div>
         <div class='det'>👤 {h(d['Residente'])} · Hab. {h(d['Habitacion'] or '—')}</div>{ind}<div>{estado}{al_chip}</div></div></div></div>"""),
                  unsafe_allow_html=True)
     if d["Estado"] in ("Dado", "No dado") or not puede_dar:
@@ -498,7 +498,12 @@ def pagina_kardex():
                     b_col = "#DC2626" if niv == "crit" else ("#D97706" if niv == "warn" else "#059669")
                     bg_pill = "#FEF2F2" if niv == "crit" else ("#FFFBEB" if niv == "warn" else "#ECFDF5")
                     dias_txt = f"{info_s['Dias']:g} d" if info_s.get("Dias") is not None else "—"
-                    stock_badge = f"<span style='background:{bg_pill};color:{b_col};padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:800'>{'🔴' if niv=='crit' else ('🟡' if niv=='warn' else '🟢')} Stock: {info_s['Stock']:g} ({dias_txt})</span>"
+                    stock_txt = f"{info_s['Stock']:g}"
+                    ico_s = "🔴" if niv == "crit" else ("🟡" if niv == "warn" else "🟢")
+                    stock_badge = (
+                        f"<span style='background:{bg_pill};color:{b_col};padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:800'>"
+                        f"{ico_s} Stock: {h(stock_txt)} ({h(dias_txt)})</span>"
+                    )
                 else:
                     b_col = "#64748B"
                     stock_badge = "<span style='background:#F1F5F9;color:#475569;padding:3px 9px;border-radius:999px;font-size:.76rem;font-weight:700'>⚪ Sin entrada en caja</span>"
@@ -506,9 +511,9 @@ def pagina_kardex():
                     st.markdown(
                         f"<div style='background:#FFFFFF;border:1px solid #E2E8F0;border-left:5px solid {b_col};border-radius:12px;padding:11px 14px;margin-bottom:10px;box-shadow:0 2px 6px rgba(15,23,42,.04)'>"
                         f"<div style='display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px'>"
-                        f"<b style='font-size:1rem;color:#0B1F3A'>💊 {med_nom} · {m_row['Dosis']}</b>{stock_badge}</div>"
-                        f"<div style='font-size:.84rem;color:#334155;margin-bottom:3px'><b>Vía:</b> {m_row['Via']} · <b>Frecuencia:</b> {m_row['Frecuencia']} · <b>Horarios:</b> <code>{m_row['Horarios']}</code></div>"
-                        f"<div style='font-size:.8rem;color:#64748B'><b>Indicaciones:</b> {m_row.get('Indicaciones') or 'Sin observaciones'} · <i>Prescrito: {m_row.get('Prescrito_Por') or '—'}</i></div>"
+                        f"<b style='font-size:1rem;color:#0B1F3A'>💊 {h(med_nom)} · {h(m_row['Dosis'])}</b>{stock_badge}</div>"
+                        f"<div style='font-size:.84rem;color:#334155;margin-bottom:3px'><b>Vía:</b> {h(m_row['Via'])} · <b>Frecuencia:</b> {h(m_row['Frecuencia'])} · <b>Horarios:</b> <code>{h(m_row['Horarios'])}</code></div>"
+                        f"<div style='font-size:.8rem;color:#64748B'><b>Indicaciones:</b> {h(m_row.get('Indicaciones') or 'Sin observaciones')} · <i>Prescrito: {h(m_row.get('Prescrito_Por') or '—')}</i></div>"
                         f"</div>",
                         unsafe_allow_html=True,
                     )
@@ -516,12 +521,7 @@ def pagina_kardex():
                         from urllib.parse import quote as _q
                         _h_nom = str(st.session_state.get("marca_hogar") or "Hogar Geriatrico")
                         _u_vm = "https://" + f"geriatriaos-market.streamlit.app/?sec=parati&q={_q(med_nom)}&hogar={_q(_h_nom)}&res={_q(r['Nombre'])}"
-                        st.markdown(f"<a href='{_u_vm}' target='_blank' style='font-size:.8rem;font-weight:700;color:#0D9488'>🛒 Reponer {med_nom} en VitalMarket (envío al hogar) →</a>", unsafe_allow_html=True)
-                    if info_s and info_s.get("Nivel") in ("crit", "warn"):
-                        from urllib.parse import quote as _q
-                        _h_nom = str(st.session_state.get("marca_hogar") or "Hogar Geriatrico")
-                        _u_vm = "https://" + f"geriatriaos-market.streamlit.app/?sec=parati&q={_q(med_nom)}&hogar={_q(_h_nom)}&res={_q(r['Nombre'])}"
-                        st.markdown(f"<a href='{_u_vm}' target='_blank' style='font-size:.8rem;font-weight:700;color:#0D9488'>🛒 Reponer {med_nom} en VitalMarket (envío al hogar) →</a>", unsafe_allow_html=True)
+                        st.markdown(f"<a href='{h(_u_vm)}' target='_blank' style='font-size:.8rem;font-weight:700;color:#0D9488'>🛒 Reponer {h(med_nom)} en VitalMarket (envío al hogar) →</a>", unsafe_allow_html=True)
         with st.expander("📦 Registrar entrada de medicinas a caja (llegada de farmacia / familia)", expanded=stk.empty and not act.empty):
             st.markdown("##### 📦 Medicinas guardadas de este residente")
             if stk.empty:
@@ -701,7 +701,7 @@ def pagina_pertenencias():
                     if datos:
                         st.image(datos, width=150)
                     else:
-                        st.markdown(f"<div style='font-size:3rem;text-align:center'>{x['Tipo'][:2]}</div>", unsafe_allow_html=True)
+                        st.markdown(f"<div style='font-size:3rem;text-align:center'>{h(x['Tipo'][:2])}</div>", unsafe_allow_html=True)
                 with c2:
                     st.markdown(U.bloque(f"<div style='font-weight:800;font-size:1.05rem'>{h(x['Tipo'])} · x{h(x['Cantidad'])}</div>"
                                          f"<div>{h(x['Descripcion'])}</div><div style='color:#55657C;font-size:.85rem'>Registró {h(x['Autor'])} · {h(x['Fecha_Hora'][:16])}</div>"

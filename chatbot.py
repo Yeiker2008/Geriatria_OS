@@ -145,13 +145,7 @@ def _historial_limpio(hist):
 
 def _llamar_gemini_api(mod, payload, key):
     url = _url_gemini(f"models/{mod}:generateContent")
-    # Intento 1: header x-goog-api-key
-    r = requests.post(url, headers={"x-goog-api-key": key, "Content-Type": "application/json"}, json=payload, timeout=TIMEOUT)
-    if r.status_code == 200:
-        return r
-    # Intento 2: query param ?key=
-    r2 = requests.post(f"{url}?key={key}", headers={"Content-Type": "application/json"}, json=payload, timeout=TIMEOUT)
-    return r2 if r2.status_code == 200 else r
+    return requests.post(url, headers={"x-goog-api-key": key, "Content-Type": "application/json"}, json=payload, timeout=TIMEOUT)
 
 
 def _gemini(historial, system):

@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """seguridad.py · Escudo integral de 10 capas para Geriatría OS, VitalMarket y Vínculo Familiar."""
 import hashlib
+import hmac
 from html import escape
 import re
+import secrets as _sec
 import time
 import streamlit as st
 
@@ -73,3 +75,52 @@ def filtrar_salida_ia(texto):
         if re.search(pat, t):
             return "🛡️ Respuesta bloqueada por políticas de seguridad y protección de credenciales."
     return t
+
+
+OTP_TTL_SEG = 600  # 10 minutos de vigencia real para códigos OTP
+
+
+def crear_otp_payload(codigo, ttl_seg=OTP_TTL_SEG, **extra):
+    """Genera un payload OTP con sal, hash SHA-256 y expiración real (TTL)."""
+    sal = _sec.token_hex(16)
+    cod_limpio = str(codigo or "").strip()
+    cod_hash = hashlib.sha256(f"{sal}:{cod_limpio}".encode("utf-8")).hexdigest()
+    payload = {
+        "sal": sal,
+        "cod_hash": cod_hash,
+        "expira_en": time.time() + int(ttl_seg),
+        "intentos": 0,
+        "validado": False,
+    }
+    payload.update(extra)
+    return payload
+
+
+def otp_vigente(payload):
+    """True si el payload OTP existe y no ha superado su fecha de expiración."""
+    return bool(payload) and time.time() <= float(payload.get("expira_en", 0))
+
+
+def verificar_otp_payload(payload, codigo_ingresado, max_intentos=5):
+    """Valida un código OTP contra su hash y TTL. Devuelve (ok, estado) donde estado es '', 'EXPIRADO', 'BLOQUEADO' o 'INCORRECTO'."""
+    if not payload:
+        return False, "EXPIRADO"
+    if not otp_vigente(payload):
+        return False, "EXPIRADO"
+    payload["intentos"] = int(payload.get("intentos", 0)) + 1
+    if payload["intentos"] > max_intentos:
+        return False, "BLOQUEADO"
+    sal = str(payload.get("sal", ""))
+    esperado = str(payload.get("cod_hash", ""))
+    ingresado_hash = hashlib.sha256(f"{sal}:{str(codigo_ingresado or '').strip()}".encode("utf-8")).hexdigest()
+    if hmac.compare_digest(ingresado_hash, esperado):
+        return True, ""
+    return False, "INCORRECTO"
+
+
+def marcar_otp_validado(payload, extension_seg=1800):
+    """Marca un OTP como validado y extiende la ventana para completar el formulario asociado."""
+    payload["validado"] = True
+    payload["ok"] = True
+    payload["expira_en"] = time.time() + int(extension_seg)
+    return payload
