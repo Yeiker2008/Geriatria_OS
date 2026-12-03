@@ -889,6 +889,7 @@ def render_marketplace_publico():
         st.info(f"🏥 **Reposición para {_eh['hogar']}** · Residente: **{_eh['res']}** · Entrega directa: `{_eh['dir'] or _eh['ciudad']}`")
     if st.session_state.get("vm_modo") == "cuenta" and not usr:
         sec_q = "cuenta"
+        st.session_state["vm_sec_act"] = "cuenta"
         st.session_state.pop("vm_modo", None)
 
     tabs_top = [("parati", "✨ Para ti"), ("compras", "📦 Mis Compras"), ("tienda", "🏪 Mi Tienda"), ("soporte", "📞 Soporte")]
