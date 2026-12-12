@@ -542,7 +542,7 @@ def pagina_soapie():
 
 {ad.get('Contenido')}
 
-`Sello: {ad.get('Sello_Adendum')} ({'OK' if sello_ok_ad else 'REVISAR'})`"""")
+`Sello: {ad.get('Sello_Adendum')} ({'OK' if sello_ok_ad else 'REVISAR'})`""")
                 with st.expander("➕ Agregar adendum aclaratorio / ampliación (no modifica la nota original)"):
                     mot_ad = st.text_input("Motivo del adendum", key=f"ad_mot_{ced}_{id_nota}", placeholder="Ej: Precisión de dosis o evolución posterior")
                     txt_ad = st.text_area("Contenido del adendum", key=f"ad_txt_{ced}_{id_nota}", height=90, placeholder="Escriba la aclaración o ampliación con fecha/hora actual...")

@@ -434,10 +434,10 @@ def pagina_portal_admin():
             if nuevo:
                 st.success("Entregue estos datos a la familia. La clave solo se muestra ahora.")
                 cod = (N.buscar_cliente(N.tenant_actual()) or {}).get("Codigo", N.tenant_actual())
-                st.code(f"Portal de familias · Geriatría OS
+                st.code(ff"""""Portal de familias · Geriatría OS
 Código del geriátrico: {cod}
 Usuario: {nuevo[0]}
-Clave: {nuevo[1]}", language="text")
+Clave: {nuevo[1]}", language="text""""")
             ac = N.leer("acceso_familia")
             if not ac.empty:
                 U.tabla(ac.drop(columns=["Password"]))
@@ -677,10 +677,10 @@ def pagina_paquetes():
     for p in pq.to_dict("records"):
         with st.expander(f"📦 {p['Nombre']} · {N.cop(N._num(p['Precio']))} · {p['Frecuencia']}"):
             st.write(p["Descripcion"])
-            st.markdown("**Incluye:**
+            st.markdown("""**Incluye:**
 " + "
-".join(f"- {l.split('|')[0].strip()}" for l in str(p["Actividades"]).splitlines()))
-            cod = st.text_input("Código de referido (opcional)", key=f"pq_c_{p['ID']}")
+".join(f"- {l.split('|')[0].strip()}" for l in str(p["Actividades"""]).splitlines()))
+            cod = st.text_input("Código de referido (opcional)", key=f"pq_c_{p['ID']}""""")
             if st.button("Solicitar este paquete", key=f"pq_b_{p['ID']}", type="primary", **KW):
                 try:
                     cid, final = X.solicitar_paquete(p["ID"], tid, cod)
@@ -727,9 +727,9 @@ def pagina_paquetes_owner():
             fre = c.selectbox("Frecuencia", ["Diaria", "Semanal", "Mensual"], key=f"pq_f_{v}")
             des = st.text_area("Descripción", key=f"pq_d_{v}")
             acts = st.text_area("Actividades (una por línea: Título | Descripción | Turno)",
-                                placeholder="Estimulación cognitiva | Juegos de memoria 30 min | Mañana
+                                placeholder="""Estimulación cognitiva | Juegos de memoria 30 min | Mañana
 Caminata asistida | Paseo por el jardín | Tarde",
-                                key=f"pq_a_{v}")
+                                key=f"pq_a_{v}""")
             if st.form_submit_button("CREAR PAQUETE", type="primary", **KW):
                 try:
                     X.crear_paquete(nom, des, pre, fre, acts)
