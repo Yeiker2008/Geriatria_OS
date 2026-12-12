@@ -880,11 +880,11 @@ def _render_banner_inferior_vitalmarket():
     cols = st.columns(len(ads))
     for col, ad in zip(cols, ads):
         with col:
-            st.info(f"**{ad['titulo']}**
+            st.info(f"""**{ad['titulo']}**
 
 {ad['descripcion']}
 
-*{ad['etiqueta']} · {ad['cta']}*")
+*{ad['etiqueta']} · {ad['cta']}*""")
 
 
 def render_marketplace_publico():
