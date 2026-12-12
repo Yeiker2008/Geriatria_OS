@@ -867,6 +867,22 @@ def _render_estudio_vendedor():
                         st.image(raw_liq, width=320)
 
 
+
+
+def _render_banner_inferior_vitalmarket():
+    try:
+        import nucleo_extra as _X
+        ads = _X.obtener_banners_ads_internos('vitalmarket')
+    except Exception:
+        return
+    st.markdown('---')
+    st.caption('Espacios destacados · VitalMarket & Geriatría OS')
+    cols = st.columns(len(ads))
+    for col, ad in zip(cols, ads):
+        with col:
+            st.info(f"**{ad['titulo']}**\n\n{ad['descripcion']}\n\n*{ad['etiqueta']} · {ad['cta']}*")
+
+
 def render_marketplace_publico():
     _inyectar_tema_vitalmarket()
     LT, GT = chr(60), chr(62)

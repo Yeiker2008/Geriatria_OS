@@ -26,6 +26,7 @@ from ui import KW, chip, h  # noqa: E402
 
 MIN_INACTIVIDAD = 20     # minutos sin tocar nada → se cierra la sesión
 MIN_INACTIVIDAD_OWNER = 10
+MIN_INACTIVIDAD_REDACCION = 90  # gracia extendida mientras haya nota clinica en redaccion/borrador
 HORAS_MAX_SESION = 12
 
 for _k, _v in {"auth": False, "usuario": "", "rol": "", "alias": "", "reg": "", "pagina": "Hub", "tenant": "",
@@ -75,7 +76,7 @@ _instalar_registro_de_clics()
 def _cerrar_sesion(aviso=None):
     st.session_state.update(auth=False, usuario="", rol="", alias="", reg="", tenant="", forzar_clave=False, pagina="Hub", ultima=0.0,
                             menu_abierto=False)
-    for k in ("nota_inicio", "_cli", "res_sel", "nuevo_cliente"):
+    for k in ("nota_inicio", "nota_borrador_soapie", "nota_bloqueo_soapie", "_cli", "res_sel", "nuevo_cliente"):
         st.session_state.pop(k, None)
     if aviso:
         st.session_state["_aviso_login"] = aviso
@@ -214,7 +215,14 @@ if not st.session_state.auth:
 # SESIÓN ACTIVA: tiempo de inactividad y servicio vigente en CADA recarga
 # ══════════════════════════════════════════════════════════════
 ES_OWNER = st.session_state.rol == "Propietario"
-_limite = (MIN_INACTIVIDAD_OWNER if ES_OWNER else MIN_INACTIVIDAD) * 60
+_borradores = st.session_state.get("nota_borrador_soapie") or {}
+_inicios_n = st.session_state.get("nota_inicio") or {}
+_redaccion_activa = (not ES_OWNER) and (bool(_inicios_n) or any(
+    any(str(v).strip() for v in (b or {}).values() if isinstance(v, str))
+    for b in _borradores.values()
+))
+_min_efectivo = MIN_INACTIVIDAD_REDACCION if _redaccion_activa else (MIN_INACTIVIDAD_OWNER if ES_OWNER else MIN_INACTIVIDAD)
+_limite = _min_efectivo * 60
 _ahora = time.time()
 if (_ahora - st.session_state.ultima > _limite) or (_ahora - st.session_state.inicio > HORAS_MAX_SESION * 3600):
     try:
@@ -357,6 +365,7 @@ El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exc
                     st.session_state.reg = reg_prof.strip()
                 N.log(u_act, "FIRMA_TERMINOS", f"V4.1 · {nom_real.strip()} · CC {cedula_f.strip()} · IP {ip_cli} · {sello}", tipo="SEGURIDAD")
                 st.session_state.forzar_terminos = False
+                st.session_state.forzar_optin_correo = True
                 st.rerun()
         if st.button("Cancelar y salir", key="rechazar_terminos", **KW):
             _cerrar_sesion("Debe aceptar los Términos y Condiciones para utilizar Geriatría OS.")
@@ -366,8 +375,51 @@ if st.session_state.forzar_clave and not ES_OWNER:
     pantalla_cambio_clave()
     st.stop()
 
+def pantalla_optin_post_tyc():
+    import nucleo_extra as X
+    U.inyectar_css("Admin")
+    S.inyectar_tema()
+    _, c, _ = st.columns([1, 1.2, 1])
+    u_act = st.session_state.get("usuario", "")
+    rol_act = st.session_state.get("rol", "") or "Usuario"
+    alias_act = st.session_state.get("alias", "") or u_act
+    ciudad_act = str((st.session_state.get("_cli") or {}).get("Ciudad", "") or "")
+    with c:
+        st.markdown("<div class='login-logo'>✉️</div><h2 style='text-align:center'>Preferencias de correo · VitalMarket & Geriatría OS</h2>"
+                    "<p class='login-sub'>Justo después de aceptar los Términos y Condiciones, indícanos si deseas recibir correos.</p>", unsafe_allow_html=True)
+        st.info("Podrás recibir oportunidades de turnos y citas, novedades de la plataforma, ofertas, alertas y comunicaciones de VitalMarket / Geriatría OS.")
+        correo_in = st.text_input("Correo electrónico para comunicaciones", key="optin_mail_input", placeholder="tu.correo@ejemplo.com")
+        zona_in = st.text_input("Localidad / zona o municipio (opcional)", key="optin_zona_input", placeholder="Ej: Puente Aranda, Suba o municipio")
+        col_a, col_r = st.columns(2)
+        acepta = col_a.button("✅ Sí, deseo recibir correos", type="primary", key="btn_optin_si", **KW)
+        rechaza = col_r.button("No, gracias por ahora", key="btn_optin_no", **KW)
+        if acepta or rechaza:
+            try:
+                X.registrar_optin_correo(
+                    correo=correo_in,
+                    aceptado=bool(acepta),
+                    usuario=u_act,
+                    nombre=alias_act,
+                    rol=rol_act,
+                    ciudad=ciudad_act,
+                    zona=zona_in,
+                    origen="post_tyc",
+                )
+                st.session_state.forzar_optin_correo = False
+                U.flash("ok", "Preferencia de correo guardada correctamente.")
+                st.rerun()
+            except ValueError as e_val:
+                st.error(str(e_val))
+            except Exception as e_err:
+                st.error(f"No se pudo guardar su preferencia de correo: {e_err}")
+
+
 if st.session_state.get("forzar_terminos", False) and not ES_OWNER:
     pantalla_consentimiento_datos()
+    st.stop()
+
+if st.session_state.get("forzar_optin_correo", False) and not ES_OWNER:
+    pantalla_optin_post_tyc()
     st.stop()
 
 # ══════════════════════════════════════════════════════════════

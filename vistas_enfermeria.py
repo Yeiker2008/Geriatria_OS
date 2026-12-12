@@ -379,92 +379,176 @@ def pagina_vitales():
 
 
 # ══════════════════════════════════════════════════════════════
-# NOTAS SOAPIE (con hora de inicio y de fin, inalterables)
+# NOTAS SOAPIE (con hora de inicio y de fin, inalterables + adendum)
 # ══════════════════════════════════════════════════════════════
+def _limpiar_borrador_soapie(ced):
+    st.session_state.setdefault("nota_borrador_soapie", {}).pop(ced, None)
+    st.session_state.setdefault("nota_bloqueo_soapie", {}).pop(ced, None)
+
+
+def _sincronizar_borrador_soapie(ced, v, turno, s, o, a, p, i, e):
+    borr = st.session_state.setdefault("nota_borrador_soapie", {})
+    actual = dict(borr.get(ced) or {})
+    nuevo = {
+        "ver": v, "turno": turno, "s": s, "o": o, "a": a, "p": p, "i": i, "e": e,
+        "actualizado": N.fmt_fh(),
+    }
+    campos = ("turno", "s", "o", "a", "p", "i", "e")
+    if any(str(nuevo.get(k, "")).strip() != str(actual.get(k, "")).strip() for k in campos) or ced not in borr:
+        borr[ced] = nuevo
+
+
 def pagina_soapie():
-    U.banner(SEC, "Notas de enfermería", "Se escribe una sola vez: queda firmada con hora de inicio y de fin. No se puede borrar ni cambiar.")
+    U.banner(
+        SEC,
+        "Notas de enfermería",
+        "Una vez firmada y sellada, la nota original es inmutable. Cualquier corrección o ampliación queda como adendum trazable."
+    )
     ced = U.selector_residente("soap", solo_activos=False)
     if not ced:
         return
     r = U.ficha(ced)
-    t1, t2 = st.tabs(["✍️ Hacer nota", "📚 Notas anteriores"])
+    t1, t2 = st.tabs(["✍️ Hacer nota", "📚 Notas anteriores y adendums"])
     inicios = st.session_state.setdefault("nota_inicio", {})
+    borradores = st.session_state.setdefault("nota_borrador_soapie", {})
+    bloqueos = st.session_state.setdefault("nota_bloqueo_soapie", {})
+
     with t1:
         if r["Estado"] == "Egresado":
             st.warning("Este residente está egresado; no se pueden agregar notas nuevas.")
         elif ced not in inicios:
-            U.ayuda(["Toque **📝 HACER NOTA**: el sistema anota la hora exacta en que empieza a escribir.",
-                     "Llene los cuadros con datos claros: qué dijo, qué vio, qué hizo.",
-                     "Marque la casilla de confirmación y toque **FIRMAR**. La hora de fin se guarda sola."])
-            st.markdown("Para escribir una nota primero debe iniciarla. Así queda registrada la hora real en que empezó, como lo exige la norma.")
+            U.ayuda([
+                "Toque **📝 HACER NOTA**: registra la hora exacta de inicio y extiende el tiempo de gracia al redactar.",
+                "Su borrador se guarda en sesión ante recargas o cortes breves, sin contar como nota oficial hasta sellarse.",
+                "Al tocar **FIRMAR Y SELLAR**, se bloquea el doble envío, se sella la nota y se registra la hora de fin."
+            ])
+            st.markdown("Para escribir una nota primero debe iniciarla. Así queda registrada la hora real en que empezó.")
             if st.button("📝 HACER NOTA", type="primary", key=f"ini_nota_{ced}", **KW):
                 inicios[ced] = N.fmt_fh()
+                borradores.setdefault(ced, {})
                 N.log(st.session_state.usuario, "INICIA_NOTA", f"{ced} · {inicios[ced]}")
                 st.rerun()
         else:
-            U.aviso(f"🕒 Nota iniciada el {inicios[ced][:10]} a las {inicios[ced][11:]}. Termínela y fírmela.", "info")
+            b_prev = dict(borradores.get(ced) or {})
+            if b_prev.get("actualizado"):
+                U.aviso(
+                    f"🕒 Nota iniciada {inicios[ced]} · Borrador en sesión ({b_prev['actualizado']}) [no oficial hasta firmar].",
+                    "info"
+                )
+            else:
+                U.aviso(f"🕒 Nota iniciada el {inicios[ced][:10]} a las {inicios[ced][11:]}. Termínela y fírmela.", "info")
+
+            if bloqueos.get(ced):
+                st.warning("🔒 Esta nota está siendo sellada y guardada. Espere un instante para evitar duplicados.")
+
             v = U.ver("soap")
-            with st.form(f"form_soap_{v}"):
-                turno = st.selectbox("Turno", N.TURNOS, index=N.TURNOS.index(N.turno_de()), key=f"so_t_{ced}_{v}")
-                s = st.text_area("S · Subjetivo — Lo que dice o siente el residente o su familia", key=f"so_s_{ced}_{v}", height=90,
-                                 placeholder="Ej: «Refiere dolor en rodilla derecha desde anoche, 6 de 10; no durmió bien».")
-                o = st.text_area("O · Objetivo — Lo que usted ve, mide y examina", key=f"so_o_{ced}_{v}", height=90,
-                                 placeholder="Ej: Rodilla derecha inflamada, sin enrojecimiento. TA 130/80, pulso 78, temp 36.6 °C. Camina con bastón.")
-                a = st.text_area("A · Análisis — Su conclusión como enfermero/a", key=f"so_a_{ced}_{v}", height=80,
-                                 placeholder="Ej: Dolor osteoarticular que limita la marcha, riesgo de caída.")
-                p = st.text_area("P · Plan — Qué se va a hacer", key=f"so_p_{ced}_{v}", height=80,
-                                 placeholder="Ej: Vigilar la marcha, aplicar compresa tibia, avisar al médico si el dolor sube.")
-                i = st.text_area("I · Intervención — Lo que YA se hizo", key=f"so_i_{ced}_{v}", height=90,
-                                 placeholder="Ej: A las 08:10 se aplicó compresa tibia 15 min y se dio el analgésico formulado.")
-                e = st.text_area("E · Evaluación — Cómo respondió", key=f"so_e_{ced}_{v}", height=80,
-                                 placeholder="Ej: A las 09:00 refiere dolor 3 de 10, descansa tranquilo.")
-                conf = st.checkbox("Confirmo que leí mi nota. Entiendo que al firmar NO se podrá cambiar ni borrar.", key=f"so_c_{ced}_{v}")
-                b1, b2 = st.columns([3, 1])
-                firmar = b1.form_submit_button("🔏 FIRMAR Y GUARDAR NOTA", type="primary", **KW)
-                cancelar = b2.form_submit_button("Cancelar nota", **KW)
+            turno_def = b_prev.get("turno") if b_prev.get("turno") in N.TURNOS else N.turno_de()
+            with st.form(f"form_soap_{ced}_{v}"):
+                turno = st.selectbox("Turno", N.TURNOS, index=N.TURNOS.index(turno_def), key=f"so_t_{ced}_{v}")
+                s = st.text_area("S · Subjetivo — Lo que dice o siente el residente o su familia", value=b_prev.get("s", ""), key=f"so_s_{ced}_{v}", height=90)
+                o = st.text_area("O · Objetivo — Lo que usted ve, mide y examina", value=b_prev.get("o", ""), key=f"so_o_{ced}_{v}", height=90)
+                a = st.text_area("A · Análisis — Su conclusión clínica", value=b_prev.get("a", ""), key=f"so_a_{ced}_{v}", height=80)
+                p = st.text_area("P · Plan — Qué se va a hacer", value=b_prev.get("p", ""), key=f"so_p_{ced}_{v}", height=80)
+                i = st.text_area("I · Intervención — Lo que YA se hizo", value=b_prev.get("i", ""), key=f"so_i_{ced}_{v}", height=90)
+                e = st.text_area("E · Evaluación — Cómo respondió", value=b_prev.get("e", ""), key=f"so_e_{ced}_{v}", height=80)
+                conf = st.checkbox("Confirmo que leí mi nota. Entiendo que al firmar queda sellada e inmutable (sin edición ni borrado).", key=f"so_c_{ced}_{v}")
+                b1, b2, b3 = st.columns([2.2, 1.3, 1.1])
+                guardar_borr = b1.form_submit_button("💾 Guardar borrador", **KW)
+                firmar = b2.form_submit_button("🔏 FIRMAR Y SELLAR", type="primary", **KW)
+                cancelar = b3.form_submit_button("Cancelar", **KW)
+
+            _sincronizar_borrador_soapie(ced, v, turno, s, o, a, p, i, e)
+
+            if guardar_borr:
+                _sincronizar_borrador_soapie(ced, v, turno, s, o, a, p, i, e)
+                N.log(st.session_state.usuario, "BORRADOR_SOAPIE", f"{ced} · borrador temporal actualizado")
+                U.flash("ok", "💾 Borrador temporal guardado en sesión (aún no es nota clínica oficial).")
+                st.rerun()
+
             if cancelar:
                 N.log(st.session_state.usuario, "CANCELA_NOTA", f"{ced} · iniciada {inicios.get(ced)}")
                 inicios.pop(ced, None)
+                _limpiar_borrador_soapie(ced)
                 U.nueva_version("soap")
                 st.rerun()
+
             if firmar:
+                if bloqueos.get(ced):
+                    st.warning("Ya hay un proceso de sellado en curso para esta nota. Espere unos segundos.")
+                    return
+                _sincronizar_borrador_soapie(ced, v, turno, s, o, a, p, i, e)
                 cortos = [n for n, t in (("Subjetivo", s), ("Objetivo", o), ("Intervención", i), ("Evaluación", e)) if len(t.strip()) < 15]
                 if cortos:
-                    st.error("Escriba con más detalle (mínimo una frase completa) en: " + ", ".join(cortos) + ".")
+                    st.error("Escriba con más detalle (mínimo 15 caracteres) en: " + ", ".join(cortos) + ".")
                 elif not conf:
-                    st.error("Marque la casilla de confirmación para poder firmar.")
+                    st.error("Marque la casilla de confirmación para poder firmar y sellar.")
                 else:
-                    fin = N.fmt_fh()
-                    nota = {"ID_Nota": N.nueva_id("SOAPIE"), "Cedula": ced, "Fecha_Hora": fin, "Turno": turno, "Autor": U.firma(),
-                            "Subjetivo": s.strip(), "Objetivo": o.strip(), "Analisis": a.strip(), "Plan": p.strip(),
-                            "Intervencion": i.strip(), "Evaluacion": e.strip(), "Hora_Inicio": inicios[ced]}
-                    nota["Sello"] = N.sello_nota(nota)
-                    N.agregar("notas_soapie", nota)
-                    N.log(st.session_state.usuario, "NOTA_SOAPIE", f"{ced} · {nota['ID_Nota']} · {inicios[ced]} → {fin}")
-                    inicios.pop(ced, None)
-                    U.flash("ok", f"✅ Nota {nota['ID_Nota']} firmada. Inicio {nota['Hora_Inicio'][11:]} · Fin {fin[11:]}.")
-                    U.nueva_version("soap")
-                    st.rerun()
+                    bloqueos[ced] = True
+                    try:
+                        fin = N.fmt_fh()
+                        nota = {
+                            "ID_Nota": N.nueva_id("SOAPIE"), "Cedula": ced, "Fecha_Hora": fin, "Turno": turno,
+                            "Autor": U.firma(), "Subjetivo": s.strip(), "Objetivo": o.strip(), "Analisis": a.strip(),
+                            "Plan": p.strip(), "Intervencion": i.strip(), "Evaluacion": e.strip(), "Hora_Inicio": inicios[ced],
+                        }
+                        nota["Sello"] = N.sello_nota(nota)
+                        N.agregar("notas_soapie", nota)
+                        N.log(st.session_state.usuario, "NOTA_SOAPIE", f"{ced} · {nota['ID_Nota']} · {inicios[ced]} → {fin}")
+                        inicios.pop(ced, None)
+                        _limpiar_borrador_soapie(ced)
+                        U.flash("ok", f"✅ Nota {nota['ID_Nota']} sellada e inmutable. Inicio {nota['Hora_Inicio'][11:]} · Fin {fin[11:]}.")
+                        U.nueva_version("soap")
+                        st.rerun()
+                    except Exception as exc:
+                        bloqueos.pop(ced, None)
+                        N.log(st.session_state.usuario, "ERROR_FIRMA_SOAPIE", f"{ced} · {type(exc).__name__}: {exc}", tipo="ERROR")
+                        st.error(f"No se pudo completar el sellado de la nota. Su borrador sigue seguro en sesión. Detalle: {exc}")
+
     with t2:
         sop = N.leer("notas_soapie")
-        sop = sop[sop["Cedula"] == ced].sort_values("Fecha_Hora", ascending=False)
+        if sop.empty or "Cedula" not in sop.columns:
+            st.caption("Este residente aún no tiene notas.")
+            return
+        sop = sop[sop["Cedula"].astype(str) == str(ced)].sort_values("Fecha_Hora", ascending=False)
         if sop.empty:
             st.caption("Este residente aún no tiene notas.")
             return
-        st.download_button("⬇️ Descargar notas (CSV)", N.csv_seguro(sop.drop(columns=["Cedula"])), file_name=f"soapie_{ced}.csv",
-                           mime="text/csv", key=f"dl_{ced}")
+        try:
+            df_ad = N.leer("notas_soapie_adendums")
+        except Exception:
+            df_ad = None
+        st.download_button("⬇️ Descargar notas (CSV)", N.csv_seguro(sop.drop(columns=["Cedula"], errors="ignore")), file_name=f"soapie_{ced}.csv", mime="text/csv", key=f"dl_{ced}")
         for n in sop.head(30).to_dict("records"):
-            integra = N.sello_nota(n) == n["Sello"]
-            ini = n.get("Hora_Inicio", "")
-            tiempo = f"{ini[11:]} → {n['Fecha_Hora'][11:]}" if ini else n["Fecha_Hora"][11:]
-            with st.expander(f"📝 {n['Fecha_Hora'][:10]} · {tiempo} · {n['Turno'].split(' (')[0]} · {n['Autor']}"):
-                st.markdown(chip("Sello íntegro ✓", "ok") if integra else chip("⚠ El contenido no coincide con el sello", "crit"), unsafe_allow_html=True)
-                for etiqueta, campo in [("S · Subjetivo", "Subjetivo"), ("O · Objetivo", "Objetivo"), ("A · Análisis", "Analisis"),
-                                        ("P · Plan", "Plan"), ("I · Intervención", "Intervencion"), ("E · Evaluación", "Evaluacion")]:
-                    if n[campo].strip():
+            integra = N.sello_nota(n) == str(n.get("Sello", "")).strip()
+            ini = str(n.get("Hora_Inicio", "") or "")
+            fh_fin = str(n.get("Fecha_Hora", "") or "")
+            tiempo = f"{ini[11:]} → {fh_fin[11:]}" if ini else fh_fin[11:]
+            id_nota = str(n.get("ID_Nota", "")).strip()
+            with st.expander(f"📝 {fh_fin[:10]} · {tiempo} · {str(n.get('Turno', '')).split(' (')[0]} · {n.get('Autor', '')}"):
+                st.markdown(chip("Inmutable · Sello íntegro ✓", "ok") if integra else chip("⚠ El contenido no coincide con el sello", "crit"), unsafe_allow_html=True)
+                for etiqueta, campo in [("S · Subjetivo", "Subjetivo"), ("O · Objetivo", "Objetivo"), ("A · Análisis", "Analisis"), ("P · Plan", "Plan"), ("I · Intervención", "Intervencion"), ("E · Evaluación", "Evaluacion")]:
+                    val_c = str(n.get(campo, "") or "")
+                    if val_c.strip():
                         st.markdown(f"**{etiqueta}**")
-                        st.text(n[campo])
-                st.caption(f"ID {n['ID_Nota']} · Inicio {ini or '—'} · Fin {n['Fecha_Hora']} · Sello {n['Sello']}")
+                        st.text(val_c)
+                st.caption(f"ID {id_nota} · Inicio {ini or '—'} · Fin {fh_fin} · Sello {n.get('Sello', '')}")
+                if df_ad is not None and not df_ad.empty and "ID_Nota_Original" in df_ad.columns:
+                    ads_nota = df_ad[df_ad["ID_Nota_Original"].astype(str).str.strip() == id_nota]
+                    if not ads_nota.empty:
+                        st.markdown("**📎 Adendums registrados (trazables):**")
+                        for ad in ads_nota.to_dict("records"):
+                            sello_ok_ad = N.sello_adendum(ad) == str(ad.get("Sello_Adendum", "")).strip()
+                            st.info(f"**{ad.get('ID_Adendum')}** · {ad.get('Fecha_Hora')} · {ad.get('Autor')} ({ad.get('Rol')}) · Motivo: *{ad.get('Motivo')}*\n\n{ad.get('Contenido')}\n\n`Sello: {ad.get('Sello_Adendum')} ({'OK' if sello_ok_ad else 'REVISAR'})`")
+                with st.expander("➕ Agregar adendum aclaratorio / ampliación (no modifica la nota original)"):
+                    mot_ad = st.text_input("Motivo del adendum", key=f"ad_mot_{ced}_{id_nota}", placeholder="Ej: Precisión de dosis o evolución posterior")
+                    txt_ad = st.text_area("Contenido del adendum", key=f"ad_txt_{ced}_{id_nota}", height=90, placeholder="Escriba la aclaración o ampliación con fecha/hora actual...")
+                    if st.button("Guardar adendum sellado", key=f"ad_btn_{ced}_{id_nota}", **KW):
+                        try:
+                            creado = N.registrar_adendum_soapie(id_nota_original=id_nota, cedula=ced, autor=U.firma(), rol=st.session_state.get("rol", ""), motivo=mot_ad, contenido=txt_ad)
+                            U.flash("ok", f"✅ Adendum {creado['ID_Adendum']} sellado y vinculado a {id_nota}.")
+                            st.rerun()
+                        except Exception as exc_ad:
+                            st.error(f"No se pudo guardar el adendum: {exc_ad}")
 
 
 # ══════════════════════════════════════════════════════════════

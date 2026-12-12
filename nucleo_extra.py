@@ -51,6 +51,8 @@ ESQUEMA_EXTRA_TENANT = {
     "fotos": ["ID", "Parte", "Datos"],
     # Marca de la última purga diaria
     "purgas": ["Fecha", "Borradas"],
+    "notas_soapie_adendums": ["ID_Adendum", "ID_Nota_Original", "Cedula", "Fecha_Hora",
+                              "Autor", "Rol", "Motivo", "Contenido", "Sello_Adendum"],
 }
 
 ESQUEMA_EXTRA_CONTROL = {
@@ -80,13 +82,41 @@ ESQUEMA_EXTRA_CONTROL = {
                      "Estado_Pago", "Estado_Servicio", "Liquidado"],
     "referidos": ["ID", "Codigo_Ref", "Dueno", "Referido", "Fecha", "Estado", "Recompensa"],
     "codigos_ref": ["Codigo_Ref", "Dueno", "Tipo_Recompensa", "Valor", "Usos", "Activo"],
+    "optin_correos": ["ID", "Correo", "Usuario", "Nombre", "Rol", "Ciudad", "Zona",
+                      "Origen", "Estado", "Fecha_Hora", "Actualizado_En"],
+    "campanas_correo_log": ["ID_Campana", "Fecha_Hora", "Remitente_Marca", "Asunto",
+                            "Total_Candidatos", "Enviados_OK", "Fallidos", "Detalle", "Actor"],
+    "config_membresias_roles": ["Rol", "Membresia_Ciclo_COP", "Cuota_Por_Cita_COP",
+                                "Dias_Ciclo", "Destaque_Extra_COP", "Actualizado_En"],
+    "cobros_membresia_citas": ["ID_Cobro", "ID_Reserva_O_Cita", "Usuario_O_Pro", "Rol",
+                               "Monto_Bruto_COP", "Descuento_Membresia_COP", "Neto_COP",
+                               "Acumulado_Membresia_COP", "Saldo_Pendiente_COP", "Fecha_Hora"],
+    "solicitudes_auxiliares": ["ID_Solicitud", "Nombre", "Documento", "Rol", "Especialidad",
+                             "Ciudad", "Zona_Localidad", "Es_Ciudad_Grande", "Dias_Disp",
+                             "Franjas_Disp", "Soporte_URL", "Estado_Verificacion",
+                             "Observacion_Verif", "Calificacion_Prom", "Resenas_Count",
+                             "Tasa_Cumplimiento", "Destacado_Activo", "Fecha_Hora"],
+    "destaques_membresias": ["ID_Destaque", "Entidad_Tipo", "Entidad_ID", "Titulo",
+                             "Categoria", "Ciudad", "Zona", "Plan_Nombre", "Monto_COP",
+                             "Inicio_En", "Vence_En", "Estado", "Creado_En"],
+    "tickets_custodia_qr": ["ID_Ticket", "ID_Servicio_O_Cita", "Prestador", "Cliente",
+                            "Fecha_Servicio", "Franja_Horaria", "Modalidad",
+                            "Minutos_Pactados", "Monto_Custodia_COP", "Estado_Custodia",
+                            "QR_Apertura", "QR_Cierre", "Escaneado_Apertura_En",
+                            "Escaneado_Cierre_En", "Minutos_Reales", "Condiciones_OK",
+                            "Motivo_Retencion", "Creado_En"],
+    "intermediacion_hogares": ["ID_Caso", "Codigo_Hogar", "Nombre_Hogar", "Solicitante",
+                               "Parentesco", "Ciudad", "Fecha_Visita", "Estado_Proceso",
+                               "Contacto_Directo_Habilitado", "Ingreso_Confirmado",
+                               "Fecha_Ingreso", "Base_Comision_COP", "Comision_25_Topada_COP",
+                               "Creado_En"],
 }
 
 N.ESQUEMA.update(ESQUEMA_EXTRA_TENANT)
 N.ESQUEMA_CONTROL.update(ESQUEMA_EXTRA_CONTROL)
 # Registros que no deben poder editarse una vez escritos
 # ordenes y reservas_pro NO son protegidas: cambian de estado (pago, envío, guía)
-N.PROTEGIDAS.update({"act_ejecucion", "rondas"})
+N.PROTEGIDAS.update({"act_ejecucion", "rondas", "notas_soapie_adendums"})
 
 # Comisión de la plataforma. Cámbiala aquí (o léela de Secrets).
 COMISION_FIJA_COP = 10_000        # ej: venta de 150.000 -> vendedor 140.000
@@ -787,3 +817,650 @@ TEXTO_CONSENTIMIENTO = (
     "rectificar y suprimir mis datos y revocar esta autorización en cualquier momento escribiendo al hogar, y que "
     "las notas clínicas se conservan por el término que exige la ley."
 )
+
+
+def sello_adendum(ad):
+    import hashlib, hmac
+    campos = ('ID_Adendum', 'ID_Nota_Original', 'Cedula', 'Fecha_Hora', 'Autor', 'Rol', 'Motivo', 'Contenido')
+    base = '|'.join(str(ad.get(k, '')).replace('\r\n', '\n').strip() for k in campos)
+    clave = N._clave_sello() if hasattr(N, '_clave_sello') else b''
+    if clave:
+        return 'H$' + hmac.new(clave, base.encode('utf-8'), hashlib.sha256).hexdigest()[:20].upper()
+    return hashlib.sha256(base.encode('utf-8')).hexdigest()[:20].upper()
+
+
+def registrar_adendum_soapie(id_nota_original, cedula, autor, rol, motivo, contenido):
+    id_orig = str(id_nota_original or '').strip()
+    ced_s = str(cedula or '').strip()
+    mot_s = str(motivo or '').strip()
+    txt_s = str(contenido or '').strip()
+    if not id_orig or not ced_s:
+        raise ValueError('Falta ID de nota original o cedula del residente.')
+    if len(mot_s) < 5:
+        raise ValueError('Indique un motivo claro para el adendum (minimo 5 caracteres).')
+    if len(txt_s) < 10:
+        raise ValueError('El contenido del adendum debe tener al menos 10 caracteres.')
+    df_notas = N.leer('notas_soapie')
+    if df_notas.empty or not (df_notas['ID_Nota'].astype(str).str.strip() == id_orig).any():
+        raise ValueError('No se encontro la nota SOAPIE original sellada.')
+    ad = {
+        'ID_Adendum': N.nueva_id('ADENDUM'),
+        'ID_Nota_Original': id_orig,
+        'Cedula': ced_s,
+        'Fecha_Hora': N.fmt_fh(),
+        'Autor': str(autor or '').strip(),
+        'Rol': str(rol or '').strip(),
+        'Motivo': mot_s,
+        'Contenido': txt_s,
+    }
+    ad['Sello_Adendum'] = sello_adendum(ad)
+    N.agregar('notas_soapie_adendums', ad)
+    N.log(ad['Autor'] or '?', 'ADENDUM_SOAPIE', f"{ced_s} · orig={id_orig} · {ad['ID_Adendum']}")
+    return ad
+
+
+def _es_correo_valido(correo):
+    import re
+    c = str(correo or '').strip().lower()
+    return bool(re.match(r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$', c))
+
+
+def registrar_optin_correo(correo, aceptado, usuario='', nombre='', rol='', ciudad='', zona='', origen='post_tyc'):
+    c = str(correo or '').strip().lower()
+    if not _es_correo_valido(c):
+        raise ValueError('Ingrese un correo electrónico válido.')
+    estado = 'activo' if bool(aceptado) else 'baja'
+    ahora_str = N.fmt_fh()
+    df = N.leer('optin_correos', tid=N.CONTROL)
+    fila = {
+        'ID': N.nueva_id('OPTIN'),
+        'Correo': c,
+        'Usuario': str(usuario or '').strip(),
+        'Nombre': str(nombre or '').strip(),
+        'Rol': str(rol or '').strip() or 'Usuario',
+        'Ciudad': str(ciudad or '').strip(),
+        'Zona': str(zona or '').strip(),
+        'Origen': str(origen or 'post_tyc').strip(),
+        'Estado': estado,
+        'Fecha_Hora': ahora_str,
+        'Actualizado_En': ahora_str,
+    }
+    if df is not None and not df.empty and 'Correo' in df.columns:
+        mask = df['Correo'].astype(str).str.strip().str.lower() == c
+        if mask.any():
+            idx = df.index[mask][0]
+            fila['ID'] = str(df.loc[idx, 'ID']).strip() or fila['ID']
+            fila['Fecha_Hora'] = str(df.loc[idx, 'Fecha_Hora']).strip() or ahora_str
+            for col in fila:
+                if col not in df.columns:
+                    df[col] = ''
+                df.loc[idx, col] = fila[col]
+            _reescribir_tabla('optin_correos', df, tid=N.CONTROL)
+        else:
+            N.agregar('optin_correos', fila, tid=N.CONTROL)
+    else:
+        N.agregar('optin_correos', fila, tid=N.CONTROL)
+    try:
+        N.log_control(fila['Usuario'] or c, 'OPTIN_CORREO', f"{c} · rol={fila['Rol']} · estado={estado} · origen={fila['Origen']}")
+    except Exception:
+        pass
+    return fila
+
+
+def listar_optin_correos(rol='', ciudad='', zona='', estado=''):
+    df = N.leer('optin_correos', tid=N.CONTROL)
+    if df is None or df.empty:
+        return df
+    res = df.copy()
+    if rol and rol != 'Todos' and 'Rol' in res.columns:
+        res = res[res['Rol'].astype(str).str.strip().str.lower() == str(rol).strip().lower()]
+    if ciudad and ciudad.strip() and 'Ciudad' in res.columns:
+        res = res[res['Ciudad'].astype(str).str.lower().str.contains(ciudad.strip().lower(), na=False)]
+    if zona and zona.strip() and 'Zona' in res.columns:
+        res = res[res['Zona'].astype(str).str.lower().str.contains(zona.strip().lower(), na=False)]
+    if estado and estado != 'Todos' and 'Estado' in res.columns:
+        res = res[res['Estado'].astype(str).str.strip().str.lower() == str(estado).strip().lower()]
+    return res
+
+
+def construir_campana_vitalmarket(asunto='', cuerpo_base=''):
+    sub = str(asunto or '').strip() or 'Oportunidades, turnos y servicios activos en VitalMarket · Geriatría OS'
+    cuerpo = str(cuerpo_base or '').strip() or (
+        'Hola,\n\n'
+        'En VitalMarket (ecosistema Geriatría OS) conectamos profesionales de salud y cuidado '
+        '(auxiliares, enfermería, cuidadores, fisioterapeutas, médicos y prestadores) con familias, '
+        'hogares geriátricos y pacientes que buscan atención confiable.\n\n'
+        '• Publica o actualiza tu perfil y disponibilidad de horarios/zonas.\n'
+        '• Toma oportunidades y citas con respaldo y reglas claras de custodia.\n'
+        '• Destaca tu servicio para aparecer en los primeros resultados de tu zona.\n\n'
+        'Ingresa a VitalMarket / Geriatría OS para activar tu presencia hoy mismo.'
+    )
+    return sub, cuerpo
+
+
+def enviar_campana_vitalmarket(secretos, actor, rol='', ciudad='', zona='', asunto='', cuerpo_base='', _sender=None):
+    import notificaciones as NT
+    sub, cuerpo = construir_campana_vitalmarket(asunto, cuerpo_base)
+    df = listar_optin_correos(rol=rol, ciudad=ciudad, zona=zona, estado='activo')
+    if df is None or df.empty:
+        return {'id_campana': '', 'total': 0, 'enviados': 0, 'fallidos': 0, 'errores': []}
+    correos = []
+    vistos = set()
+    for r in df.to_dict('records'):
+        c = str(r.get('Correo', '')).strip().lower()
+        if _es_correo_valido(c) and c not in vistos:
+            vistos.add(c)
+            correos.append(c)
+    sender_fn = _sender if callable(_sender) else (
+        lambda dest, a, b: NT.enviar_correo(secretos, dest, a, b)
+    )
+    enviados = 0
+    fallidos = 0
+    errores = []
+    for dest in correos:
+        try:
+            ok = bool(sender_fn(dest, sub, cuerpo))
+        except Exception as exc:
+            ok = False
+            errores.append(f'{dest}: {type(exc).__name__}:{exc}')
+        if ok:
+            enviados += 1
+        else:
+            fallidos += 1
+            if len(errores) < 25:
+                err_smtp = ''
+                try:
+                    import streamlit as _st
+                    err_smtp = str(_st.session_state.get('_smtp_err', '') or '')
+                except Exception:
+                    err_smtp = ''
+                errores.append(f'{dest}: {err_smtp or "envio_no_confirmado"}')
+    id_camp = N.nueva_id('CAMP_VM')
+    log_fila = {
+        'ID_Campana': id_camp,
+        'Fecha_Hora': N.fmt_fh(),
+        'Remitente_Marca': 'VitalMarket',
+        'Asunto': sub,
+        'Total_Candidatos': len(correos),
+        'Enviados_OK': enviados,
+        'Fallidos': fallidos,
+        'Detalle': ' | '.join(errores[:10]) if errores else 'Lote completado',
+        'Actor': str(actor or 'admin').strip(),
+    }
+    N.agregar('campanas_correo_log', log_fila, tid=N.CONTROL)
+    try:
+        N.log_control(log_fila['Actor'], 'CAMPANA_VITALMARKET', f"{id_camp} · ok={enviados}/{len(correos)} · fallidos={fallidos}")
+    except Exception:
+        pass
+    return {
+        'id_campana': id_camp,
+        'total': len(correos),
+        'enviados': enviados,
+        'fallidos': fallidos,
+        'errores': errores,
+        'asunto': sub,
+        'cuerpo': cuerpo,
+    }
+
+
+MEMBRESIA_DEFECTO_POR_ROL = {
+    'auxiliar': {'membresia_ciclo': 30_000.0, 'cuota_cita': 15_000.0, 'dias_ciclo': 30, 'destaque_extra': 15_000.0},
+    'cuidador': {'membresia_ciclo': 30_000.0, 'cuota_cita': 15_000.0, 'dias_ciclo': 30, 'destaque_extra': 15_000.0},
+    'enfermeria': {'membresia_ciclo': 45_000.0, 'cuota_cita': 15_000.0, 'dias_ciclo': 30, 'destaque_extra': 20_000.0},
+    'fisioterapia': {'membresia_ciclo': 45_000.0, 'cuota_cita': 22_500.0, 'dias_ciclo': 30, 'destaque_extra': 20_000.0},
+    'medico': {'membresia_ciclo': 60_000.0, 'cuota_cita': 30_000.0, 'dias_ciclo': 30, 'destaque_extra': 25_000.0},
+    'prestador': {'membresia_ciclo': 35_000.0, 'cuota_cita': 17_500.0, 'dias_ciclo': 30, 'destaque_extra': 15_000.0},
+}
+
+TOPE_COMISION_GERIATRICO_COP = 600_000.0
+PORCENTAJE_COMISION_GERIATRICO = 0.25
+
+CIUDADES_GRANDES_CO = {
+    'bogota', 'bogotá', 'bogota d.c.', 'bogotá d.c.', 'medellin', 'medellín',
+    'cali', 'barranquilla', 'cartagena', 'bucaramanga'
+}
+
+ZONAS_MERCADO_CO = {
+    'usaquen': {'nivel': 'alto', 'factor_min': 1.20, 'factor_max': 1.35},
+    'chapinero': {'nivel': 'alto', 'factor_min': 1.15, 'factor_max': 1.30},
+    'suba': {'nivel': 'medio_alto', 'factor_min': 1.00, 'factor_max': 1.15},
+    'puente aranda': {'nivel': 'medio', 'factor_min': 0.95, 'factor_max': 1.05},
+    'ciudad bolivar': {'nivel': 'base', 'factor_min': 0.80, 'factor_max': 0.92},
+    'ciudad bolívar': {'nivel': 'base', 'factor_min': 0.80, 'factor_max': 0.92},
+}
+
+TARIFA_BASE_ROL_COP = {
+    'auxiliar': (45_000.0, 130_000.0),
+    'cuidador': (45_000.0, 130_000.0),
+    'enfermeria': (65_000.0, 180_000.0),
+    'fisioterapia': (70_000.0, 200_000.0),
+    'medico': (90_000.0, 320_000.0),
+    'prestador': (50_000.0, 220_000.0),
+}
+
+
+def calcular_comision_geriatrico(monto_base):
+    base = max(0.0, N._num(monto_base, 0.0))
+    comision = base * PORCENTAJE_COMISION_GERIATRICO
+    return round(min(comision, TOPE_COMISION_GERIATRICO_COP), 2)
+
+
+def obtener_config_membresia_rol(rol):
+    clave = str(rol or '').strip().lower()
+    base = MEMBRESIA_DEFECTO_POR_ROL.get(
+        clave,
+        {'membresia_ciclo': 30_000.0, 'cuota_cita': 15_000.0, 'dias_ciclo': 30, 'destaque_extra': 15_000.0},
+    ).copy()
+    try:
+        df = N.leer('config_membresias_roles', tid=N.CONTROL)
+        if df is not None and not df.empty and 'Rol' in df.columns:
+            m = df[df['Rol'].astype(str).str.strip().str.lower() == clave]
+            if not m.empty:
+                fila = m.iloc[-1].to_dict()
+                base['membresia_ciclo'] = max(0.0, N._num(fila.get('Membresia_Ciclo_COP'), base['membresia_ciclo']))
+                base['cuota_cita'] = max(0.0, N._num(fila.get('Cuota_Por_Cita_COP'), base['cuota_cita']))
+                base['dias_ciclo'] = max(1, int(N._num(fila.get('Dias_Ciclo'), base['dias_ciclo'])))
+                base['destaque_extra'] = max(0.0, N._num(fila.get('Destaque_Extra_COP'), base['destaque_extra']))
+    except Exception:
+        pass
+    return base
+
+
+def guardar_config_membresia_rol(rol, membresia_ciclo, cuota_cita, dias_ciclo=30, destaque_extra=0.0):
+    clave = str(rol or '').strip().lower()
+    if not clave:
+        raise ValueError('Debe indicar el rol o especialidad.')
+    ciclo_v = max(0.0, N._num(membresia_ciclo, 0.0))
+    cuota_v = max(0.0, N._num(cuota_cita, 0.0))
+    dias_v = max(1, int(N._num(dias_ciclo, 30)))
+    dest_v = max(0.0, N._num(destaque_extra, 0.0))
+    fila = {
+        'Rol': clave,
+        'Membresia_Ciclo_COP': ciclo_v,
+        'Cuota_Por_Cita_COP': cuota_v,
+        'Dias_Ciclo': dias_v,
+        'Destaque_Extra_COP': dest_v,
+        'Actualizado_En': N.fmt_fh(),
+    }
+    df = N.leer('config_membresias_roles', tid=N.CONTROL)
+    if df is not None and not df.empty and 'Rol' in df.columns:
+        mask = df['Rol'].astype(str).str.strip().str.lower() == clave
+        if mask.any():
+            idx = df.index[mask][-1]
+            for k, val in fila.items():
+                df.loc[idx, k] = val
+            _reescribir_tabla('config_membresias_roles', df, tid=N.CONTROL)
+            return fila
+    N.agregar('config_membresias_roles', fila, tid=N.CONTROL)
+    return fila
+
+
+def calcular_cobro_diferido_cita(monto_bruto, acumulado_previo=0.0, membresia_total=30_000.0, cuota_sugerida=15_000.0, comision_adicional=0.0):
+    bruto = max(0.0, N._num(monto_bruto, 0.0))
+    total_m = max(0.0, N._num(membresia_total, 0.0))
+    acum_prev = max(0.0, min(total_m, N._num(acumulado_previo, 0.0)))
+    pendiente_antes = max(0.0, total_m - acum_prev)
+    cuota_tope = max(0.0, N._num(cuota_sugerida, 0.0))
+    com_extra = max(0.0, N._num(comision_adicional, 0.0))
+    if pendiente_antes <= 0.0 or cuota_tope <= 0.0:
+        descuento_m = 0.0
+    else:
+        descuento_m = min(pendiente_antes, cuota_tope)
+    max_descontable = max(0.0, bruto - com_extra)
+    descuento_m = min(descuento_m, max_descontable)
+    acumulado_nuevo = round(acum_prev + descuento_m, 2)
+    saldo_pendiente = round(max(0.0, total_m - acumulado_nuevo), 2)
+    neto = round(max(0.0, bruto - com_extra - descuento_m), 2)
+    return {
+        'monto_bruto': round(bruto, 2),
+        'descuento_membresia': round(descuento_m, 2),
+        'comision_adicional': round(com_extra, 2),
+        'neto': neto,
+        'acumulado_membresia': acumulado_nuevo,
+        'saldo_pendiente': saldo_pendiente,
+        'membresia_completada': saldo_pendiente <= 0.0,
+    }
+
+
+def registrar_cobro_diferido_cita(id_cita, usuario_o_pro, rol, monto_bruto, comision_adicional=0.0):
+    cfg_m = obtener_config_membresia_rol(rol)
+    clave_u = str(usuario_o_pro or '').strip().lower()
+    acum_prev = 0.0
+    df_h = N.leer('cobros_membresia_citas', tid=N.CONTROL)
+    if df_h is not None and not df_h.empty and 'Usuario_O_Pro' in df_h.columns:
+        sub = df_h[df_h['Usuario_O_Pro'].astype(str).str.strip().str.lower() == clave_u]
+        if not sub.empty and 'Acumulado_Membresia_COP' in sub.columns:
+            acum_prev = max((N._num(x, 0.0) for x in sub['Acumulado_Membresia_COP'].tolist()), default=0.0)
+    calc = calcular_cobro_diferido_cita(
+        monto_bruto=monto_bruto,
+        acumulado_previo=acum_prev,
+        membresia_total=cfg_m['membresia_ciclo'],
+        cuota_sugerida=cfg_m['cuota_cita'],
+        comision_adicional=comision_adicional,
+    )
+    fila = {
+        'ID_Cobro': N.nueva_id('COBRO_M'),
+        'ID_Reserva_O_Cita': str(id_cita or '').strip(),
+        'Usuario_O_Pro': str(usuario_o_pro or '').strip(),
+        'Rol': str(rol or '').strip(),
+        'Monto_Bruto_COP': calc['monto_bruto'],
+        'Descuento_Membresia_COP': calc['descuento_membresia'],
+        'Neto_COP': calc['neto'],
+        'Acumulado_Membresia_COP': calc['acumulado_membresia'],
+        'Saldo_Pendiente_COP': calc['saldo_pendiente'],
+        'Fecha_Hora': N.fmt_fh(),
+    }
+    N.agregar('cobros_membresia_citas', fila, tid=N.CONTROL)
+    return fila
+
+
+def resolver_geolocalizacion_servicio(ciudad, localidad_o_zona='', referencia=''):
+    ciu_clean = str(ciudad or '').strip()
+    ciu_low = ciu_clean.lower()
+    es_grande = any(x in ciu_low for x in CIUDADES_GRANDES_CO)
+    zona_clean = str(localidad_o_zona or '').strip()
+    ref_clean = str(referencia or '').strip()
+    if es_grande:
+        modo = 'ciudad_grande'
+        zona_efectiva = zona_clean or 'Zona general'
+        requiere_localidad = True
+    else:
+        modo = 'municipio_o_pueblo'
+        zona_efectiva = ciu_clean or 'Municipio'
+        requiere_localidad = False
+    return {
+        'ciudad': ciu_clean,
+        'modo': modo,
+        'es_ciudad_grande': es_grande,
+        'requiere_localidad': requiere_localidad,
+        'zona_objetivo': zona_efectiva,
+        'referencia': ref_clean,
+    }
+
+
+def evaluar_tope_tarifa_oculto(rol, zona, tarifa_propuesta):
+    r_low = str(rol or '').strip().lower()
+    z_low = str(zona or '').strip().lower()
+    p_min, p_max = TARIFA_BASE_ROL_COP.get(r_low, (50_000.0, 220_000.0))
+    fac = {'factor_min': 1.0, 'factor_max': 1.0}
+    for clave_z, cfg_z in ZONAS_MERCADO_CO.items():
+        if clave_z in z_low:
+            fac = cfg_z
+            break
+    min_oc = round(p_min * fac['factor_min'], 2)
+    max_oc = round(p_max * fac['factor_max'], 2)
+    tar = max(0.0, N._num(tarifa_propuesta, 0.0))
+    dentro_rango = (min_oc <= tar <= max_oc)
+    sugerida = min(max(tar, min_oc), max_oc)
+    return {
+        'min_oculto_cop': min_oc,
+        'max_oculto_cop': max_oc,
+        'tarifa_evaluada_cop': round(tar, 2),
+        'dentro_rango': dentro_rango,
+        'tarifa_ajustada_cop': round(sugerida, 2),
+    }
+
+
+def calcular_ranking_estrellas(calificacion_prom=4.5, resenas_count=0, verificacion_estado='Pendiente', tasa_cumplimiento=0.8, destacado_activo=False):
+    cal = max(1.0, min(5.0, N._num(calificacion_prom, 4.5)))
+    res_n = max(0, int(N._num(resenas_count, 0)))
+    cumpl = max(0.0, min(1.0, N._num(tasa_cumplimiento, 0.8)))
+    verif_map = {'verificado': 1.0, 'en revision': 0.5, 'en revisión': 0.5, 'pendiente': 0.2, 'observado': 0.0}
+    verif_score = verif_map.get(str(verificacion_estado or '').strip().lower(), 0.2)
+    dest_score = 1.0 if bool(destacado_activo) else 0.0
+    confianza_res = min(1.0, res_n / 10.0)
+    cal_efectiva = (cal * confianza_res) + (4.2 * (1.0 - confianza_res))
+    puntaje_5 = (0.45 * cal_efectiva) + (0.25 * (verif_score * 5.0)) + (0.20 * (cumpl * 5.0)) + (0.10 * (dest_score * 5.0))
+    return round(max(1.0, min(5.0, puntaje_5)), 2)
+
+
+def _firmar_token_qr(ticket_id, tramo):
+    import hashlib, hmac
+    base = f'{ticket_id}|{tramo}'.encode('utf-8')
+    clave = N._clave_sello() if hasattr(N, '_clave_sello') else b''
+    if clave:
+        dig = hmac.new(clave, base, hashlib.sha256).hexdigest()[:12].upper()
+    else:
+        dig = hashlib.sha256(base).hexdigest()[:12].upper()
+    return f'QR-{tramo.upper()}-{ticket_id}-{dig}'
+
+
+def activar_destaque_membresia(entidad_tipo, entidad_id, titulo, categoria='', ciudad='', zona='', plan_nombre='Destacado Plus', monto_cop=20_000.0, dias_vigencia=30):
+    from datetime import timedelta
+    ini_dt = N.ahora()
+    fin_dt = ini_dt + timedelta(days=max(1, int(N._num(dias_vigencia, 30))))
+    fila = {
+        'ID_Destaque': N.nueva_id('DEST'),
+        'Entidad_Tipo': str(entidad_tipo or 'servicio').strip(),
+        'Entidad_ID': str(entidad_id or '').strip(),
+        'Titulo': str(titulo or '').strip(),
+        'Categoria': str(categoria or '').strip(),
+        'Ciudad': str(ciudad or '').strip(),
+        'Zona': str(zona or '').strip(),
+        'Plan_Nombre': str(plan_nombre or 'Destacado').strip(),
+        'Monto_COP': max(0.0, N._num(monto_cop, 0.0)),
+        'Inicio_En': N.fmt_fh(ini_dt),
+        'Vence_En': N.fmt_fh(fin_dt),
+        'Estado': 'Activo',
+        'Creado_En': N.fmt_fh(ini_dt),
+    }
+    N.agregar('destaques_membresias', fila, tid=N.CONTROL)
+    return fila
+
+
+def ordenar_con_destaque_vigente(items, clave_id='ID', clave_ranking='ranking', ahora_str=''):
+    ref_fh = str(ahora_str or N.fmt_fh()).strip()
+    activos = set()
+    try:
+        df_d = N.leer('destaques_membresias', tid=N.CONTROL)
+        if df_d is not None and not df_d.empty:
+            for r in df_d.to_dict('records'):
+                if str(r.get('Estado', '')).strip().lower() == 'activo':
+                    vence = str(r.get('Vence_En', '')).strip()
+                    if not vence or vence >= ref_fh:
+                        activos.add(str(r.get('Entidad_ID', '')).strip())
+    except Exception:
+        pass
+    enriquecidos = []
+    for it in list(items or []):
+        d_it = dict(it)
+        eid = str(d_it.get(clave_id, '')).strip()
+        es_dest = bool(d_it.get('destacado_vigente')) or (eid in activos)
+        d_it['destacado_vigente'] = es_dest
+        d_it['etiqueta_destaque'] = 'Destacado' if es_dest else ''
+        enriquecidos.append(d_it)
+    enriquecidos.sort(key=lambda x: (1 if x.get('destacado_vigente') else 0, N._num(x.get(clave_ranking), 0.0)), reverse=True)
+    return enriquecidos
+
+
+def crear_ticket_custodia_doble_qr(id_servicio_o_cita, prestador, cliente, fecha_servicio, franja_horaria, modalidad='Presencial', minutos_pactados=60, monto_custodia_cop=80_000.0, referencia_pago=''):
+    pres_s = str(prestador or '').strip()
+    cli_s = str(cliente or '').strip()
+    fec_s = str(fecha_servicio or '').strip()
+    fra_s = str(franja_horaria or '').strip()
+    monto_v = N._num(monto_custodia_cop, 0.0)
+    min_p = max(15, int(N._num(minutos_pactados, 60)))
+    if not pres_s or not cli_s or not fec_s or not fra_s:
+        raise ValueError('Complete prestador, cliente, fecha de servicio y franja horaria.')
+    if monto_v <= 0:
+        raise ValueError('El monto en custodia debe ser mayor a cero.')
+    df_t = N.leer('tickets_custodia_qr', tid=N.CONTROL)
+    if df_t is not None and not df_t.empty:
+        choque = df_t[
+            (df_t['Prestador'].astype(str).str.strip().str.lower() == pres_s.lower()) &
+            (df_t['Fecha_Servicio'].astype(str).str.strip() == fec_s) &
+            (df_t['Franja_Horaria'].astype(str).str.strip().str.lower() == fra_s.lower()) &
+            (~df_t['Estado_Custodia'].astype(str).str.lower().isin(['cancelado', 'rechazado']))
+        ]
+        if not choque.empty:
+            raise ValueError('El prestador ya tiene una reserva activa en esa fecha y franja horaria.')
+    tid_qr = N.nueva_id('TCKQ')
+    fila = {
+        'ID_Ticket': tid_qr,
+        'ID_Servicio_O_Cita': str(id_servicio_o_cita or '').strip(),
+        'Prestador': pres_s,
+        'Cliente': cli_s,
+        'Fecha_Servicio': fec_s,
+        'Franja_Horaria': fra_s,
+        'Modalidad': str(modalidad or 'Presencial').strip(),
+        'Minutos_Pactados': min_p,
+        'Monto_Custodia_COP': round(monto_v, 2),
+        'Estado_Custodia': 'En custodia',
+        'QR_Apertura': _firmar_token_qr(tid_qr, 'APERTURA'),
+        'QR_Cierre': _firmar_token_qr(tid_qr, 'CIERRE'),
+        'Escaneado_Apertura_En': '',
+        'Escaneado_Cierre_En': '',
+        'Minutos_Reales': 0,
+        'Condiciones_OK': 'NO',
+        'Motivo_Retencion': str(referencia_pago or '').strip(),
+        'Creado_En': N.fmt_fh(),
+    }
+    assert fila['QR_Apertura'] != fila['QR_Cierre'], 'Los códigos QR de apertura y cierre deben ser distintos'
+    N.agregar('tickets_custodia_qr', fila, tid=N.CONTROL)
+    return fila
+
+
+def escanear_qr_ticket(id_ticket, codigo_qr, actor='', minutos_reales=None, condiciones_cumplidas=True):
+    tid_s = str(id_ticket or '').strip()
+    qr_s = str(codigo_qr or '').strip()
+    df = N.leer('tickets_custodia_qr', tid=N.CONTROL)
+    if df is None or df.empty or 'ID_Ticket' not in df.columns:
+        raise ValueError('No se encontraron tickets de custodia.')
+    mask = df['ID_Ticket'].astype(str).str.strip() == tid_s
+    if not mask.any():
+        raise ValueError('Ticket de custodia no encontrado.')
+    idx = df.index[mask][-1]
+    row = df.loc[idx].to_dict()
+    qr_ap = str(row.get('QR_Apertura', '')).strip()
+    qr_ci = str(row.get('QR_Cierre', '')).strip()
+    esc_ap = str(row.get('Escaneado_Apertura_En', '')).strip()
+    esc_ci = str(row.get('Escaneado_Cierre_En', '')).strip()
+    min_pact = max(1, int(N._num(row.get('Minutos_Pactados'), 60)))
+    ahora_s = N.fmt_fh()
+    if qr_s == qr_ap:
+        if esc_ap:
+            raise ValueError('El QR de Apertura / Inicio ya fue escaneado anteriormente (doble escaneo bloqueado).')
+        df.loc[idx, 'Escaneado_Apertura_En'] = ahora_s
+        df.loc[idx, 'Estado_Custodia'] = 'En curso / Iniciado'
+        _reescribir_tabla('tickets_custodia_qr', df, tid=N.CONTROL)
+        return df.loc[idx].to_dict()
+    if qr_s == qr_ci:
+        if esc_ci:
+            raise ValueError('El QR de Cierre / Salida ya fue escaneado anteriormente (doble escaneo bloqueado).')
+        if not esc_ap:
+            df.loc[idx, 'Escaneado_Cierre_En'] = ahora_s
+            df.loc[idx, 'Estado_Custodia'] = 'Retenido / Revisión'
+            df.loc[idx, 'Motivo_Retencion'] = 'Intento de cierre sin QR de apertura previo.'
+            _reescribir_tabla('tickets_custodia_qr', df, tid=N.CONTROL)
+            return df.loc[idx].to_dict()
+        m_real = min_pact if minutos_reales is None else max(0, int(N._num(minutos_reales, 0)))
+        cumple_tiempo = m_real >= int(round(min_pact * 0.85))
+        ok_cond = bool(condiciones_cumplidas) and cumple_tiempo
+        df.loc[idx, 'Escaneado_Cierre_En'] = ahora_s
+        df.loc[idx, 'Minutos_Reales'] = m_real
+        df.loc[idx, 'Condiciones_OK'] = 'SI' if ok_cond else 'NO'
+        if ok_cond:
+            df.loc[idx, 'Estado_Custodia'] = 'Listo para liberar / Liquidable'
+            df.loc[idx, 'Motivo_Retencion'] = ''
+        else:
+            df.loc[idx, 'Estado_Custodia'] = 'Retenido / Revisión'
+            df.loc[idx, 'Motivo_Retencion'] = f'Tiempo o condiciones incompletas ({m_real}/{min_pact} min).'
+        _reescribir_tabla('tickets_custodia_qr', df, tid=N.CONTROL)
+        return df.loc[idx].to_dict()
+    raise ValueError('Código QR no válido para este ticket.')
+
+
+def simular_liquidacion_neta(monto_servicio, rol='auxiliar', acumulado_membresia_previo=0.0, comision_pct=0.0, qr_salida_validado=False, condiciones_ok=False):
+    bruto = max(0.0, N._num(monto_servicio, 0.0))
+    cfg_m = obtener_config_membresia_rol(rol)
+    comision = round(bruto * max(0.0, N._num(comision_pct, 0.0)), 2)
+    calc = calcular_cobro_diferido_cita(
+        monto_bruto=bruto,
+        acumulado_previo=acumulado_membresia_previo,
+        membresia_total=cfg_m['membresia_ciclo'],
+        cuota_sugerida=cfg_m['cuota_cita'],
+        comision_adicional=comision,
+    )
+    puede_liberar = bool(qr_salida_validado) and bool(condiciones_ok)
+    return {
+        'monto_bruto': calc['monto_bruto'],
+        'comision': calc['comision_adicional'],
+        'descuento_membresia': calc['descuento_membresia'],
+        'neto_a_recibir': calc['neto'],
+        'saldo_membresia_pendiente': calc['saldo_pendiente'],
+        'estado_liberacion': 'Listo para liberar / Liquidable' if puede_liberar else 'Retenido / En espera de cierre válido',
+    }
+
+
+def obtener_banners_ads_internos(contexto='vitalmarket'):
+    return [
+        {
+            'id': 'ad_mejores_hogares',
+            'etiqueta': 'Patrocinado · Hogares Destacados',
+            'titulo': 'Los mejores hogares geriátricos verificados cerca de tu familia',
+            'descripcion': 'Compara cupos, modalidades y cuidados con acompañamiento intermediado y seguro.',
+            'cta': 'Explorar hogares geriátricos',
+            'destino': 'directorio',
+        },
+        {
+            'id': 'ad_asesoria_hogar',
+            'etiqueta': 'Acompañamiento · Asesoría Familiar',
+            'titulo': '¿Buscas el hogar ideal para tu adulto mayor sin perder tiempo ni riesgos?',
+            'descripcion': 'Te guiamos paso a paso según necesidades médicas, ubicación, presupuesto y visita previa.',
+            'cta': 'Solicitar asesoría guiada',
+            'destino': 'asesoria_hogar',
+        },
+        {
+            'id': 'ad_planes_geriatria_os',
+            'etiqueta': 'Software · Geriatría OS',
+            'titulo': 'Digitaliza tu hogar geriátrico con Geriatría OS',
+            'descripcion': 'Historias clínicas selladas, medicación, portal familiar, directorio y control total.',
+            'cta': 'Ver planes de Geriatría OS',
+            'destino': 'planes_geriatria_os',
+        },
+    ]
+
+
+def crear_solicitud_intermediada_hogar(codigo_hogar, nombre_hogar, solicitante, parentesco='', ciudad='', fecha_visita=''):
+    if not str(codigo_hogar or '').strip() or not str(solicitante or '').strip():
+        raise ValueError('Indique el hogar y el nombre del solicitante.')
+    fila = {
+        'ID_Caso': N.nueva_id('INT_HOG'),
+        'Codigo_Hogar': str(codigo_hogar).strip(),
+        'Nombre_Hogar': str(nombre_hogar or '').strip(),
+        'Solicitante': str(solicitante).strip(),
+        'Parentesco': str(parentesco or '').strip(),
+        'Ciudad': str(ciudad or '').strip(),
+        'Fecha_Visita': str(fecha_visita or '').strip(),
+        'Estado_Proceso': 'Intermediado · Visita / Seguimiento',
+        'Contacto_Directo_Habilitado': 'NO',
+        'Ingreso_Confirmado': 'NO',
+        'Fecha_Ingreso': '',
+        'Base_Comision_COP': '0',
+        'Comision_25_Topada_COP': '0',
+        'Creado_En': N.fmt_fh(),
+    }
+    N.agregar('intermediacion_hogares', fila, tid=N.CONTROL)
+    return fila
+
+
+def registrar_ingreso_geriatrico_comision(id_caso, monto_base_cop, fecha_ingreso=''):
+    cid = str(id_caso or '').strip()
+    base_v = max(0.0, N._num(monto_base_cop, 0.0))
+    if base_v <= 0:
+        raise ValueError('El monto base para calcular la comisión debe ser mayor a cero.')
+    df = N.leer('intermediacion_hogares', tid=N.CONTROL)
+    if df is None or df.empty or 'ID_Caso' not in df.columns:
+        raise ValueError('No existen registros de intermediación de hogares.')
+    mask = df['ID_Caso'].astype(str).str.strip() == cid
+    if not mask.any():
+        raise ValueError('Caso de intermediación no encontrado.')
+    idx = df.index[mask][-1]
+    comision = calcular_comision_geriatrico(base_v)
+    df.loc[idx, 'Ingreso_Confirmado'] = 'SI'
+    df.loc[idx, 'Fecha_Ingreso'] = str(fecha_ingreso or N.hoy()).strip()
+    df.loc[idx, 'Base_Comision_COP'] = str(round(base_v, 2))
+    df.loc[idx, 'Comision_25_Topada_COP'] = str(comision)
+    df.loc[idx, 'Estado_Proceso'] = 'Ingreso Confirmado · Comisión Liquidable'
+    _reescribir_tabla('intermediacion_hogares', df, tid=N.CONTROL)
+    return df.loc[idx].to_dict()

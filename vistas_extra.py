@@ -766,3 +766,43 @@ PAGINAS = {
     "PaquetesOwner": pagina_paquetes_owner,
 }
 PAGINAS_OWNER = [("Directorio", "🏘", "Directorio de hogares"), ("Marketplace", "🛍", "Marketplace"), ("Referidos", "🎁", "Referidos"), ("ServiciosPro", "🩺", "Servicios de profesionales"), ("PaquetesOwner", "📦", "Paquetes de actividades")]
+
+
+def render_bandeja_campana_vitalmarket():
+    st.markdown('---')
+    st.subheader('✉️ Captación de Correos & Campaña Masiva 1-Clic · VitalMarket')
+    f1, f2, f3, f4 = st.columns(4)
+    rol_f = f1.selectbox('Filtrar por rol', ['Todos', 'Admin', 'Auxiliar', 'Cuidador', 'Enfermeria', 'Medico', 'Prestador', 'Usuario'], key='vm_camp_rol')
+    ciu_f = f2.text_input('Ciudad (contiene)', key='vm_camp_ciu', placeholder='Ej: Bogotá')
+    zon_f = f3.text_input('Zona / localidad', key='vm_camp_zon', placeholder='Ej: Suba o Puente Aranda')
+    est_f = f4.selectbox('Estado suscripción', ['Todos', 'activo', 'baja'], index=1, key='vm_camp_est')
+    df_sub = X.listar_optin_correos(rol=rol_f, ciudad=ciu_f, zona=zon_f, estado=est_f)
+    df_act = X.listar_optin_correos(rol=rol_f, ciudad=ciu_f, zona=zon_f, estado='activo')
+    n_tot = 0 if df_sub is None else len(df_sub)
+    n_act = 0 if df_act is None else len(df_act)
+    c_m1, c_m2 = st.columns(2)
+    c_m1.metric('Registros en filtro', n_tot)
+    c_m2.metric('Suscriptores activos (aptos envío)', n_act)
+    if df_sub is not None and not df_sub.empty:
+        U.tabla(df_sub)
+    else:
+        st.caption('Aún no hay correos registrados con este filtro.')
+    sub_def, cue_def = X.construir_campana_vitalmarket()
+    asunto_c = st.text_input('Asunto de campaña (VitalMarket)', value=sub_def, key='vm_camp_asunto')
+    cuerpo_c = st.text_area('Mensaje de campaña (vista previa editable)', value=cue_def, height=130, key='vm_camp_cuerpo')
+    if st.button('🚀 Enviar campaña masiva con 1 clic desde VitalMarket', type='primary', key='vm_btn_envio_1clic', **KW):
+        try:
+            res = X.enviar_campana_vitalmarket(
+                secretos=U.cfg(),
+                actor=st.session_state.get('usuario', 'admin'),
+                rol=rol_f,
+                ciudad=ciu_f,
+                zona=zon_f,
+                asunto=asunto_c,
+                cuerpo_base=cuerpo_c,
+            )
+            st.success(f"Campaña {res.get('id_campana') or 'sin lote'} · Enviados: {res['enviados']}/{res['total']} · Fallidos: {res['fallidos']}")
+            if res.get('errores'):
+                st.warning('Detalle parcial de envíos: ' + ' ; '.join(res['errores'][:8]))
+        except Exception as exc_c:
+            st.error(f'Error al ejecutar campaña masiva: {exc_c}')
