@@ -434,7 +434,7 @@ def pagina_portal_admin():
             if nuevo:
                 st.success("Entregue estos datos a la familia. La clave solo se muestra ahora.")
                 cod = (N.buscar_cliente(N.tenant_actual()) or {}).get("Codigo", N.tenant_actual())
-                st.code(ff"""""Portal de familias · Geriatría OS
+                st.code(f"""Portal de familias · Geriatría OS
 Código del geriátrico: {cod}
 Usuario: {nuevo[0]}
 Clave: {nuevo[1]}", language="text""""")
@@ -679,7 +679,7 @@ def pagina_paquetes():
             st.write(p["Descripcion"])
             st.markdown("""**Incluye:**
 " + "
-".join(f"- {l.split('|')[0].strip()}" for l in str(p["Actividades"""]).splitlines()))
+".join(f"- {l.split('|')[0].strip()}" for l in str(p["Actividades"]).splitlines()))
             cod = st.text_input("Código de referido (opcional)", key=f"pq_c_{p['ID']}""""")
             if st.button("Solicitar este paquete", key=f"pq_b_{p['ID']}", type="primary", **KW):
                 try:
