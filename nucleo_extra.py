@@ -1357,7 +1357,7 @@ def escanear_qr_ticket(id_ticket, codigo_qr, actor='', minutos_reales=None, cond
         cumple_tiempo = m_real >= int(round(min_pact * 0.85))
         ok_cond = bool(condiciones_cumplidas) and cumple_tiempo
         df.loc[idx, 'Escaneado_Cierre_En'] = ahora_s
-        df.loc[idx, 'Minutos_Reales'] = m_real
+        df.loc[idx, 'Minutos_Reales'] = str(m_real)
         df.loc[idx, 'Condiciones_OK'] = 'SI' if ok_cond else 'NO'
         if ok_cond:
             df.loc[idx, 'Estado_Custodia'] = 'Listo para liberar / Liquidable'
