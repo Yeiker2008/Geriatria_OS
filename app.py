@@ -650,6 +650,8 @@ RUTAS.update(VX.PAGINAS)
 RUTAS["Chatbot"] = CB.pagina_chatbot
 
 try:
+    if ES_OWNER and OA.pantalla_cambio_clave_owner(st.session_state.get('usuario', '')):
+        st.stop()
     RUTAS[PAG]()
     if PAG == 'OwnerSistema':
         st.divider()

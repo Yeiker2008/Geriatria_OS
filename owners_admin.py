@@ -1,19 +1,24 @@
 """
-owners_admin.py — Gestión de cuentas adicionales de Propietario / Administrador
-desde el propio panel Owner (sin depender solo de Streamlit Secrets).
+owners_admin_v2.py — Gestión de cuentas adicionales de Propietario / Administrador
+con contraseña temporal AUTO-GENERADA y cambio obligatorio en el primer ingreso.
 
-- Registra la hoja `owners_equipo` en `OS_Control` (funciona también en modo demo local CSV).
-- Reutiliza PBKDF2-HMAC-SHA256 (`N.hash_pw` / `N.verificar_pw`) y `N.validar_clave`.
-- Mantiene intacto el acceso maestro configurado en Streamlit Secrets (`N.verificar_owner`).
-- Cada nuevo usuario tiene su propio `Usuario`, por lo que al entrar por primera vez
-  recibe automáticamente todo el tutorial interactivo de `tutorial_v3.py`.
+Mejoras v2:
+- Al crear un nuevo administrador ya NO tienes que inventar una clave ni pelearte con
+  "contraseña demasiado débil": el sistema genera una clave temporal segura automática.
+- Guarda `Cambiar_Clave = "SI"` en `owners_equipo` (`OS_Control` / CSV local).
+- Al primer ingreso de ese administrador, `pantalla_cambio_clave_owner()` le pide
+  definir su propia contraseña antes de entrar al panel — y enseguida se le dispara
+  el tutorial interactivo (`tutorial_v3.py`).
+- En "Ver y gestionar accesos" también puedes generar una nueva clave temporal en 1 clic.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
 import re
-from typing import Dict, Any
+import secrets
+import string
+from typing import Any, Dict
 
 import streamlit as st
 
@@ -27,6 +32,7 @@ COLUMNAS_OWNERS = [
     "Nombre",
     "Rol",
     "Activo",
+    "Cambiar_Clave",
     "Creado_Por",
     "Creado_En",
 ]
@@ -57,7 +63,6 @@ def _leer_equipo(fresco: bool = False):
 
 
 def _iter_filas(datos):
-    """Soporta DataFrame de pandas o lista de dicts devuelta por N.leer()."""
     if datos is None:
         return []
     if hasattr(datos, "to_dict"):
@@ -67,44 +72,143 @@ def _iter_filas(datos):
     return []
 
 
+def generar_clave_temporal(longitud: int = 12) -> str:
+    """Genera una clave temporal segura (mayúscula, minúscula, dígitos y símbolo)."""
+    mayus = string.ascii_uppercase
+    minus = string.ascii_lowercase
+    dig = string.digits
+    simb = "!@#$%&*"
+    base = [
+        secrets.choice(mayus),
+        secrets.choice(minus),
+        secrets.choice(dig),
+        secrets.choice(simb),
+    ]
+    alfabeto = mayus + minus + dig
+    base += [secrets.choice(alfabeto) for _ in range(max(8, longitud) - 4)]
+    secrets.SystemRandom().shuffle(base)
+    return "Gos-" + "".join(base)
+
+
+def _validar_clave_segura(pw: str) -> tuple[bool, str]:
+    pw = pw or ""
+    if hasattr(N, "validar_clave"):
+        try:
+            res = N.validar_clave(pw)
+            if isinstance(res, tuple):
+                return bool(res[0]), str(res[1])
+            if res:
+                return True, ""
+            return False, "Usa mínimo 8 caracteres mezclando mayúsculas, minúsculas y números."
+        except Exception:
+            pass
+    if len(pw) < 8 or not re.search(r"[A-Za-z]", pw) or not re.search(r"\d", pw):
+        return False, "Usa mínimo 8 caracteres mezclando letras y números."
+    return True, ""
+
+
+def _buscar_fila_owner(usuario: str, fresco: bool = False) -> Dict[str, Any] | None:
+    u = _limpiar_usuario(usuario)
+    if not u:
+        return None
+    for fila in _iter_filas(_leer_equipo(fresco=fresco)):
+        if _limpiar_usuario(str(fila.get("Usuario", ""))) == u:
+            return fila
+    return None
+
+
 def verificar_owner_ampliado(cfg: Dict[str, Any], usuario: str, password: str) -> bool:
     """
     1) Primero valida contra los Secrets originales (`N.verificar_owner`).
-    2) Si no coincide, valida contra la tabla `owners_equipo` de `OS_Control`.
+    2) Si no coincide, valida contra `owners_equipo` en `OS_Control`.
     """
     if N.verificar_owner(cfg, usuario, password):
         return True
 
-    u = _limpiar_usuario(usuario)
-    if not u or not password:
+    fila = _buscar_fila_owner(usuario, fresco=False)
+    if not fila:
+        return False
+    if str(fila.get("Activo", "SI")).strip().upper() not in ("SI", "SÍ", "TRUE", "1", "ACTIVO"):
+        return False
+    pw_hash = str(fila.get("Password_Hash", ""))
+    return bool(pw_hash and N.verificar_pw(password, pw_hash))
+
+
+def requiere_cambio_clave_owner(usuario: str) -> bool:
+    """Retorna True si el administrador creado desde el panel aún debe cambiar su clave temporal."""
+    fila = _buscar_fila_owner(usuario, fresco=False)
+    if not fila:
+        return False
+    return str(fila.get("Cambiar_Clave", "NO")).strip().upper() in ("SI", "SÍ", "TRUE", "1")
+
+
+def pantalla_cambio_clave_owner(usuario: str) -> bool:
+    """
+    Muestra una pantalla obligatoria de cambio de clave si el admin entró con clave temporal.
+    Retorna True si bloqueó la vista (para hacer `st.stop()` en app.py), False si puede continuar.
+    """
+    if not requiere_cambio_clave_owner(usuario):
         return False
 
-    try:
-        filas = _iter_filas(_leer_equipo(fresco=False))
-        for fila in filas:
-            if _limpiar_usuario(str(fila.get("Usuario", ""))) != u:
-                continue
-            if str(fila.get("Activo", "SI")).strip().upper() not in ("SI", "SÍ", "TRUE", "1", "ACTIVO"):
-                return False
-            pw_hash = str(fila.get("Password_Hash", ""))
-            if pw_hash and N.verificar_pw(password, pw_hash):
-                return True
-            return False
-    except Exception:
-        return False
-    return False
+    st.markdown("## 🔑 Crea tu contraseña personal")
+    st.info(
+        f"Hola **{usuario}**, ingresaste con una contraseña temporal. "
+        "Por seguridad, elige tu propia contraseña para entrar al Panel de Propietarios."
+    )
+    with st.form("form_cambio_clave_owner_primera"):
+        nueva = st.text_input("Nueva contraseña", type="password", placeholder="Mínimo 8 caracteres, letras y números")
+        repetir = st.text_input("Repite la nueva contraseña", type="password", placeholder="Escríbela igual")
+        ok = st.form_submit_button("✅ Guardar y entrar", type="primary")
+
+    if ok:
+        if nueva != repetir:
+            st.error("Las dos contraseñas no coinciden.")
+        else:
+            val, msg = _validar_clave_segura(nueva)
+            if not val:
+                st.error(msg)
+            else:
+                try:
+                    N.actualizar(
+                        TABLA_OWNERS,
+                        "Usuario",
+                        _limpiar_usuario(usuario),
+                        {"Password_Hash": N.hash_pw(nueva), "Cambiar_Clave": "NO"},
+                    )
+                    try:
+                        N.log_control(usuario, "CAMBIO_CLAVE_OWNER", "Cambio obligatorio completado")
+                    except Exception:
+                        pass
+                    st.success("¡Contraseña actualizada! Entrando al panel…")
+                    st.rerun()
+                except Exception as err:
+                    st.error(f"No se pudo guardar tu nueva contraseña: {err}")
+    return True
 
 
 def panel_equipo_owner(usuario_actual: str = "owner") -> None:
-    """Interfaz visual en el Panel de Propietarios para crear y gestionar admins."""
+    """Interfaz visual dentro de Sistema (Owner) para crear y gestionar admins."""
     registrar_esquema()
 
     st.markdown("### 👥 Equipo Administrador (Panel de Propietarios)")
     st.caption(
-        "Crea cuentas adicionales para que otras personas puedan administrar y crear geriátricos "
-        "sin necesidad de editar Secrets en Streamlit. Al iniciar sesión por **primera vez**, "
-        "cada persona verá automáticamente el tutorial interactivo completo."
+        "Crea accesos adicionales con **contraseña temporal generada automáticamente**. "
+        "Al entrar por primera vez, cada administrador crea su propia clave y ve todo el tutorial interactivo."
     )
+
+    # Si recién se creó un usuario, mostrar sus credenciales de forma clara para copiar
+    ultimo = st.session_state.get("_oa_ultimo_creado")
+    if ultimo:
+        with st.container(border=True):
+            st.success(f"✅ Acceso listo para **{ultimo['nombre']}**")
+            st.markdown("Envíale estos datos para su **primer ingreso** (la app le pedirá cambiar la clave):")
+            st.code(
+                f"Código: OWNER\nUsuario: {ultimo['usuario']}\nClave temporal: {ultimo['clave']}",
+                language="text",
+            )
+            if st.button("Listo, ya los copié", key="oa_cerrar_cred"):
+                st.session_state.pop("_oa_ultimo_creado", None)
+                st.rerun()
 
     tab_crear, tab_lista = st.tabs(["➕ Crear nuevo administrador", "📋 Ver y gestionar accesos"])
 
@@ -116,20 +220,16 @@ def panel_equipo_owner(usuario_actual: str = "owner") -> None:
                 nuevo_usuario = st.text_input(
                     "Usuario de acceso (sin espacios)",
                     placeholder="Ej. laura.admin",
-                    help="Se usará con el código OWNER en la pantalla de inicio de sesión.",
+                    help="Se usará junto con el código OWNER en la pantalla de inicio de sesión.",
                 )
             with c2:
                 nuevo_rol = st.selectbox(
                     "Cargo / Rol interno",
                     ["Administrador / Propietario", "Socio", "Soporte e Implementación"],
                 )
-                nueva_clave = st.text_input(
-                    "Contraseña temporal",
-                    type="password",
-                    placeholder="Mínimo 8 caracteres (letras y números)",
-                )
+                st.info("🔐 La contraseña temporal se **genera automáticamente** y se muestra lista para copiar.")
 
-            enviar = st.form_submit_button("✅ Crear acceso de administrador", type="primary")
+            enviar = st.form_submit_button("✅ Crear acceso con clave temporal", type="primary")
 
         if enviar:
             u = _limpiar_usuario(nuevo_usuario)
@@ -139,49 +239,38 @@ def panel_equipo_owner(usuario_actual: str = "owner") -> None:
             elif len(u) < 3:
                 st.error("El usuario debe tener al menos 3 caracteres válidos (letras, números, punto o guion).")
             else:
-                ok_pw = True
-                msg_pw = ""
-                if hasattr(N, "validar_clave"):
-                    res = N.validar_clave(nueva_clave)
-                    if isinstance(res, tuple):
-                        ok_pw, msg_pw = bool(res[0]), str(res[1])
-                    else:
-                        ok_pw = bool(res)
-                elif len(nueva_clave or "") < 8:
-                    ok_pw, msg_pw = False, "La contraseña debe tener al menos 8 caracteres."
-
-                if not ok_pw:
-                    st.error(msg_pw or "Contraseña demasiado débil. Usa al menos 8 caracteres con letras y números.")
+                existentes = {
+                    _limpiar_usuario(str(f.get("Usuario", "")))
+                    for f in _iter_filas(_leer_equipo(fresco=True))
+                }
+                if u in existentes:
+                    st.warning(f"El usuario **{u}** ya existe en el equipo administrador.")
                 else:
-                    existentes = {
-                        _limpiar_usuario(str(f.get("Usuario", "")))
-                        for f in _iter_filas(_leer_equipo(fresco=True))
+                    clave_temp = generar_clave_temporal()
+                    fila = {
+                        "Usuario": u,
+                        "Password_Hash": N.hash_pw(clave_temp),
+                        "Nombre": nombre,
+                        "Rol": nuevo_rol,
+                        "Activo": "SI",
+                        "Cambiar_Clave": "SI",
+                        "Creado_Por": usuario_actual,
+                        "Creado_En": datetime.now().strftime("%Y-%m-%d %H:%M"),
                     }
-                    if u in existentes:
-                        st.warning(f"El usuario **{u}** ya existe en el equipo administrador.")
-                    else:
-                        fila = {
-                            "Usuario": u,
-                            "Password_Hash": N.hash_pw(nueva_clave),
-                            "Nombre": nombre,
-                            "Rol": nuevo_rol,
-                            "Activo": "SI",
-                            "Creado_Por": usuario_actual,
-                            "Creado_En": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        }
+                    try:
+                        N.agregar(TABLA_OWNERS, fila)
                         try:
-                            N.agregar(TABLA_OWNERS, fila)
-                            try:
-                                N.log_control(usuario_actual, "CREAR_OWNER_EQUIPO", f"Nuevo admin: {u} ({nuevo_rol})")
-                            except Exception:
-                                pass
-                            st.success(
-                                f"Acceso creado para **{nombre}**. "
-                                f"Entrega estos datos: Código `OWNER` · Usuario `{u}` · La clave que asignaste. "
-                                "En su primer ingreso verá automáticamente el tutorial interactivo."
-                            )
-                        except Exception as err:
-                            st.error(f"No se pudo guardar el nuevo administrador: {err}")
+                            N.log_control(usuario_actual, "CREAR_OWNER_EQUIPO", f"Nuevo admin: {u} ({nuevo_rol})")
+                        except Exception:
+                            pass
+                        st.session_state["_oa_ultimo_creado"] = {
+                            "nombre": nombre,
+                            "usuario": u,
+                            "clave": clave_temp,
+                        }
+                        st.rerun()
+                    except Exception as err:
+                        st.error(f"No se pudo guardar el nuevo administrador: {err}")
 
     with tab_lista:
         filas = _iter_filas(_leer_equipo(fresco=True))
@@ -197,13 +286,15 @@ def panel_equipo_owner(usuario_actual: str = "owner") -> None:
             nombre = str(fila.get("Nombre", u))
             rol = str(fila.get("Rol", "Administrador"))
             activo = str(fila.get("Activo", "SI")).strip().upper() in ("SI", "SÍ", "TRUE", "1", "ACTIVO")
+            pend_clave = str(fila.get("Cambiar_Clave", "NO")).strip().upper() in ("SI", "SÍ", "TRUE", "1")
             creado_en = str(fila.get("Creado_En", ""))
 
             with st.container(border=True):
                 col_info, col_acc = st.columns([3, 2])
                 with col_info:
                     badge = "🟢 Activo" if activo else "🔴 Suspendido"
-                    st.markdown(f"**{nombre}** (`{u}`) · {badge}")
+                    et_clave = " · ⏳ Clave temporal pendiente" if pend_clave else ""
+                    st.markdown(f"**{nombre}** (`{u}`) · {badge}{et_clave}")
                     st.caption(f"{rol} · Creado: {creado_en or 'N/A'}")
                 with col_acc:
                     etiqueta_est = "Suspender" if activo else "Reactivar"
@@ -215,31 +306,24 @@ def panel_equipo_owner(usuario_actual: str = "owner") -> None:
                                 u,
                                 {"Activo": "NO" if activo else "SI"},
                             )
-                            try:
-                                N.log_control(usuario_actual, "CAMBIAR_ESTADO_OWNER", f"{u} -> {'NO' if activo else 'SI'}")
-                            except Exception:
-                                pass
                             st.rerun()
                         except Exception as err:
                             st.error(f"Error al actualizar: {err}")
 
-                    with st.expander("🔑 Cambiar clave"):
-                        npw = st.text_input(
-                            "Nueva contraseña",
-                            type="password",
-                            key=f"oa_npw_{i}_{u}",
-                        )
-                        if st.button("Guardar nueva clave", key=f"oa_spw_{i}_{u}"):
-                            if len(npw or "") < 8:
-                                st.error("Usa mínimo 8 caracteres.")
-                            else:
-                                try:
-                                    N.actualizar(
-                                        TABLA_OWNERS,
-                                        "Usuario",
-                                        u,
-                                        {"Password_Hash": N.hash_pw(npw)},
-                                    )
-                                    st.success(f"Contraseña actualizada para `{u}`.")
-                                except Exception as err:
-                                    st.error(f"Error al cambiar clave: {err}")
+                    if st.button("🔑 Nueva clave temporal", key=f"oa_rst_{i}_{u}"):
+                        nueva_temp = generar_clave_temporal()
+                        try:
+                            N.actualizar(
+                                TABLA_OWNERS,
+                                "Usuario",
+                                u,
+                                {"Password_Hash": N.hash_pw(nueva_temp), "Cambiar_Clave": "SI"},
+                            )
+                            st.session_state["_oa_ultimo_creado"] = {
+                                "nombre": nombre,
+                                "usuario": u,
+                                "clave": nueva_temp,
+                            }
+                            st.rerun()
+                        except Exception as err:
+                            st.error(f"Error al generar clave temporal: {err}")
