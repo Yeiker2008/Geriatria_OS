@@ -271,7 +271,7 @@ def _fila_dosis(d, puede_dar, alergias):
 
 def pagina_medicamentos():
     U.banner(SEC, "Dar medicamentos", "Toque el botón verde cuando le dé la medicina. La hora exacta se guarda sola.")
-    U.ayuda(["Busque la tarjeta de la hora que le toca.", "Dele la medicina al residente.",
+    U.ayuda(["Busque la tarjeta de la hora de suministrar.", "Dele la medicina al residente.",
              "Toque **✅ YA SE LA DI**. El sistema anota la hora real, quién la dio y el turno.",
              "Si no se pudo dar, toque **❌ No se pudo dar** y diga por qué."])
     puede_dar = U.rol() in PUEDE_DAR
