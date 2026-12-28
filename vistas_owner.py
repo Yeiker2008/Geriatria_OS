@@ -42,8 +42,8 @@ def _campos_plan(plan, cod, v, cli=None):
     mods = sorted((set(N.modulos_cliente(cli)) if cli else set(p["modulos"])) | ex_m)
     roles = list(dict.fromkeys((N.roles_cliente(cli) if cli else list(p["roles"])) + list(ex_r)))
     a, b = st.columns(2)
-    mxu = a.number_input("Máximo de usuarios activos", min_value=1, max_value=2000, value=mu, key=f"pl_mu_{k}")
-    mxr = b.number_input("Máximo de residentes activos", min_value=1, max_value=5000, value=mr, key=f"pl_mr_{k}")
+    mxu = a.number_input("Máximo de usuarios activos", min_value=1, max_value=99999, value=max(1, min(int(mu), 99999)), key=f"pl_mu_{k}")
+    mxr = b.number_input("Máximo de residentes activos", min_value=1, max_value=99999, value=max(1, min(int(mr), 99999)), key=f"pl_mr_{k}")
     ms = st.multiselect("Módulos incluidos", list(MOD_ETQ), default=[m for m in mods if m in MOD_ETQ], format_func=lambda m: MOD_ETQ[m], key=f"pl_m_{k}")
     rs = st.multiselect("Roles que puede crear", N.ROLES_TODOS, default=[r for r in roles if r in N.ROLES_TODOS], key=f"pl_r_{k}")
     return mxu, mxr, ms, rs
