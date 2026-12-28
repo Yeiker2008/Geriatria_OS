@@ -313,9 +313,61 @@ def autenticar_familia(usuario, password):
 
 
 def evidencias_de_hoy(cedula):
-    """Lo ÚNICO que ve la familia: evidencias del día del residente vinculado."""
+    """Evidencias del día del residente vinculado MÁS las grupales (TODOS)."""
     df = N.leer("evidencia_familia")
-    return df[(df["Cedula"] == str(cedula)) & (df["Fecha"] == N.hoy().isoformat())].to_dict("records")
+    if df.empty:
+        return []
+    ceds = df["Cedula"].astype(str).str.strip()
+    return df[ceds.isin([str(cedula), "TODOS"]) & (df["Fecha"] == N.hoy().isoformat())].to_dict("records")
+
+
+def guardar_video_familia(datos, nombre_archivo, cedula, autor, mime="video/mp4"):
+    """Guarda un video corto de evidencia en Google Drive (o disco local) y devuelve VID:<ID>."""
+    import streamlit as _st
+    cfg = N.cargar_config(_st.secrets) if hasattr(N, "cargar_config") else dict(_st.secrets)
+    nom_res = "Grupo_General" if str(cedula) == "TODOS" else str(cedula)
+    fila = N.guardar_archivo(cfg, str(cedula), nom_res, "Evidencia_Familia_Video", nombre_archivo, datos, mime, autor)
+    return f"VID:{fila['ID']}"
+
+
+def bytes_video_familia(archivo_id):
+    """Recupera los bytes de un video guardado con prefijo VID:<ID>."""
+    try:
+        import streamlit as _st
+        vid_id = str(archivo_id).replace("VID:", "", 1).strip()
+        fila = N.buscar_archivo(vid_id)
+        if not fila:
+            return None
+        cfg = N.cargar_config(_st.secrets) if hasattr(N, "cargar_config") else dict(_st.secrets)
+        return N.leer_archivo(cfg, fila)
+    except Exception:
+        return None
+
+
+def _borrar_video_id(archivo_id):
+    """Elimina el video físico de Google Drive y/o disco local en la purga nocturna."""
+    try:
+        import os as _os, streamlit as _st
+        vid_id = str(archivo_id).replace("VID:", "", 1).strip()
+        fila = N.buscar_archivo(vid_id)
+        if not fila:
+            return
+        rl = str(fila.get("Ruta_Local", "") or "")
+        if rl and _os.path.exists(rl):
+            try:
+                _os.remove(rl)
+            except Exception:
+                pass
+        did = str(fila.get("Drive_ID", "") or "")
+        if did and did not in ("hoja", "local", ""):
+            try:
+                cfg = N.cargar_config(_st.secrets) if hasattr(N, "cargar_config") else dict(_st.secrets)
+                a = N._auth(cfg)
+                a["drive"].delete(f"https://www.googleapis.com/drive/v3/files/{did}")
+            except Exception:
+                pass
+    except Exception:
+        pass
 
 
 def purgar_evidencia_familia(borrar_archivo=None):
@@ -324,12 +376,16 @@ def purgar_evidencia_familia(borrar_archivo=None):
     `borrar_archivo(archivo_id)` es un callback para borrar el archivo físico (Drive/local)."""
     df = N.leer("evidencia_familia", fresco=True)
     viejas = df[df["Fecha"] < N.hoy().isoformat()]
+    aids_viejas = [str(a) for a in viejas["Archivo_ID"] if a]
+    aids_vid = [a for a in aids_viejas if a.startswith("VID:")]
+    aids_fot = [a for a in aids_viejas if not a.startswith("VID:")]
+    for av in aids_vid:
+        _borrar_video_id(av)
     if borrar_archivo:
-        for aid in viejas["Archivo_ID"]:
-            if aid:
-                borrar_archivo(aid)
+        for aid in aids_fot:
+            borrar_archivo(aid)
     else:
-        borrar_fotos(viejas["Archivo_ID"].tolist())
+        borrar_fotos(aids_fot)
     if not hasattr(N, "reescribir_tabla"):
         raise RuntimeError("Falta añadir reescribir_tabla() a nucleo.py (ver GUIA.md, paso 3).")
     _reescribir_tabla("evidencia_familia", df[df["Fecha"] >= N.hoy().isoformat()])

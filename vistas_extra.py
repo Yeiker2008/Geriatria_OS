@@ -447,20 +447,63 @@ Clave: {nuevo[1]}", language="text""""")
             st.info("No hay residentes.")
         else:
             v = U.ver("fam_ev")
+            modo_ev = st.radio(
+                "¿Para quién es esta evidencia?",
+                ["👥 Todo el grupo (todas las familias)", "☑ Varios residentes específicos", "👤 Un solo residente"],
+                horizontal=True,
+                key=f"fe_modo_{v}",
+            )
             with st.form(f"form_fev_{v}"):
-                ced = st.selectbox("Residente", res["Cedula"].tolist(), format_func=lambda c: res[res["Cedula"] == c].iloc[0]["Nombre"], key=f"fe_r_{v}")
-                tipo = st.selectbox("Qué muestra", ["Almuerzo", "Desayuno", "Cena", "Actividad", "Paseo", "Otro"], key=f"fe_t_{v}")
+                ceds_obj = []
+                if modo_ev.startswith("👥"):
+                    ceds_obj = ["TODOS"]
+                    st.caption("Se subirá **una sola vez** y aparecerá hoy en el portal de **todas las familias**.")
+                elif modo_ev.startswith("☑"):
+                    ceds_obj = st.multiselect(
+                        "Selecciona los residentes",
+                        res["Cedula"].tolist(),
+                        format_func=lambda c: res[res["Cedula"] == c].iloc[0]["Nombre"],
+                        key=f"fe_mr_{v}",
+                    )
+                else:
+                    c_una = st.selectbox(
+                        "Residente",
+                        res["Cedula"].tolist(),
+                        format_func=lambda c: res[res["Cedula"] == c].iloc[0]["Nombre"],
+                        key=f"fe_r_{v}",
+                    )
+                    ceds_obj = [c_una] if c_una else []
+                tipo = st.selectbox("Qué muestra", ["Almuerzo", "Desayuno", "Cena", "Actividad", "Paseo", "Novedad / Cuidado", "Otro"], key=f"fe_t_{v}")
                 dsc = st.text_input("Descripción", key=f"fe_d_{v}")
-                foto = st.file_uploader("Foto", type=["jpg", "jpeg", "png"], key=f"fe_f_{v}")
+                arch = st.file_uploader(
+                    "Foto o video corto (máx. 40 MB)",
+                    type=["jpg", "jpeg", "png", "mp4", "mov", "webm"],
+                    key=f"fe_f_{v}",
+                )
                 if st.form_submit_button("PUBLICAR A LA FAMILIA", type="primary", **KW):
-                    if not foto:
-                        st.error("Suba una foto.")
+                    if not ceds_obj:
+                        st.error("Selecciona al menos un residente.")
+                    elif not arch:
+                        st.error("Sube una foto o un video corto.")
                     else:
-                        aid = X.guardar_evidencia(foto.getvalue(), foto.name, ced, "Familia", user)
-                        X.publicar_a_familia(ced, tipo, dsc.strip(), aid, user)
-                        U.flash("ok", "✅ Publicado. Se borrará a las 12 de la noche.")
-                        U.nueva_version("fam_ev")
-                        st.rerun()
+                        ext = arch.name.lower().rsplit(".", 1)[-1] if "." in arch.name else ""
+                        es_vid = ext in ("mp4", "mov", "webm")
+                        raw = arch.getvalue()
+                        if es_vid and len(raw) > 40 * 1024 * 1024:
+                            st.error("El video pesa más de 40 MB. Grábalo un poco más corto (ej. hasta 1 minuto).")
+                        else:
+                            ced_ref = "TODOS" if ceds_obj == ["TODOS"] else ceds_obj[0]
+                            if es_vid:
+                                mime_v = {"mp4": "video/mp4", "mov": "video/quicktime", "webm": "video/webm"}.get(ext, "video/mp4")
+                                aid = X.guardar_video_familia(raw, arch.name, ced_ref, user, mime=mime_v)
+                            else:
+                                aid = X.guardar_evidencia(raw, arch.name, ced_ref, "Familia", user)
+                            for c_dst in ceds_obj:
+                                X.publicar_a_familia(c_dst, tipo, dsc.strip(), aid, user)
+                            lbl_dst = "todas las familias" if ceds_obj == ["TODOS"] else f"{len(ceds_obj)} residente(s)"
+                            U.flash("ok", f"✅ {'Video' if es_vid else 'Foto'} publicado para {lbl_dst}. Se borrará automáticamente a medianoche.")
+                            U.nueva_version("fam_ev")
+                            st.rerun()
             if _es_admin() and st.button("🧹 Purgar evidencias de días anteriores ahora", key="purga_ahora"):
                 n = X.purgar_evidencia_familia(X.borrar_archivo_local)
                 st.success(f"{n} evidencia(s) eliminada(s).")

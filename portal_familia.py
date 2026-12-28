@@ -205,9 +205,15 @@ def render_vinculo_familiar():
             for idx_e, e in enumerate(sorted(ev, key=lambda x: x["Fecha_Hora"], reverse=True)):
                 with gcols[idx_e % 2]:
                     with st.container(border=True):
-                        st.markdown(f"**{escape(str(e['Tipo']))}** · 🕒 `{str(e['Fecha_Hora'])[11:16]}`")
-                        img = X.bytes_evidencia(e["Archivo_ID"])
-                        if img: st.image(img, use_container_width=True)
+                        etq_grp = " · 👥 Grupal" if str(e.get("Cedula", "")) == "TODOS" else " · 👤 Individual"
+                        st.markdown(f"**{escape(str(e['Tipo']))}** · 🕒 `{str(e['Fecha_Hora'])[11:16]}`{etq_grp}")
+                        aid_e = str(e.get("Archivo_ID", ""))
+                        if aid_e.startswith("VID:"):
+                            vid = X.bytes_video_familia(aid_e)
+                            if vid: st.video(vid)
+                        else:
+                            img = X.bytes_evidencia(aid_e)
+                            if img: st.image(img, use_container_width=True)
                         if e.get("Descripcion"): st.write(e["Descripcion"])
 
     with t3:
