@@ -675,31 +675,64 @@ def pagina_kardex():
             U.aviso("Solo médico, enfermería y administración pueden agregar o suspender medicinas.", "info")
         else:
             v = U.ver("med")
+            from datetime import time as _time, timedelta as _td
+            st.markdown("##### ➕ Nueva medicina")
+            _interv = {"Cada 2 h": 2, "Cada 4 h": 4, "Cada 6 h": 6, "Cada 8 h": 8, "Cada 12 h": 12, "Cada 24 h": 24}
+            ca, cb, cc = st.columns(3)
+            frec = ca.selectbox("Frecuencia", ["Cada 2 h", "Cada 4 h", "Cada 6 h", "Cada 8 h", "Cada 12 h", "Cada 24 h", "Dosis única", "Si es necesario (PRN)"], index=3, key=f"m_f_{ced}_{v}")
+            h_ini = cb.time_input("Hora de la primera dosis", value=_time(6, 0), disabled=(frec == "Si es necesario (PRN)"), key=f"m_hi_{ced}_{v}")
+            uds = cc.number_input("Unidades por dosis", min_value=0.25, value=1.0, step=0.25, key=f"m_u_{ced}_{v}",
+                                  help="Cuántas pastillas / ampollas se dan cada vez. Sirve para descontar del stock.")
+            horas_auto = []
+            if frec in _interv:
+                step_h = _interv[frec]
+                base_min = h_ini.hour * 60 + h_ini.minute
+                for k in range(24 // step_h):
+                    tot = (base_min + k * step_h * 60) % (24 * 60)
+                    horas_auto.append(f"{tot // 60:02d}:{tot % 60:02d}")
+                horas_auto = sorted(set(horas_auto))
+            elif frec == "Dosis única":
+                horas_auto = [f"{h_ini.hour:02d}:{h_ini.minute:02d}"]
+            manual = False
+            hor_final = ", ".join(horas_auto)
+            if frec != "Si es necesario (PRN)":
+                st.info(f"🕒 Horarios calculados automáticamente: **{' · '.join(horas_auto)}** ({len(horas_auto)} {'dosis/día' if frec in _interv else 'única dosis'})")
+                if frec in _interv and any(0 <= int(x[:2]) < 6 for x in horas_auto):
+                    st.warning("🌙 Esta pauta incluye dosis de madrugada (00:00–05:59). Confirma si deseas mantenerla o correr la primera hora.")
+                manual = st.checkbox("✏️ Editar horas manualmente (solo si la fórmula médica es irregular)", key=f"m_man_{ced}_{v}")
+                if manual:
+                    hor_final = st.text_input("Horas manuales (ej: 06:00, 12:00, 18:00, 00:00)", value=hor_final, key=f"m_h_{ced}_{v}")
+                if frec in _interv:
+                    stk_prev = st.number_input("Cantidad total comprada (opcional, para calcular duración)", min_value=0.0, value=0.0, step=1.0, key=f"m_sp_{ced}_{v}")
+                    if stk_prev > 0:
+                        _n_dosis = len(N.horarios_lista(hor_final)) or len(horas_auto)
+                        cons_dia = _n_dosis * float(uds)
+                        if cons_dia > 0:
+                            dias_ex = stk_prev / cons_dia
+                            f_fin = N.hoy() + _td(days=int(dias_ex))
+                            st.caption(f"📦 Con **{stk_prev:g}** unidades y **{cons_dia:g}/día** ({_n_dosis} tomas): alcanza para **{dias_ex:.1f} días** (hasta aprox. **{f_fin.isoformat()}**).")
             with st.form(f"form_med_{v}"):
-                st.markdown("##### ➕ Nueva medicina")
                 a, b, c = st.columns(3)
                 med = a.text_input("Nombre de la medicina", key=f"m_n_{ced}_{v}")
                 dosis = b.text_input("Dosis (ej: 500 mg)", key=f"m_d_{ced}_{v}")
                 via = c.selectbox("Vía", ["Oral", "Sublingual", "Intramuscular", "Intravenosa", "Subcutánea", "Tópica", "Inhalada", "Oftálmica", "Rectal"], key=f"m_v_{ced}_{v}")
-                a, b, c = st.columns(3)
-                frec = a.selectbox("Frecuencia", ["Cada 4 h", "Cada 6 h", "Cada 8 h", "Cada 12 h", "Cada 24 h", "Dosis única", "Si es necesario (PRN)"], key=f"m_f_{ced}_{v}")
-                hor = b.text_input("Horas (ej: 08:00, 20:00)", key=f"m_h_{ced}_{v}", help="Estas horas son las que aparecen en «Dar medicamentos».")
-                uds = c.number_input("Unidades por dosis", min_value=0.25, value=1.0, step=0.25, key=f"m_u_{ced}_{v}",
-                                     help="Cuántas pastillas / ampollas se dan cada vez. Sirve para descontar del stock.")
                 ind = st.text_area("Indicaciones (con comida, en ayunas…)", key=f"m_i_{ced}_{v}", height=70)
                 if st.form_submit_button("💾 GUARDAR MEDICINA", type="primary", **KW):
-                    horas = N.horarios_lista(hor)
+                    horas = [] if frec == "Si es necesario (PRN)" else N.horarios_lista(hor_final)
+                    esp = (24 // _interv[frec]) if frec in _interv else (1 if frec == "Dosis única" else 0)
                     if not med.strip() or not dosis.strip():
                         st.error("Escriba el nombre y la dosis.")
-                    elif frec not in ("Dosis única", "Si es necesario (PRN)") and not horas:
-                        st.error("Escriba al menos una hora con este formato: 08:00  (si son varias, sepárelas con coma).")
+                    elif frec != "Si es necesario (PRN)" and not horas:
+                        st.error("Escriba al menos una hora válida con formato 08:00.")
+                    elif frec in _interv and len(horas) != esp:
+                        st.error(f"Elegiste **{frec}** ({esp} dosis/día), pero quedaron **{len(horas)}** horas. Ajusta los horarios o desmarca el modo manual para calcularlas solas.")
                     else:
                         N.agregar("kardex_meds", {"ID_Med": N.nueva_id("MD"), "Cedula": ced, "Medicamento": med.strip(), "Dosis": dosis.strip(),
                                                   "Via": via, "Frecuencia": frec, "Horarios": ", ".join(horas), "Indicaciones": ind.strip(),
                                                   "Estado": "Activo", "Prescrito_Por": U.quien(), "F_Inicio": N.hoy().isoformat(),
                                                   "Unidades_Dosis": uds})
                         N.log(st.session_state.usuario, "PRESCRIBE", f"{ced} · {med.strip()} {dosis.strip()}")
-                        U.flash("ok", f"✅ {med.strip()} agregada al kardex.")
+                        U.flash("ok", f"✅ {med.strip()} agregada al kardex ({', '.join(horas) if horas else 'PRN'}).")
                         U.nueva_version("med")
                         st.rerun()
             if not act.empty:
