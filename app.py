@@ -307,7 +307,8 @@ Las credenciales asignadas son personales e intransferibles y constituyen firma 
 #### 5. Propiedad Intelectual, Portabilidad en Mora y Ley Aplicable
 El código fuente, diseño y arquitectura de **Geriatría OS** son propiedad exclusiva de sus creadores; se prohíbe su copia o ingeniería inversa. La institución es propietaria exclusiva de sus datos: **incluso en caso de suspensión por mora o terminación del contrato, se garantiza la entrega y exportación íntegra de toda la información de su bóveda sin retenciones** para cumplir con los plazos legales de custodia clínica. Este acuerdo se rige por las leyes de la República de Colombia."""
 
-        with st.container(height=240, border=True):
+        st.info("📌 **Resumen:** Geriatría OS es una herramienta administrativa (no reemplaza criterio médico), tus datos son propiedad de la institución y las notas clínicas quedan firmadas e inalterables bajo la Ley 1581 de 2012 y Res. 1995 de 1999.")
+        with st.expander("📄 Leer términos y condiciones completos", expanded=False):
             st.markdown(texto_legal)
 
         with st.form("form_consentimiento_datos"):
