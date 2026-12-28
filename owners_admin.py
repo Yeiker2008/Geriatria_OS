@@ -92,16 +92,6 @@ def generar_clave_temporal(longitud: int = 12) -> str:
 
 def _validar_clave_segura(pw: str) -> tuple[bool, str]:
     pw = pw or ""
-    if hasattr(N, "validar_clave"):
-        try:
-            res = N.validar_clave(pw)
-            if isinstance(res, tuple):
-                return bool(res[0]), str(res[1])
-            if res:
-                return True, ""
-            return False, "Usa mínimo 8 caracteres mezclando mayúsculas, minúsculas y números."
-        except Exception:
-            pass
     if len(pw) < 8 or not re.search(r"[A-Za-z]", pw) or not re.search(r"\d", pw):
         return False, "Usa mínimo 8 caracteres mezclando letras y números."
     return True, ""
