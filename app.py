@@ -22,6 +22,8 @@ import vistas_owner as VO  # noqa: E402
 import vistas_servicios as VS  # noqa: E402
 import vistas_extra as VX  # noqa: E402
 import chatbot as CB  # noqa: E402
+import tutorial as TUT  # noqa: E402
+import owners_admin as OA  # noqa: E402
 from ui import KW, chip, h  # noqa: E402
 
 MIN_INACTIVIDAD = 20     # minutos sin tocar nada → se cierra la sesión
@@ -129,7 +131,7 @@ def _login():
         if not N.owner_configurado(cfg) and N.hay_credenciales(cfg):
             st.error("El acceso de propietario aún no está configurado en Secrets (owners / owner_password_hash).")
             return
-        if N.verificar_owner(cfg, u, p):
+        if OA.verificar_owner_ampliado(cfg, u, p):
             N.limpiar_fallos(cod, u)
             st.session_state.update(auth=True, tenant="", usuario=u, rol="Propietario", alias=u.title(), reg="", pagina="OwnerHub",
                                     forzar_clave=False, ultima=time.time(), inicio=time.time())
@@ -649,7 +651,12 @@ RUTAS["Chatbot"] = CB.pagina_chatbot
 
 try:
     RUTAS[PAG]()
+    if PAG == 'OwnerSistema':
+        st.divider()
+        OA.panel_equipo_owner(st.session_state.get('usuario', 'owner'))
     CB.widget_flotante(PAG)
+    TUT.render_tutorial(PAG, usuario=st.session_state.get("usuario", "anon"))
+    TUT.boton_repetir(PAG, key_suffix="app")
 except N.ErrorNube as err:
     st.error(f"⚠️ Problema con la bóveda de datos: {err}")
     st.caption("Sus datos no se perdieron. Espere unos segundos y vuelva a intentar la acción.")
