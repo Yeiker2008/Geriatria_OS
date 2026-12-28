@@ -279,19 +279,27 @@ def _asegurar_pestanas(libro, store, esquema):
     except Exception:
         filas_hdr = {n: [str(c).strip() for c in _con_reintento(lambda w=existentes[n]: w.row_values(1))] for n in nombres}
     enc = {}
+    lote_hdr = []
     for nombre, cols in esquema.items():
         ws = existentes[nombre]
         fila1 = filas_hdr.get(nombre, [])
         if not any(fila1):
-            _con_reintento(lambda w=ws, c=cols: w.append_row(list(c), value_input_option="RAW"))
             fila1 = list(cols)
+            lote_hdr.append({"range": f"'{nombre}'!A1", "values": [fila1]})
         else:
             faltan = [c for c in cols if c not in fila1]
             if faltan:
                 fila1.extend(faltan)
-                _con_reintento(lambda w=ws, f1=fila1: w.update(range_name="A1", values=[f1], value_input_option="RAW"))
+                lote_hdr.append({"range": f"'{nombre}'!A1", "values": [fila1]})
         enc[nombre] = fila1
         store["hojas"][nombre] = ws
+    if lote_hdr:
+        try:
+            _con_reintento(lambda: libro.values_batch_update(body={"valueInputOption": "RAW", "data": lote_hdr}))
+        except Exception:
+            for item in lote_hdr:
+                n = item["range"].split("!")[0].strip("'")
+                _con_reintento(lambda w=existentes[n], v=item["values"]: w.update(range_name="A1", values=v, value_input_option="RAW"))
     store["enc"] = enc
 
 
@@ -489,15 +497,16 @@ def leer(nombre, fresco=False, tid=None):
     return df.copy()
 
 
-def _con_reintento(fn, intentos=4):
+def _con_reintento(fn, intentos=5):
     """Reintenta automáticamente ante límites temporales de cuota (HTTP 429) de Google Sheets."""
+    esperas = (8, 15, 25, 35)
     for i in range(intentos):
         try:
             return fn()
         except Exception as e:
             msg = str(e)
             if ("429" in msg or "Quota exceeded" in msg or "RATE_LIMIT" in msg) and i < intentos - 1:
-                time.sleep(2 ** (i + 1))
+                time.sleep(esperas[min(i, len(esperas) - 1)])
                 continue
             raise
 
