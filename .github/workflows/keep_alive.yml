@@ -1,0 +1,47 @@
+name: Keep Alive Geriatria OS (4 Apps)
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar Playwright y Chromium
+        run: |
+          pip install playwright
+          playwright install chromium --with-deps
+      - name: Despertar las 4 apps de Geriatria OS
+        run: |
+          python - << 'PY'
+          from playwright.sync_api import sync_playwright
+          URLS = [
+              "https://geriatriaos.streamlit.app",
+              "https://geriatriaos-familias.streamlit.app",
+              "https://geriatriaos-market.streamlit.app",
+              "https://geriatriaos-directorio.streamlit.app",
+          ]
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              for url in URLS:
+                  page = browser.new_page()
+                  try:
+                      page.goto(url, timeout=60000, wait_until="domcontentloaded")
+                      page.wait_for_timeout(6000)
+                      btn = page.get_by_role("button", name="Yes, get this app back up!")
+                      if btn.count() > 0:
+                          btn.first.click()
+                          page.wait_for_timeout(20000)
+                      print(f"OK {url} -> {page.title()}")
+                  except Exception as exc:
+                      print(f"WARN {url}: {exc}")
+                  finally:
+                      page.close()
+              browser.close()
+          PY
