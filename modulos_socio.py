@@ -61,7 +61,7 @@ def render_resumen_semanal_diferenciado():
     ced = U.selector_residente("rsd", solo_activos=False)
     if not ced:
         return
-    r = U.ficha(ced) or {}
+    r = U.ficha(ced)
     nom = r.get("Nombre", ced)
     hoy = dt.date.today().isoformat()
 
@@ -119,7 +119,7 @@ def render_consentimientos_especiales():
     ced = U.selector_residente("cons", solo_activos=False)
     if not ced:
         return
-    r = U.ficha(ced) or {}
+    r = U.ficha(ced)
     nom = r.get("Nombre", ced)
     hoy = dt.date.today().isoformat()
 
