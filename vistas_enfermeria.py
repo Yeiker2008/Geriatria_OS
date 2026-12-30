@@ -332,7 +332,7 @@ def pagina_medicamentos():
 # SIGNOS VITALES
 # ══════════════════════════════════════════════════════════════
 def pagina_vitales():
-    U.banner(SEC, "Signos vitales", "Anote la presión, el pulso, la temperatura… El sistema avisa si algo está mal.")
+    U.banner(SEC, "Signos vitales", "Anote la presión, la frecuencia cardíaca, la talla, la temperatura… El sistema avisa si algo está mal.")
     ced = U.selector_residente("vit")
     if not ced:
         return
@@ -343,7 +343,8 @@ def pagina_vitales():
         c = st.columns(4)
         sis = c[0].number_input("TA sistólica (la alta)", min_value=40, max_value=260, value=120, step=1, key=f"v_s_{ced}_{v}")
         dia = c[1].number_input("TA diastólica (la baja)", min_value=20, max_value=160, value=80, step=1, key=f"v_d_{ced}_{v}")
-        fc = c[2].number_input("Pulso (lpm)", min_value=20, max_value=220, value=76, step=1, key=f"v_fc_{ced}_{v}")
+        fc = c[2].number_input("Frecuencia cardíaca (lpm)", min_value=20, max_value=220, value=76, step=1, key=f"v_fc_{ced}_{v}")
+        talla_cm = st.number_input("Talla (cm) — opcional", min_value=0, max_value=230, value=0, step=1, key=f"v_talla_{ced}_{v}")
         fr = c[3].number_input("Respiraciones (rpm)", min_value=5, max_value=60, value=18, step=1, key=f"v_fr_{ced}_{v}")
         c = st.columns(4)
         temp = c[0].number_input("Temperatura (°C)", min_value=30.0, max_value=43.0, value=36.5, step=0.1, format="%.1f", key=f"v_t_{ced}_{v}")
@@ -782,12 +783,14 @@ def pagina_pertenencias():
         U.ayuda(["Toque **📷 Tomar foto** y fotografíe la prenda u objeto (o elija una foto de la galería).", "Escriba qué es y cuántos hay.",
                  "Toque **Guardar**. La foto queda en la carpeta del residente."])
         v = U.ver("pert")
+        foto = U.capturar_foto(f"pert_{ced}_{v}", "Foto de la pertenencia")
+        if foto is not None:
+            st.caption("✅ Foto lista para guardar en la carpeta del residente.")
         with st.form(f"form_pert_{v}"):
             a, b, c = st.columns([2, 1, 3])
             tipo = a.selectbox("¿Qué es?", TIPOS_PERT, key=f"pt_t_{ced}_{v}")
             cant = b.number_input("Cantidad", min_value=1, value=1, step=1, key=f"pt_c_{ced}_{v}")
             desc = c.text_input("Descripción (color, marca, estado)", key=f"pt_d_{ced}_{v}", placeholder="Ej: Reloj Casio negro con correa de cuero, rayado")
-            foto = U.capturar_foto(f"pert_{ced}_{v}", "Foto de la pertenencia")
             if st.form_submit_button("💾 GUARDAR PERTENENCIA", type="primary", **KW):
                 if len(desc.strip()) < 4:
                     st.error("Escriba una descripción.")
@@ -807,7 +810,7 @@ def pagina_pertenencias():
                         st.error(str(e))
         pt = N.leer("pertenencias")
         pt = pt[pt["Cedula"] == ced].sort_values("Fecha_Hora", ascending=False)
-        st.markdown("##### 🗃 Lo que tiene este residente")
+        st.markdown("##### 🗃 Pertenencias del residente")
         if pt.empty:
             st.caption("Aún no hay pertenencias registradas.")
         else:

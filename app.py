@@ -17,7 +17,8 @@ st.set_page_config(page_title="Geriatría OS", page_icon="🏥", layout="wide", 
 import novedades as NV  # noqa: E402
 import ui as U  # noqa: E402  (después de set_page_config)
 import shell as S  # noqa: E402  (tema, cabecera y menú únicos)
-import vistas_enfermeria as VE  # noqa: E402
+import vistas_enfermeria as VE
+import modulos_socio as MS  # noqa: E402
 import vistas_owner as VO  # noqa: E402
 import vistas_servicios as VS  # noqa: E402
 import vistas_extra as VX  # noqa: E402
@@ -429,7 +430,7 @@ if st.session_state.get("forzar_optin_correo", False) and not ES_OWNER:
 # MENÚ SEGÚN EL ROL
 # ══════════════════════════════════════════════════════════════
 SEC_DE = {"Novedades": "Hub", "Residentes": "Enfermeria", "Medicamentos": "Enfermeria", "Vitales": "Enfermeria",
-          "SOAPIE": "Enfermeria", "Kardex": "Enfermeria", "Pertenencias": "Enfermeria", "Salidas": "Enfermeria",
+          "SOAPIE": "Enfermeria", "Kardex": "Enfermeria", "Pertenencias": "Enfermeria", "CentroHogar": "Enfermeria", "Salidas": "Enfermeria",
           "Escalas": "Enfermeria", "Cocina": "Cocina", "Aseo": "Aseo", "Familias": "Familias", "Contratos": "Familias",
           "Archivos": "Admin", "Monitor": "Admin", "Destinatarios": "Admin", "Admin": "Admin",
           "Protocolos": "Enfermeria", "Actividades": "Enfermeria", "PortalFamilia": "Familias", "Chatbot": "Hub",
@@ -642,7 +643,7 @@ def _render_destinatarios():
 
 RUTAS = {"Hub": pagina_hub, "Novedades": _render_novedades, "Destinatarios": _render_destinatarios,
          "Residentes": VE.pagina_residentes, "Medicamentos": VE.pagina_medicamentos, "Vitales": VE.pagina_vitales,
-         "SOAPIE": VE.pagina_soapie, "Kardex": VE.pagina_kardex, "Pertenencias": VE.pagina_pertenencias, "Salidas": VE.pagina_salidas,
+         "SOAPIE": VE.pagina_soapie, "Kardex": VE.pagina_kardex, "Pertenencias": VE.pagina_pertenencias, "CentroHogar": MS.pagina_centro_hogar, "Salidas": VE.pagina_salidas,
          "Escalas": VE.pagina_escalas, "Cocina": VS.pagina_cocina, "Aseo": VS.pagina_aseo, "Familias": VS.pagina_familias,
          "Contratos": VS.pagina_contratos, "Archivos": VS.pagina_archivos, "Monitor": VS.pagina_monitor, "Admin": VS.pagina_admin,
          "OwnerHub": VO.pagina_owner_hub, "Ranking": VO.pagina_ranking, "Clientes": VO.pagina_clientes,

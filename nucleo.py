@@ -1046,7 +1046,8 @@ MODULOS = {"Enfermeria": "🩺 Enfermería", "Nutrición & Cocina": "🍳 Cocina
 R_ADMIN, R_ENF, R_AUX, R_MED = "Administrador", "Enfermero/a", "Auxiliar de enfermería", "Médico/a"
 R_COC, R_AUXC, R_ASEO, R_FAM = "Cocinero/a", "Auxiliar de cocina", "Aseo & Mantenimiento", "Trabajo social / Familias"
 R_SEG = "Seguridad / Portería"
-ROLES_TODOS = [R_ADMIN, R_ENF, R_AUX, R_MED, R_COC, R_AUXC, R_ASEO, R_SEG, R_FAM]
+R_PSI, R_NUT, R_CUI = "Psicología", "Nutricionista", "Cuidador/a"
+ROLES_TODOS = [R_ADMIN, R_ENF, R_AUX, R_MED, R_PSI, R_NUT, R_CUI, R_COC, R_AUXC, R_ASEO, R_SEG, R_FAM]
 
 ADDONS_CATALOGO = {
     "medico": {"nombre": "Rol Médico / Evolución Clínica", "precio": 45000, "modulos": [], "roles": [R_MED], "usuarios": 0, "residentes": 0},
@@ -1085,7 +1086,8 @@ PAGINAS_GERIATRICO = [
     ("SOAPIE", "📝", "SOAPIE", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
     ("Kardex", "📋", "Kardex", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
     ("Escalas", "📊", "Escalas", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_MED}, "Clínica"),
-    ("Pertenencias", "🎒", "Enseres", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_SEG}, "Operación"),
+    ("Pertenencias", "🎒", "Pertenencias", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_CUI, R_SEG}, "Operación"),
+    ("CentroHogar", "🧩", "Centro del hogar", "Enfermeria", {R_ADMIN, R_ENF, R_MED, R_PSI, R_NUT, R_CUI, R_FAM}, "Operación"),
     ("Salidas", "🚪", "Salidas", "Enfermeria", {R_ADMIN, R_ENF, R_AUX, R_SEG}, "Operación"),
     ("Cocina", "🍳", "Nutrición", "Nutrición & Cocina", {R_ADMIN, R_COC, R_AUXC}, "Operación"),
     ("Aseo", "🧹", "Aseo & Mant.", "Aseo", {R_ADMIN, R_ASEO}, "Operación"),

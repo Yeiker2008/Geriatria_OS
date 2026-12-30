@@ -68,14 +68,19 @@ def enviar_correo(secretos, destino, asunto, cuerpo, html=None):
             sub = _st.secrets.get("smtp")
         except Exception:
             sub = None
-    usr = sec.get("smtp_usuario") or (sub.get("user") if hasattr(sub, "get") else "")
-    clave = sec.get("smtp_clave") or (sub.get("password") if hasattr(sub, "get") else "")
+    usr = _st.session_state.get("hg_smtp_user") or sec.get("smtp_usuario") or (sub.get("user") if hasattr(sub, "get") else "")
+    clave = _st.session_state.get("hg_smtp_pass") or sec.get("smtp_clave") or (sub.get("password") if hasattr(sub, "get") else "")
     if not (usr and destino):
         _st.session_state["_smtp_err"] = "Falta correo remitente o destino."
         return False
 
     m = EmailMessage()
-    m["From"], m["To"], m["Subject"] = str(usr).strip(), str(destino).strip(), asunto
+    _nom_h = str(_st.session_state.get("hg_correo_nombre") or "").strip()
+    _rep_h = str(_st.session_state.get("hg_correo_reply") or "").strip()
+    m["From"] = f"{_nom_h} <{str(usr).strip()}>" if _nom_h else str(usr).strip()
+    m["To"], m["Subject"] = str(destino).strip(), asunto
+    if _rep_h:
+        m["Reply-To"] = _rep_h
     m.set_content(cuerpo)
     if html:
         m.add_alternative(html, subtype='html')
